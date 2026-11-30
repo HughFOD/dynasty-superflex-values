@@ -1,0 +1,153 @@
+"""Rookie pick values.
+
+1. Every drafted QB/RB/WR/TE gets a value from what he actually did: points above replacement in each
+   of his first seasons (a bench season counts as zero), seasons 1-5 observed, seasons 6-10 projected
+   from the age curves. Later seasons count a bit less (settings.DISCOUNT).
+2. Before a rookie plays, the only things known are his position, where the NFL drafted him and his
+   age. `Board` learns, from older classes only, what players with that profile went on to be worth,
+   and ranks each class the way a sharp drafter in this league would: that ranking is the rookie draft.
+3. Pick 1.01 is the first player off that board, 1.02 the second, and so on. Averaging over the
+   classes gives the value of each pick.
+"""
+import numpy as np
+import pandas as pd
+
+import settings
+from . import ages
+
+POS = ["QB", "RB", "WR", "TE"]
+
+
+def career(draft: pd.DataFrame, s: pd.DataFrame, last_full: int = settings.LAST_FULL_SEASON) -> pd.DataFrame:
+    """One row per drafted player: points (pts_1..) and points above replacement (par_1..) for seasons
+    1-10 after the draft. A season the player didn't play counts 0; a season that hasn't happened yet
+    is left empty."""
+    d = draft.copy()
+    by = s.set_index(["player_id", "season"])
+    for t in range(1, settings.LONG_RUN_TO + 1):
+        yr = d["draft_year"] + t - 1
+        key = list(zip(d["gsis_id"], yr))
+        for col in ("pts", "par"):
+            v = by[col].reindex(key).to_numpy()
+            v = np.where(np.isnan(v), 0.0, v)
+            d[f"{col}_{t}"] = np.where(yr <= last_full, v, np.nan)
+    return d
+
+
+def add_values(c: pd.DataFrame, curves: dict, repl_avg: dict) -> pd.DataFrame:
+    """par3: points above replacement over seasons 1-3 (what the test checks).
+    pts3: average fantasy points per season over seasons 1-3.
+    value: discounted points above replacement, seasons 1-5 as played plus 6-10 projected from the
+    player's level in seasons 4-5 and the age curve for his position. Empty if 5 seasons aren't in."""
+    c = c.copy()
+    n3 = settings.SEASONS_TESTED
+    c["par3"] = c[[f"par_{t}" for t in range(1, n3 + 1)]].sum(axis=1, min_count=n3)
+    c["pts3"] = c[[f"pts_{t}" for t in range(1, n3 + 1)]].mean(axis=1)
+    c.loc[c[f"pts_{n3}"].isna(), "pts3"] = np.nan
+    d = settings.DISCOUNT
+    n5 = settings.SEASONS_VALUED
+    obs = sum(c[f"par_{t}"] * d ** (t - 1) for t in range(1, n5 + 1))
+    tail = []
+    for _, r in c.iterrows():
+        if np.isnan(r[f"pts_{n5}"]) or np.isnan(r["rookie_age"]):
+            tail.append(np.nan)
+            continue
+        level = (r[f"pts_{n5 - 1}"] + r[f"pts_{n5}"]) / 2
+        proj = ages.project(level, r["rookie_age"] + n5 - 1, r["position"], settings.LONG_RUN_TO - n5, curves)
+        tail.append(sum(max(0.0, p - repl_avg[r["position"]]) * d ** (n5 + i) for i, p in enumerate(proj)))
+    c["value_tail"] = tail
+    c["value"] = obs + c["value_tail"]
+    c["hit"] = (c[[f"par_{t}" for t in range(1, n3 + 1)]] > 0).any(axis=1).astype(float)
+    c.loc[c[f"par_{n3}"].isna(), "hit"] = np.nan
+    return c
+
+
+class Board:
+    """Expected value of a rookie from his position, NFL draft pick and age, learned from earlier
+    classes: a weighted average over past players at the same position, weighting players drafted
+    near the same pick and at a similar age most. `bw_pick` is in log-pick units (0.35 is roughly
+    'within 40% of the same pick number'), `bw_age` in years."""
+
+    def __init__(self, bw_pick: float = 0.35, bw_age: float = 1.0, target: str = "value"):
+        self.bw_pick, self.bw_age, self.target = bw_pick, bw_age, target
+
+    def fit(self, c: pd.DataFrame):
+        self.train = c.dropna(subset=[self.target, "rookie_age"])
+        return self
+
+    def predict(self, c: pd.DataFrame) -> np.ndarray:
+        out = np.full(len(c), np.nan)
+        for pos in POS:
+            tr = self.train[self.train["position"] == pos]
+            m = (c["position"] == pos).to_numpy()
+            if not m.any() or tr.empty:
+                continue
+            lp = np.log(c.loc[m, "nfl_pick"].to_numpy())[:, None]
+            age = c.loc[m, "rookie_age"].fillna(tr["rookie_age"].median()).to_numpy()[:, None]
+            w = np.exp(-0.5 * ((lp - np.log(tr["nfl_pick"].to_numpy())) / self.bw_pick) ** 2
+                       - 0.5 * ((age - tr["rookie_age"].to_numpy()) / self.bw_age) ** 2)
+            out[m] = (w * tr[self.target].to_numpy()).sum(1) / np.maximum(w.sum(1), 1e-12)
+        return out
+
+
+def board_order(c: pd.DataFrame, expected: np.ndarray) -> pd.DataFrame:
+    """Each class ranked by expected value: slot 1 = pick 1.01."""
+    c = c.assign(expected=expected)
+    c = c.sort_values(["draft_year", "expected"], ascending=[True, False])
+    c["slot"] = c.groupby("draft_year").cumcount() + 1
+    return c
+
+
+def adp_order(c: pd.DataFrame, adp: pd.DataFrame, expected: np.ndarray) -> pd.DataFrame:
+    """Each class in the order real rookie drafts took them (MyFantasyLeague ADP). Anyone without an
+    ADP goes after, in board order."""
+    c = c.assign(expected=expected)
+    a = adp.drop_duplicates("gsis_id").set_index("gsis_id")["adp"]
+    c["adp"] = c["gsis_id"].map(a)
+    c["_k"] = c["adp"].fillna(1000 - c["expected"].fillna(0) / 1e6)
+    c = c.sort_values(["draft_year", "_k"])
+    c["slot"] = c.groupby("draft_year").cumcount() + 1
+    return c.drop(columns="_k")
+
+
+def leave_class_out(c: pd.DataFrame, years, **kw) -> np.ndarray:
+    """Expected values where each class is predicted only from the other classes (for building the
+    older classes' boards without a class seeing itself)."""
+    out = np.full(len(c), np.nan)
+    for y in years:
+        m = (c["draft_year"] == y).to_numpy()
+        b = Board(**kw).fit(c[(c["draft_year"] != y) & c["draft_year"].isin(years)])
+        out[m] = b.predict(c[m])
+    return out
+
+
+def curve_fit(raw: np.ndarray) -> np.ndarray:
+    """Fits value = a * exp(-b * (pick - 1)) + c to the per-pick averages: a smooth line that always
+    falls, quickly at the top of the draft and slowly later, with a floor. b is searched on a grid,
+    a and c by least squares; a and c are kept at or above zero."""
+    k = np.arange(len(raw), dtype=float)
+    ok = ~np.isnan(raw)
+    best = None
+    for b in np.linspace(0.005, 0.5, 200):
+        X = np.c_[np.exp(-b * k), np.ones_like(k)]
+        coef, *_ = np.linalg.lstsq(X[ok], raw[ok], rcond=None)
+        coef = np.maximum(coef, 0)
+        err = float(((X[ok] @ coef - raw[ok]) ** 2).sum())
+        if best is None or err < best[0]:
+            best = (err, X @ coef)
+    return best[1]
+
+
+def chart(ordered: pd.DataFrame, teams: int, col: str = "value") -> pd.DataFrame:
+    """Average of `col` at each slot over the classes ("raw"), and a smooth falling curve through them
+    ("smooth"). With ~10 classes single picks are noisy: one star at 2.07 shouldn't make 2.07 worth more
+    than 2.01."""
+    n = teams * settings.ROOKIE_ROUNDS
+    o = ordered[ordered["slot"] <= n]
+    raw = o.groupby("slot")[col].mean().reindex(range(1, n + 1)).to_numpy()
+    return pd.DataFrame({"slot": range(1, n + 1), "raw": raw, "smooth": curve_fit(raw)})
+
+
+def label(slot: int, teams: int) -> str:
+    r, k = divmod(slot - 1, teams)
+    return f"{r + 1}.{k + 1:02d}"

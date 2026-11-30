@@ -1,0 +1,119 @@
+"""Automatic checks: scoring follows the league rules, lineups fill in the right order, the test classes
+never feed into the pick values, and the smoothing behaves."""
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import settings  # noqa: E402
+from dsv import evaluate, league, picks  # noqa: E402
+
+ZERO = {c: 0 for c in ["passing_yards", "passing_tds", "passing_interceptions", "passing_2pt_conversions",
+                       "rushing_yards", "rushing_tds", "rushing_2pt_conversions", "receptions", "receiving_yards",
+                       "receiving_tds", "receiving_2pt_conversions", "sack_fumbles_lost", "rushing_fumbles_lost",
+                       "receiving_fumbles_lost"]}
+
+
+def row(pos, **kw):
+    return {**ZERO, "position": pos, **kw}
+
+
+def test_scoring_rules():
+    s = pd.DataFrame([
+        row("QB", passing_yards=4000, passing_tds=30, passing_interceptions=10, rushing_yards=300, rushing_tds=3),
+        row("WR", receptions=100, receiving_yards=1200, receiving_tds=10),
+        row("TE", receptions=100, receiving_yards=1200, receiving_tds=10),
+        row("RB", rushing_yards=1000, rushing_tds=10, rushing_fumbles_lost=2, rushing_2pt_conversions=1),
+    ])
+    pts = league.score(s).tolist()
+    assert pts[0] == 160 + 180 - 20 + 30 + 18          # 6-point passing TDs
+    assert pts[1] == 100 + 120 + 60                    # full PPR
+    assert pts[2] == 150 + 120 + 60                    # TE premium: 1.5 a catch
+    assert pts[3] == 100 + 60 - 4 + 2
+    std = league.score(s, settings.STANDARD_SCORING).tolist()
+    assert std[0] == pts[0] - 60 and std[2] == pts[1]  # 4-point TDs, no TE premium
+
+
+def test_lineup_fills_fixed_slots_then_flex_then_superflex():
+    rng = np.random.default_rng(0)
+    rows = []
+    for pos, n in (("QB", 40), ("RB", 60), ("WR", 80), ("TE", 30)):
+        for i in range(n):
+            rows.append({"position": pos, "pts": float(rng.uniform(50, 350)), "season": 2020})
+    d = league.starters(pd.DataFrame(rows), 10)
+    lu = settings.LINEUP
+    for pos in ("QB", "RB", "WR", "TE"):
+        assert (d["slot"] == pos).sum() == lu[pos] * 10
+    assert (d["slot"] == "FLEX").sum() == lu["FLEX"] * 10
+    assert not d[d["slot"] == "FLEX"]["position"].eq("QB").any()
+    assert (d["slot"] == "SUPERFLEX").sum() == lu["SUPERFLEX"] * 10
+    # nobody on the bench outscores a starter at his own position
+    for pos in ("QB", "RB", "WR", "TE"):
+        st, bench = d[(d.position == pos) & (d.slot != "")], d[(d.position == pos) & (d.slot == "")]
+        assert bench["pts"].max() <= st["pts"].min()
+
+
+def test_points_above_replacement_never_negative():
+    s = pd.DataFrame([row("WR", receptions=r, season=2020) | {"season": 2020} for r in range(0, 120, 2)])
+    v = league.add_value(s, 10)
+    assert (v["par"] >= 0).all()
+
+
+def toy_classes(seed=1):
+    rng = np.random.default_rng(seed)
+    rows = []
+    for y in settings.TRAIN_CLASSES + settings.TEST_CLASSES:
+        for i in range(70):
+            pos = ["QB", "RB", "WR", "TE"][i % 4]
+            pick = int(rng.integers(1, 260))
+            v = max(0.0, 300 / np.sqrt(pick) + rng.normal(0, 20))
+            rows.append({"draft_year": y, "gsis_id": f"{y}-{i}", "name": f"P{y}{i}", "position": pos,
+                         "nfl_pick": pick, "rookie_age": float(rng.uniform(21, 24)), "value": v, "value_tail": 0.1 * v,
+                         "par3": 0.6 * v, "pts3": 100 + v, "hit": float(v > 40), "par_1": 0.2 * v})
+    return pd.DataFrame(rows)
+
+
+def test_test_classes_never_change_the_values():
+    """Scrambling what the 2020-2023 players did must leave the chart (built on 2010-2019) unchanged."""
+    c = toy_classes()
+    adp = pd.DataFrame({"gsis_id": [], "adp": []})
+    dp = pd.DataFrame({"pick": range(1, 49), "value_1qb": np.linspace(100, 1, 48), "value_2qb": np.linspace(100, 1, 48)})
+    bw = {"bw_pick": 0.5, "bw_age": 1.5}
+    settings.EARLY_CLASSES, keep = [], settings.EARLY_CLASSES
+    try:
+        a = evaluate.run(c, adp, dp, 10, bw)["charts"]["model"]
+        c2 = c.copy()
+        m = c2["draft_year"].isin(settings.TEST_CLASSES)
+        c2.loc[m, ["value", "par3"]] = c2.loc[m, ["value", "par3"]].to_numpy()[::-1] * 3
+        b = evaluate.run(c2, adp, dp, 10, bw)["charts"]["model"]
+    finally:
+        settings.EARLY_CLASSES = keep
+    assert a == b
+
+
+def test_board_never_sees_its_own_class():
+    c = toy_classes()
+    tr = c[c.draft_year.isin(settings.TRAIN_CLASSES)].reset_index(drop=True)
+    e1 = picks.leave_class_out(tr, settings.TRAIN_CLASSES)
+    tr2 = tr.copy()
+    tr2.loc[tr2.draft_year == 2015, "value"] *= 100
+    e2 = picks.leave_class_out(tr2, settings.TRAIN_CLASSES)
+    same = (tr.draft_year == 2015).to_numpy()
+    assert np.allclose(e1[same], e2[same])
+    assert not np.allclose(e1[~same], e2[~same])
+
+
+def test_curve_always_falls():
+    raw = np.array([200, 150, 180, 90, 100, 60, 70, 40, 45, 30, 35, 20, 25, 10, 12, 8], float)
+    fit = picks.curve_fit(raw)
+    assert np.all(np.diff(fit) <= 1e-9)
+
+
+@pytest.mark.parametrize("teams,label", [(10, "1.01"), (10, "2.01"), (12, "4.12"), (14, "3.07")])
+def test_pick_labels(teams, label):
+    r, k = label.split(".")
+    slot = (int(r) - 1) * teams + int(k)
+    assert picks.label(slot, teams) == label

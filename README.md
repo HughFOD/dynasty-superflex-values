@@ -1,0 +1,119 @@
+# Dynasty superflex values
+
+**Website: https://hughod.com/dynasty-superflex-values/** (switch between 10, 12 and 14 teams)
+
+**Result:** in a 10-team superflex league (full PPR, tight ends 1.5 a catch, 6-point passing TDs), rookie picks lose value much more slowly than standard dynasty charts say. Measured on what the players taken actually scored, 2.01 is worth 47 and 3.01 is worth 25, with 1.01 at 100. A standard superflex chart has them at 13.5 and 2.6. I chose everything on the 2010-2019 draft classes and then tested it on 2020-2023, which the model never saw. These values were off by 16 points per pick (points above replacement over three seasons), against 28 for the standard chart's shape. They got the gap between the first and second round about right (2.6 times, against a real 2.7, where the standard chart says 6.7). What didn't work: they undervalue early firsts. The 2020-2023 first round did 38% better than expected. Quarterbacks are 28% of all the value in this format, against 9% in a normal 1QB, 4-point league. Most of that comes from the second QB slot, not the 6-point TDs.
+
+![Rookie pick values, 10 teams, against a standard chart](docs/img/pick_values_10_teams.png)
+
+*Trade value by pick with 1.01 = 100. White: this league, from what the players taken at each pick went on to score. Dashed: DynastyProcess's current superflex pick values (their 1QB version is almost the same shape).*
+
+The project answers three questions for one league format:
+
+1. What is each rookie pick (1.01 to 4.10, 4.12 or 4.14) worth? That means expected points over a player's first seasons, and how often each pick and position hits.
+2. When does each position peak and decline, and when should you sell? This feeds into the pick values.
+3. How much more is a quarterback worth with two QB slots and 6-point passing TDs, and why does that make these values differ from standard charts?
+
+## League settings
+
+Everything is in [`settings.py`](settings.py): scoring, lineup, league sizes, how many seasons count and how much later seasons are discounted. Change it and re-run.
+
+- Full PPR, tight ends 1.5 per catch, 6-point passing TDs, 4 per 25 passing yards, -2 per interception and fumble lost
+- Lineup: QB, 2 RB, 3 WR, TE, 2 flex (RB/WR/TE), 1 superflex (QB/RB/WR/TE)
+- 10 teams by default; 12 and 14 are also run, and the website switches between them
+- 4 rookie rounds
+
+## The data
+
+All free:
+
+- **[nflverse](https://github.com/nflverse/nflverse-data):** every NFL draft pick, birthdates, and regular-season stats for every player from 2010 to 2025 (2026 is in progress and isn't scored). That's 9,120 QB/RB/WR/TE seasons and 1,351 drafted QB/RB/WR/TE. 16% of drafted players never recorded a stat; they count as zero, not as missing.
+- **[MyFantasyLeague](https://api.myfantasyleague.com/2024/export?TYPE=adp&IS_KEEPER=R&JSON=1):** rookie-only draft ADP, 2020-2025, about 3,400-3,900 real drafts a year ([`data/mfl_rookie_adp.csv`](data/mfl_rookie_adp.csv)). Before 2020 MFL has 25 or fewer rookie drafts a year, too few to use. It doesn't split superflex from 1QB leagues, so it's a mix of both.
+- **[DynastyProcess](https://github.com/dynastyprocess/data):** an ID table linking MFL players to NFL IDs, and their current trade value for every 2026 rookie pick, 1QB and superflex ([`data/dp_pick_values_2026-11-27.csv`](data/dp_pick_values_2026-11-27.csv)). This is the "standard chart".
+
+I looked at FantasyFootballCalculator's rookie ADP (about 14 drafts a year, 1QB only) and KeepTradeCut (crowd votes, not results). Neither is used.
+
+## How it works
+
+**Scoring and replacement.** Every season is scored with the settings above. For each season, every team's lineup is filled with the best players: the fixed slots first, then flex, then superflex. The best player left over at each position is the replacement, someone you could pick up for free (the average of the next three, so one fluky bench season doesn't set the bar). A player's value in a season is his points above that, and a bench season counts as zero, not negative.
+
+**A player's value.** For each drafted player: points above replacement in seasons 1 to 5 as played, then seasons 6 to 10 projected from his level in seasons 4-5, his age and the age curve for his position. Each later season counts 85% of the one before.
+
+**Rebuilding the rookie drafts.** There's no usable rookie ADP before 2020, so each 2010-2019 class is ranked by what earlier players with the same position, a similar NFL draft pick and a similar age went on to be worth in this league. That's a weighted average over past players, learned from the other nine classes and never the class itself. Because value is measured in this league's format, quarterbacks rank high: about a third of the first round. How wide "similar" is was chosen on 2010-2019 only, as the setting whose boards would have drafted the most value.
+
+**Pick values.** Pick 1.01 is the first player off each class's board, and so on. The average at each pick is noisy with ten classes, so a smooth falling curve (value = a·e^(−b·pick) + c) is fitted through the averages. The page shows the value (1.01 = 100), average fantasy points per season in years 1-3, the chance of at least one starter-level season in years 1-3, and which positions usually go there.
+
+**Age curves.** For players who were fantasy-relevant in at least one of two straight seasons, I compare points per game with the same player the year before. Separately I count how many relevant players at each age weren't relevant the next season. Leaving those out would make old players look better than they are. The two combine into "what a relevant player at this age keeps next season". Sell-by is the first age where holding two more seasons is expected to cost more than a fifth of his scoring.
+
+**The QB bump.** The same replacement-level sum is run in four leagues, changing one thing at a time: normal (1 QB, 4-point TDs), 1 QB with 6-point TDs, superflex with 4-point TDs, and this league. It covers 2015-2025 seasons.
+
+## Results (10 teams; the website has 12 and 14)
+
+**Pick values.** 1.01 averages 212 fantasy points a season over its first three years, and 79% of those players had at least one starter-level season. 2.01 averages 125 points (53%) and 4.01 66 points (25%). On trade value, 1.10 = 51, 2.01 = 47, 3.01 = 25 and 4.01 = 16, so two 2.01s are worth about a 1.02. The standard chart has 1.10 at 16 and 2.01 at 13.5.
+
+**Age curves.**
+
+| | Best years | Drops 5%+ a year from | Sell by |
+|---|---|---|---|
+| QB | 23-28 | 34 | 36 |
+| RB | 23-25 | 25 | 26 |
+| WR | 24-26 | 26 | 27 |
+| TE | 25-27 | 28 | 29 |
+
+Quarterbacks lose a few percent a year from their late twenties but hold most of their value into their thirties. Fitted only on seasons up to 2019, the sell-by ages come out at 36, 25, 28 and 27: almost the same. For first and second-round picks, the projected seasons 6-10 are 12% of a running back's value, 14% of a quarterback's, 19% of a receiver's and 27% of a tight end's.
+
+**The QB bump.**
+
+| League (10 teams) | QBs started | Free QB, points a season | QB1 / QB6 / QB12 over a free QB, points a week | QB share of all value |
+|---|---|---|---|---|
+| 1 QB, 4-pt TDs | 10 | 271 | 7.4 / 2.2 / 0.1 | 9% |
+| 1 QB, 6-pt TDs | 10 | 322 | 8.9 / 2.8 / 0.2 | 11% |
+| Superflex, 4-pt TDs | 20 | 197 | 11.6 / 6.5 / 4.3 | 24% |
+| **This league** | 20 | 233 | 14.0 / 8.0 / 5.2 | **28%** |
+
+In a normal league the 12th quarterback is barely better than the free one. Here he's worth 5 points a week, about the same as the 11th-best receiver. The second QB slot does most of the work. Six-point TDs on their own barely move it, because they lift the free quarterback almost as much as the starters.
+
+## The honest test
+
+Everything above (age curves used in the values, how wide "similar" is, the smoothing) was chosen on the 2010-2019 classes. The check is on the 2020-2023 classes over their first three seasons (through 2025), with each pick going to the player real rookie drafts took there (MFL ADP). The standard chart is scaled to the same total, so only its shape is compared.
+
+| 10 teams | This project | Standard chart (SF) | Standard chart (1QB) |
+|---|---|---|---|
+| Average miss per pick, points above replacement over 3 seasons | **15.7** | 28.1 | 26.7 |
+| First round vs second round (real: 2.7×) | 2.6× | 6.7× | 6.3× |
+
+At 12 and 14 teams: 17.0 against 38.8, and 17.9 against 48.6.
+
+**What didn't work, or didn't help:**
+
+- **Early firsts come out too low.** The 2020-2023 first round returned 150 points above replacement per pick over three years. These values expected 108. Two reasons I can see. Rookie receivers now produce sooner: 2020-2023 first-round receivers did nearly twice as well as 2010-2019 ones, and 85% of 2020-2023 first-rounders had a starter-level season, against 65% before. Real drafters also pick better than my rebuilt boards. An early read on the 2024 and 2025 classes points the same way (57 points above replacement as rookies for first-rounders, against 24 before).
+- **The rebuilt draft order is the weakest part.** Against real 2020-2025 drafts it puts players in the same round only about half the time. Players taken by real drafts scored 64 points above replacement per pick over three seasons, against 60 for the model's own board. Drafters know things the NFL pick doesn't: landing spot, college production, the depth chart.
+- **Adding position and age to the pick didn't help for single players.** The pick slot alone ranked 2020-2023 outcomes better (rank agreement 0.50) than a guess from position, NFL pick and age (0.43).
+- **Rookie age barely matters.** Tuned on 2010-2019, age only helped rank players at 10 teams, and only slightly.
+
+## Run it yourself
+
+Needs Python 3.10+. In PyCharm, open each step file and click the green ▶ next to `if __name__ == "__main__":`.
+
+1. `step1_setup.py`: creates `.venv` and installs numpy, pandas and pytest
+2. `step2_run_analysis.py`: downloads the data (about 20 MB the first time) and writes `output/`
+3. `step3_run_tests.py`: the automatic checks, such as scoring following the rules and the test classes never feeding into the values
+4. `step4_build_website.py`: writes `docs/index.html`
+
+Or from a terminal: `python run.py`, `python -m pytest -q tests`, `python -c "from dsv import website; website.build()"`.
+
+To refresh the rookie ADP from MyFantasyLeague: `python -c "from dsv import data; data.fetch_mfl_adp()"`.
+
+## Files
+
+- `settings.py`: league settings
+- `dsv/data.py`: downloads and loads everything
+- `dsv/league.py`: scoring, lineups, replacement level
+- `dsv/ages.py`: age curves and sell-by ages
+- `dsv/qb.py`: the superflex QB bump
+- `dsv/picks.py`: player values, the rebuilt rookie drafts, pick values
+- `dsv/evaluate.py`: the honest test
+- `dsv/website.py`: the project page
+- `output/summary.json`: every number above; `output/page_data.json`: what the page draws
+
+This is an unofficial project, not associated with the NFL, MyFantasyLeague, DynastyProcess or nflverse.

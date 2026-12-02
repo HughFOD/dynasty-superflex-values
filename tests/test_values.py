@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import settings  # noqa: E402
-from dsv import evaluate, league, picks  # noqa: E402
+from dsv import evaluate, league, picks, players  # noqa: E402
 
 ZERO = {c: 0 for c in ["passing_yards", "passing_tds", "passing_interceptions", "passing_2pt_conversions",
                        "rushing_yards", "rushing_tds", "rushing_2pt_conversions", "receptions", "receiving_yards",
@@ -117,3 +117,38 @@ def test_pick_labels(teams, label):
     r, k = label.split(".")
     slot = (int(r) - 1) * teams + int(k)
     assert picks.label(slot, teams) == label
+
+
+def _fake_history(n=600, seed=0):
+    """Made-up player-seasons where the future is 40 x level, minus 15 per year of age past 26."""
+    rng = np.random.default_rng(seed)
+    d = pd.DataFrame({"position": "WR", "age": rng.uniform(21, 34, n), "level": rng.uniform(0, 10, n),
+                      "logpick": np.log(rng.uniform(1, 250, n)), "t": rng.integers(2011, 2016, n)})
+    d["fut"] = np.maximum(0, 40 * d["level"] - 15 * np.maximum(0, d["age"] - 26))
+    for k in range(1, settings.PLAYER_HORIZON + 1):
+        d[f"f{k}"] = d["fut"] / settings.PLAYER_HORIZON
+    return d
+
+
+def test_player_values_rise_with_level_and_fall_with_age():
+    h = _fake_history()
+    q = pd.DataFrame({"position": "WR", "age": [25, 25, 25, 31], "level": [2.0, 5.0, 8.0, 8.0],
+                      "logpick": np.log(60.0)})
+    v = players.predict(h, q)[:, 0]
+    assert v[0] < v[1] < v[2]          # better players are worth more
+    assert v[3] < v[2]                 # the same player is worth less at 31 than at 25
+    assert abs(v[2] - 320) < 40        # and close to the truth at the top end (no pull to the middle)
+
+
+def test_player_rows_never_peek_past_last_season():
+    s = pd.DataFrame([{**ZERO, "player_id": "a", "name": "A", "position": "WR", "season": y, "games": 17,
+                       "receptions": 80, "receiving_yards": 1000, "age": 20 + y - 2010} for y in range(2010, 2026)])
+    others = pd.DataFrame([{**ZERO, "player_id": f"b{i}", "name": "B", "position": p, "season": y, "games": 17,
+                            "age": 25} for i, p in enumerate(["QB"] * 30 + ["RB"] * 40 + ["WR"] * 60 + ["TE"] * 20)
+                           for y in range(2010, 2026)])
+    dr = pd.DataFrame({"gsis_id": ["a"], "nfl_pick": [10]})
+    r = players.rows(pd.concat([s, others], ignore_index=True), dr, 10, last=2020)
+    a = r[r["player_id"] == "a"].set_index("t")
+    assert a.loc[2014, "nfut"] == 6 and a.loc[2015, "nfut"] == 5     # 2015's sixth season would be 2021
+    assert a.loc[2015, ["f6"]].isna().all()
+    assert set(players.known(r)["t"]) <= set(range(2011, 2015))

@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 import settings
-from dsv import ages, data, evaluate, league, picks, qb
+from dsv import ages, data, evaluate, league, picks, players, qb
 
 GRID = [{"bw_pick": p, "bw_age": a} for p in (0.25, 0.35, 0.5, 0.7) for a in (0.75, 1.5, 99.0)]
 SCORE_TO = settings.LAST_FULL_SEASON
@@ -72,6 +72,11 @@ def main():
                           "n": t["n"].tolist()}
                     for pos, t in curves_all.items()}
     page["age_summary"] = summary["ages"]["all"]
+
+    print("   Player values by tier ...")
+    pr = players.rows(s, dr, settings.DEFAULT_TEAMS)
+    summary["players"] = players.test(pr)
+    page["players"] = {"curves": players.curves(pr), "test": summary["players"]}
 
     print("3/5 Superflex QB bump ...")
     summary["qb_bump"] = {t: qb.bump(s, t) for t in settings.TEAM_SIZES}

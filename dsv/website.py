@@ -100,6 +100,7 @@ section{padding:96px 0 0}
 .switch{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;position:sticky;top:0;z-index:5;
 background:var(--turf);padding:10px 0;border-bottom:1px solid var(--line)}
 .switch span{color:var(--dust);font-size:.92rem;margin-right:4px}
+.switch.inline{position:static;border-bottom:0;padding:0;margin:0 0 10px}
 .switch button{font:600 .92rem var(--wide);font-stretch:110%;color:var(--dust);background:transparent;border:1px solid var(--line);
 border-radius:999px;padding:6px 14px;cursor:pointer;min-height:36px}
 .switch button[aria-pressed=true]{color:var(--turf);background:var(--chalk);border-color:var(--chalk)}
@@ -268,6 +269,40 @@ function drawAges(){
   svg.onmouseleave=()=>{hideTip(fig); cross.setAttribute('opacity',0);};
 }
 
+/* 2b. player value by age, elite / starter / fringe (same for every league size: 10 teams) */
+let ppos='WR';
+const TIER=[['elite','Elite',''],['starter','Average starter','7 5'],['fringe','Fringe','2 4']];
+function drawPlayers(){
+  const c=DATA.players.curves[ppos], svg=document.getElementById('playerchart'); svg.innerHTML='';
+  const [W,H]=size(svg,340), L=44,R=118,T=14,B=40, A0=22, A1=c.age[c.age.length-1];
+  const all=TIER.flatMap(([k])=>c.value[k]); const mx=Math.ceil(Math.max(...all)/100)*100;
+  const x=a=>L+(W-L-R)*(a-A0)/(A1-A0), y=v=>T+(H-T-B)*(1-v/mx);
+  for(let v=0;v<=mx;v+=100){ el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),class:'grid'},svg);
+    el('text',{x:L-8,y:y(v)+4,'text-anchor':'end'},svg).textContent=v; }
+  for(let a=22;a<=A1;a+=2) el('text',{x:x(a),y:H-B+20,'text-anchor':'middle'},svg).textContent=a;
+  el('text',{x:(L+W-R)/2,y:H-4,'text-anchor':'middle'},svg).textContent='Age';
+  const labs=[];
+  for(const [k,name,dash] of TIER){
+    const v=c.value[k];
+    el('path',{d:c.age.map((a,i)=>(i?'L':'M')+x(a).toFixed(1)+','+y(v[i]).toFixed(1)).join(''),fill:'none',stroke:COL[ppos],'stroke-width':2.5,'stroke-dasharray':dash},svg);
+    labs.push([name,x(c.age[c.age.length-1])+6,y(v[v.length-1])+4]);
+  }
+  labs.sort((a,b)=>a[2]-b[2]); for(let i=1;i<labs.length;i++) if(labs[i][2]-labs[i-1][2]<14) labs[i][2]=labs[i-1][2]+14;
+  for(const [n,lx,ly] of labs) el('text',{x:lx,y:ly,class:'lab'},svg).textContent=n;
+  const fig=svg.parentNode, cross=el('line',{y1:T,y2:H-B,stroke:'var(--dust)','stroke-width':1,opacity:0},svg);
+  const move=ev=>{
+    const b=svg.getBoundingClientRect(), px=(ev.touches?ev.touches[0].clientX:ev.clientX)-b.left;
+    const a=Math.max(c.age[0],Math.min(c.age[c.age.length-1],Math.round(A0+(px*W/b.width-L)/(W-L-R)*(A1-A0))));
+    const i=c.age.indexOf(a);
+    cross.setAttribute('x1',x(a)); cross.setAttribute('x2',x(a)); cross.setAttribute('opacity',0.6);
+    tip(fig, `<b>${ppos}, age ${a}</b><br>`+TIER.map(([k,n])=>`<span class="k">${n}:</span> ${Math.round(c.value[k][i])}`).join('<br>'), x(a)*b.width/W, 20);
+  };
+  svg.onmousemove=move; svg.ontouchstart=move; svg.ontouchmove=move;
+  svg.onmouseleave=()=>{hideTip(fig); cross.setAttribute('opacity',0);};
+  document.querySelectorAll('#ppos button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.p===ppos));
+}
+document.querySelectorAll('#ppos button').forEach(b=>b.addEventListener('click',()=>{ppos=b.dataset.p; drawPlayers();}));
+
 /* 3. QB share of all value, four leagues */
 function drawQB(){
   const q=DATA.teams[teams].qb, svg=document.getElementById('qbchart'); svg.innerHTML='';
@@ -312,12 +347,12 @@ function fill(){
   const f=FACTS[teams];
   document.querySelectorAll('[data-f]').forEach(e=>{ e.textContent=f[e.dataset.f]; });
 }
-function render(){ fill(); drawPicks(); drawTable(); drawHits(); drawAges(); drawQB(); drawTest(); }
-document.querySelectorAll('.switch button').forEach(b=>b.addEventListener('click',()=>{
-  teams=+b.dataset.t; document.querySelectorAll('.switch button').forEach(x=>x.setAttribute('aria-pressed', x===b)); render();
+function render(){ fill(); drawPicks(); drawTable(); drawHits(); drawAges(); drawPlayers(); drawQB(); drawTest(); }
+document.querySelectorAll('.switch:not(.inline) button').forEach(b=>b.addEventListener('click',()=>{
+  teams=+b.dataset.t; document.querySelectorAll('.switch:not(.inline) button').forEach(x=>x.setAttribute('aria-pressed', x===b)); render();
 }));
 const want=+new URLSearchParams(location.search).get('teams');
-if(DATA.teams[want]){ teams=want; document.querySelectorAll('.switch button').forEach(x=>x.setAttribute('aria-pressed', +x.dataset.t===want)); }
+if(DATA.teams[want]){ teams=want; document.querySelectorAll('.switch:not(.inline) button').forEach(x=>x.setAttribute('aria-pressed', +x.dataset.t===want)); }
 render();
 let rt; window.addEventListener('resize',()=>{clearTimeout(rt); rt=setTimeout(render,150);});
 """
@@ -335,6 +370,9 @@ def build() -> str:
     agt = summ["ages"]["train_only"]
     cnt = summ["counts"]
     d = fx[page["default"]]
+    pl = page["players"]
+    pc, pt = pl["curves"], pl["test"]
+    pct = lambda r: round(abs(r - 1) * 100)
 
     def age_card(p, name):
         a = ag[p]
@@ -365,6 +403,11 @@ def build() -> str:
         ("Age curves", "Held up",
          "Fitted on seasons up to 2019 they give almost the same peak and sell-by ages as with every season to 2025, "
          "so they aren't a quirk of one era."),
+        ("Valuing current players on similar players' history", "Worked, with gaps",
+         f"Ranked the next six seasons better than current scoring alone ({pt['agree']:.2f} against "
+         f"{pt['agree_baseline']:.2f}). It still undersells the very best and the youngest players, and oversells fringe ones."),
+        ("An extra age penalty for old quarterbacks", "Not needed",
+         f"Quarterbacks 33 and over in 2016-2019 scored {round(100 * pt['ratio_old_qb'])}% of what the history said."),
         ("Rookie age as a tiebreaker", "Barely matters",
          "Tuned on 2010-2019, a rookie's age only helped rank players at 10 teams, and only slightly. At 12 and 14 teams "
          "the board ignores it."),
@@ -436,6 +479,40 @@ six to ten from his age and these curves. For first and second-rounders, that la
 running back's value, {F('tail_qb')}% of a quarterback's, {F('tail_wr')}% of a receiver's and {F('tail_te')}% of a tight end's.
 Tight ends start slowly and last, while running backs give most of what they'll give early. Later seasons
 count for less (each year out is worth 85% of the one before), because a lot changes in five years.</p>
+</div>
+</section>
+
+<section id="players">
+<div class="read">
+<h2>Stars age differently</h2>
+<p>The age curves above follow the typical player. For a player already in the league, I value him on what similar
+players went on to score. "Similar" means the same position, close in age, close in how much he's scoring above a free
+pickup (this season, plus half of last season), and a similar NFL draft slot. Comparing on scoring level is what lets
+an elite receiver age differently from an average one. Injuries, benchings and retirements are already in that history,
+so there's no separate age penalty on top.</p>
+<p>The chart shows a player's value over his next six seasons (points above replacement, later seasons counting less), at
+each age, for three kinds of player: one scoring like the 2nd or 3rd-best at his position in recent seasons (elite), one
+like a middle-of-the-pack starter, and one like the last few starters (fringe). It uses the default 10 teams.</p>
+</div>
+<div class="switch inline" id="ppos" role="group" aria-label="Position">{''.join(f'<button type="button" data-p="{p}" aria-pressed="false">{p}</button>' for p in ("QB", "RB", "WR", "TE"))}</div>
+<figure><svg id="playerchart" class="chart" viewBox="0 0 720 340" role="img" aria-label="Value over the next six seasons by age, for elite, average and fringe players at one position"></svg><div class="tip"></div>
+<div class="legend"><span><i style="border-color:var(--chalk)"></i>Elite</span><span><i class="dash" style="border-color:var(--chalk)"></i>Average starter</span><span><i style="border-top-style:dotted;border-color:var(--chalk)"></i>Fringe</span></div></figure>
+<div class="read" style="margin-top:22px">
+<p><b>Receivers</b> are where talent changes the curve most. An elite receiver keeps at least half his value until
+{pc['WR']['half']['elite']}, while an average starter is down to half by {pc['WR']['half']['starter']}.
+<b>Running backs</b> don't get that: elite or not, value halves somewhere between {pc['RB']['half']['fringe']} and {pc['RB']['half']['elite']}.
+The good ones just start higher. <b>Tight ends</b> are the odd ones out. The elite ones peak around
+{pc['TE']['peak']['elite']} and hold most of their value into their early thirties, while an average starter
+halves by {pc['TE']['half']['starter']}. Only a handful of elite tight ends exist, so this one leans on few players.
+<b>Quarterbacks</b> at every level keep more than half their value right up to 38.</p>
+<p><b>Did it work?</b> Fitted on seasons up to 2015 and checked on 2016-2019, against what players actually scored in the
+six seasons after. It ranked players better than going on current scoring alone (agreement {pt['agree']:.2f} against
+{pt['agree_baseline']:.2f}, out of 1). Among weekly starters, it scored {pt['agree_top']:.2f} against {pt['agree_top_baseline']:.2f}.
+It missed in three places. The three best at each position did {pct(pt['ratio_by_band']['1-3'])}% better than it
+expected, and the fringe players {pct(pt['ratio_by_band']['31+'])}% worse. Players aged 24 and under beat it by
+{pct(pt['ratio_young'])}%, and players 29 and over fell {pct(pt['ratio_older'])}% short. The game has got younger since
+2010-2015, so lean younger than these numbers. Quarterbacks aged 33 and over came in {'right on' if abs(pt['ratio_old_qb'] - 1) < 0.05 else f"{pct(pt['ratio_old_qb'])}% off"}
+what it expected ({pt['n_old_qb']} seasons), so the history doesn't support marking old quarterbacks down further.</p>
 </div>
 </section>
 

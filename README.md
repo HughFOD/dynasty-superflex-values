@@ -45,6 +45,8 @@ I looked at FantasyFootballCalculator's rookie ADP (about 14 drafts a year, 1QB 
 
 **Age curves.** For players who were fantasy-relevant in at least one of two straight seasons, I compare points per game with the same player the year before. Separately I count how many relevant players at each age weren't relevant the next season. Leaving those out would make old players look better than they are. The two combine into "what a relevant player at this age keeps next season". Sell-by is the first age where holding two more seasons is expected to cost more than a fifth of his scoring.
 
+**Players already in the league.** For a current player, value = what similar players went on to score over their next six seasons (points above replacement, 85% per year out). Similar means same position, close in age, close in scoring level (points per game above a free pickup, this season plus half of last, shrunk toward zero for short samples) and a similar NFL draft slot. Comparing on scoring level is what lets an elite receiver age differently from an average one. Retirements and injuries are in the history as zeros, so there's no extra age penalty. Recent seasons count a bit more (each season back counts 85%), because the game has been getting younger. Seasons are put on a 17-game footing.
+
 **The QB bump.** The same replacement-level sum is run in four leagues, changing one thing at a time: normal (1 QB, 4-point TDs), 1 QB with 6-point TDs, superflex with 4-point TDs, and this league. It covers 2015-2025 seasons.
 
 ## Results (10 teams; the website has 12 and 14)
@@ -61,6 +63,8 @@ I looked at FantasyFootballCalculator's rookie ADP (about 14 drafts a year, 1QB 
 | TE | 25-27 | 28 | 29 |
 
 Quarterbacks lose a few percent a year from their late twenties but hold most of their value into their thirties. Fitted only on seasons up to 2019, the sell-by ages come out at 36, 25, 28 and 27: almost the same. For first and second-round picks, the projected seasons 6-10 are 12% of a running back's value, 14% of a quarterback's, 19% of a receiver's and 27% of a tight end's.
+
+**Players already in the league.** For a current player, value = what similar players went on to score over their next six seasons (points above replacement, 85% per year out). Similar means same position, close in age, close in scoring level (points per game above a free pickup, this season plus half of last, shrunk toward zero for short samples) and a similar NFL draft slot. Comparing on scoring level is what lets an elite receiver age differently from an average one. Retirements and injuries are in the history as zeros, so there's no extra age penalty. Recent seasons count a bit more (each season back counts 85%), because the game has been getting younger. Seasons are put on a 17-game footing.
 
 **The QB bump.**
 
@@ -91,6 +95,10 @@ At 12 and 14 teams: 17.0 against 38.8, and 17.9 against 48.6.
 - **Adding position and age to the pick didn't help for single players.** The pick slot alone ranked 2020-2023 outcomes better (rank agreement 0.50) than a guess from position, NFL pick and age (0.43).
 - **Rookie age barely matters.** Tuned on 2010-2019, age only helped rank players at 10 teams, and only slightly.
 
+### Current players
+
+Fitted on seasons up to 2015 and checked on 2016-2019 against the next six seasons: rank agreement 0.66 against 0.56 for current scoring alone (0.58 against 0.45 among weekly starters). Misses: the top three at each position did 18% better than expected and fringe players 26% worse; players 24 and under beat it by 42%, players 29 and over fell 25% short. QBs 33 and over came in at 100% of expected (26 seasons), so there's no extra cut for old QBs.
+
 ## Run it yourself
 
 Needs Python 3.10+. In PyCharm, open each step file and click the green ▶ next to `if __name__ == "__main__":`.
@@ -112,6 +120,7 @@ To refresh the rookie ADP from MyFantasyLeague: `python -c "from dsv import data
 - `dsv/ages.py`: age curves and sell-by ages
 - `dsv/qb.py`: the superflex QB bump
 - `dsv/picks.py`: player values, the rebuilt rookie drafts, pick values
+- `dsv/players.py`: values for players already in the league, by age and scoring level
 - `dsv/evaluate.py`: the honest test
 - `dsv/website.py`: the project page
 - `output/summary.json`: every number above; `output/page_data.json`: what the page draws

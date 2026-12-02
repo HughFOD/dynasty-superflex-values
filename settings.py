@@ -44,3 +44,9 @@ TRAIN_CLASSES = list(range(2010, 2020))   # 2010-2019
 TEST_CLASSES = list(range(2020, 2024))    # 2020-2023: three full seasons each by 2025
 EARLY_CLASSES = [2024, 2025]              # too new for a full test; shown as an early read
 FIRST_SEASON, LAST_FULL_SEASON = 2010, 2025
+
+# Player values (players already in the NFL): what similar players went on to score over the next
+# PLAYER_HORIZON seasons. Fitted on seasons up to PLAYER_TRAIN_TO, tested on PLAYER_TEST.
+PLAYER_HORIZON = 6
+PLAYER_TRAIN_TO = 2015
+PLAYER_TEST = list(range(2016, 2020))     # their next six seasons run to 2025 at the latest

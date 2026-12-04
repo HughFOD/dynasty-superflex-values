@@ -583,6 +583,7 @@ with the settings at the top. They live in one file, so another format means cha
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>What is a rookie pick worth in superflex dynasty? | Hugh O'Donnell</title>
+<meta property="og:title" content="What is a rookie pick worth in superflex dynasty?"><meta property="og:description" content="Dynasty rookie pick values for a superflex, full PPR, TE premium, 6-point passing TD league, built from 15 NFL draft classes and tested on ones it never saw."><meta property="og:image" content="https://hughod.com/dynasty-superflex-values/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="https://hughod.com/dynasty-superflex-values/"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Dynasty rookie pick values for a superflex, full PPR, TE premium, 6-point passing TD league, built from 15 NFL draft classes and tested on ones it never saw.">
 <link rel="canonical" href="{SITE}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

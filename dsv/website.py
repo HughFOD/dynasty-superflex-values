@@ -244,7 +244,7 @@ function drawPicks(){
   el('path',{d:path(t[mode]),fill:'none',stroke:'var(--chalk)','stroke-width':2.5},svg);
   if(W>=560){
     {const a=y(t[mode][n-1])+4, b=y(t.ktc[n-1])+4; const [ya,yb]=Math.abs(a-b)<15?(a<b?[a,a+15]:[b+15,b]):[a,b];
-    el('text',{x:W-R+8,y:ya,class:'lab'},svg).textContent='This league'; window._kty=yb;}
+    el('text',{x:W-R+8,y:ya,class:'lab'},svg).textContent='Actual results'; window._kty=yb;}
     el('text',{x:W-R+8,y:y(t.std_sf[n-1])+18},svg).textContent='DynastyProcess';
     el('text',{x:W-R+8,y:window._kty,class:'lab'},svg).textContent='KeepTradeCut';
   }
@@ -254,7 +254,7 @@ function drawPicks(){
     const b=svg.getBoundingClientRect(), px=(ev.touches?ev.touches[0].clientX:ev.clientX)-b.left;
     const k=Math.max(0,Math.min(n-1,Math.round((px*W/b.width-L)/(W-L-R)*(n-1))));
     dot.setAttribute('cx',x(k)); dot.setAttribute('cy',y(t[mode][k])); dot.setAttribute('opacity',1);
-    tip(fig, `<b>Pick ${t.labels[k]}</b><br><span class="k">This league${MODES[mode][1]}:</span> ${t[mode][k].toFixed(0)}% of a 1.01<br>
+    tip(fig, `<b>Pick ${t.labels[k]}</b><br><span class="k">Actual results${MODES[mode][1]}:</span> ${t[mode][k].toFixed(0)}% of a 1.01<br>
       <span class="k">KeepTradeCut:</span> ${t.ktc[k].toFixed(0)}%<br><span class="k">DynastyProcess:</span> ${t.std_sf[k].toFixed(1)}%<br>
       <span class="k">Points a season, years 1-3:</span> ${t.pts3[k].toFixed(0)}`, x(k)*b.width/W, y(t[mode][k])*b.height/H);
   };
@@ -403,7 +403,7 @@ document.querySelectorAll('#ppos button').forEach(b=>b.addEventListener('click',
 /* 3. QB share of all value, four leagues */
 function drawQB(){
   const q=DATA.teams[teams].qb, svg=document.getElementById('qbchart'); svg.innerHTML='';
-  const rows=[['Normal: 1 QB, 4-pt TDs','standard'],['1 QB, 6-pt TDs','1qb_6pt'],['Superflex, 4-pt TDs','sf_4pt'],['Yours: superflex, 6-pt TDs','yours']];
+  const rows=[['Normal: 1 QB, 4-pt TDs','standard'],['1 QB, 6-pt TDs','1qb_6pt'],['Superflex, 4-pt TDs','sf_4pt'],['Superflex, 6-pt TDs (this page)','yours']];
   const W=Math.max(300, Math.round(svg.parentNode.clientWidth||720)), narrow=W<560;
   const L=narrow?0:250, rowh=narrow?56:44, H=rows.length*rowh+6; svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   const xs=v=>L+(W-L-60)*v/0.4;
@@ -481,7 +481,7 @@ def build(theme: str = None) -> str:
                 f'<dt>Sell by</dt><dd>{sell}</dd></dl></div>')
 
     tried = [
-        ("Pick values built from your league's scoring", "Worked",
+        ("Pick values built from actual results", "Worked",
          f"Off by {F('mae_ours')} points above replacement (over three seasons) per pick, on average, against what the 2020-2023 picks returned, against "
          f"{F('mae_ktc')} for KeepTradeCut's superflex values and {F('mae_std')} for DynastyProcess's superflex chart."),
         ("The market's shape (KeepTradeCut)", "Too flat",
@@ -518,23 +518,21 @@ def build(theme: str = None) -> str:
     body = f"""
 <div class="wrap">
 <header class="top"><span><a href="https://hughod.com/">Hugh O'Donnell</a></span><span><a href="{REPO}">Code and full write-up on GitHub</a></span></header>
-<h1>What is a rookie pick worth in superflex dynasty?</h1>
-<p class="lede">In dynasty fantasy football you trade rookie picks all the time. Most people price them with market values
-like KeepTradeCut, which has superflex and tight-end-premium settings and shows what managers are willing to pay. I wanted
-the other half of the picture: what picks have actually produced in my league's exact scoring (superflex, 6-point passing TDs,
-1.5 points a catch for tight ends). So this values every pick on what the players taken there went on to score, 2010 to 2025,
-then checks it on draft classes it had never seen, next to KeepTradeCut and DynastyProcess's published chart.</p>
+<h1>What rookie picks are really worth in superflex dynasty</h1>
+<p class="lede">Market values like KeepTradeCut show what managers will pay for a rookie pick. This page measures what picks
+have actually returned: what the players taken at every pick, 1.01 to <span data-f="last_pick"></span>, went on to score in
+superflex across 15 NFL draft classes, checked on classes the values never saw. The two don't match.</p>
 <div class="short"><h2>The short version</h2><ul>
-<li><b>The market and the results disagree, in both directions.</b> KeepTradeCut prices late picks higher than they've
-produced and early firsts lower. DynastyProcess's chart does the opposite and treats anything after round 1 as nearly worthless.
-On results, a 2.01 is worth about half a 1.01.</li>
-<li><b>Quarterbacks carry this format.</b> They hold <span data-f="share_yours"></span>% of all the value in the league,
-against <span data-f="share_std"></span>% in a one-QB, 4-point-TD league.</li>
+<li><b>The market is too flat.</b> KeepTradeCut prices third and fourth-rounders higher than they've produced, and early
+firsts lower. On results, a 2.01 is worth about half a 1.01 and a 3.01 about a quarter.</li>
+<li><b>Traditional pick charts are far too steep.</b> DynastyProcess's chart treats anything after round 1 as nearly worthless.
+Mid and late picks have returned much more than that.</li>
+<li><b>Quarterbacks carry superflex.</b> They hold <span data-f="share_yours"></span>% of all the value, against
+<span data-f="share_std"></span>% in a one-QB league.</li>
 <li><b>Running backs fade by {pc['RB']['half']['fringe']} to {pc['RB']['half']['elite']} even when they're elite.</b> Elite receivers hold on until about {pc['WR']['half']['elite']}, and quarterbacks into their late thirties.</li>
-<li><b>It held up on new data.</b> On the 2020-2023 classes these values were off by <span data-f="mae_ours"></span> points per pick.
-KeepTradeCut's shape was off by <span data-f="mae_ktc"></span> and DynastyProcess's by <span data-f="mae_std"></span>. Mine still undersell early firsts.</li>
+<li><b>It held up on new data.</b> On the 2020-2023 classes these values were off by <span data-f="mae_ours"></span> points per pick,
+KeepTradeCut's by <span data-f="mae_ktc"></span> and DynastyProcess's by <span data-f="mae_std"></span>. These values still undersell early firsts.</li>
 </ul></div>
-<p class="settings">Full PPR, tight ends 1.5 per catch, 6-point passing TDs. Starting lineup: QB, 2 RB, 3 WR, TE, 2 flex, superflex.</p>
 <div class="switch" role="group" aria-label="League size"><span>League size</span>
 {''.join(f'<button type="button" data-t="{t}" aria-pressed="{str(t == page["default"]).lower()}">{t} teams</button>' for t in sorted(fx))}
 </div>
@@ -544,8 +542,7 @@ KeepTradeCut's shape was off by <span data-f="mae_ktc"></span> and DynastyProces
 <p class="kicker">1 · Pick values</p>
 <h2>What each rookie pick is worth</h2>
 <p class="why">A trade chart gives every pick a number so you can compare them. Here every pick's value is shown as a
-percentage of the 1.01, the best pick in the draft. So a pick at 50% is worth half a 1.01, and two of them make one. The dark line is what the players taken at each pick went on to score in this
-format. The red line is KeepTradeCut's superflex, TE-premium market value for 2027 picks, and the dashed grey line is
+percentage of the 1.01, the best pick in the draft. So a pick at 50% is worth half a 1.01, and two of them make one. The dark line is what the players taken at each pick went on to score. The red line is KeepTradeCut's superflex, TE-premium market value for 2027 picks, and the dashed grey line is
 DynastyProcess's superflex chart.</p>
 <p class="note">KeepTradeCut prices picks as early, mid or late in each round, so its line is filled in between those. Its values
 are from 30 November 2026; DynastyProcess's are from 27 November 2026. Hover or tap for any pick.</p>
@@ -562,8 +559,8 @@ worth more to you as trade chips for proven players than as picks. (The KeepTrad
 <p class="modetip note" data-mode="index_later" hidden><b>Rebuilder:</b> only year 3 onward counts, when most rookies have
 grown into their roles. Value falls off more gently, so a pile of second and third-rounders is worth more to you than one late first. (The KeepTradeCut and DynastyProcess lines don't change.)</p>
 </div>
-<figure><svg id="pickchart" class="chart" viewBox="0 0 720 360" role="img" aria-label="Rookie pick value by pick: results in this league, KeepTradeCut and DynastyProcess"></svg><div class="tip"></div>
-<div class="legend"><span><i style="border-color:var(--chalk)"></i>This league (results)</span><span><i style="border-color:var(--rb)"></i>KeepTradeCut (market)</span><span><i class="dash" style="border-color:var(--faint)"></i>DynastyProcess chart</span></div></figure>
+<figure><svg id="pickchart" class="chart" viewBox="0 0 720 360" role="img" aria-label="Rookie pick value by pick: actual results, KeepTradeCut and DynastyProcess"></svg><div class="tip"></div>
+<div class="legend"><span><i style="border-color:var(--chalk)"></i>Actual results</span><span><i style="border-color:var(--rb)"></i>KeepTradeCut (market)</span><span><i class="dash" style="border-color:var(--faint)"></i>DynastyProcess chart</span></div></figure>
 <h3 style="margin:34px 0 0">Each pick as a percentage of the 1.01 <span class="muted" style="font-weight:500">(changes with the view above)</span></h3>
 <div class="vs">
 <div><p class="lbl">The 1.10 is worth</p><div class="big"><span data-m="last1"></span>%<small> of a 1.01</small></div><p class="was">KeepTradeCut <span data-k="last1"></span>% · DynastyProcess <span data-f="s110"></span>%</p></div>
@@ -572,7 +569,7 @@ grown into their roles. Value falls off more gently, so a pile of second and thi
 <div><p class="lbl">The 4.01 is worth</p><div class="big"><span data-m="first4"></span>%<small> of a 1.01</small></div><p class="was">KeepTradeCut <span data-k="first4"></span>% · DynastyProcess <span data-f="s401"></span>%</p></div>
 </div>
 <h3 style="margin:38px 0 0">The same values as trades</h3>
-<p class="note" style="margin:4px 0 0">Each line is roughly an even swap on results in this league. DynastyProcess's chart would call every one a big overpay for the single pick; KeepTradeCut would mostly call them an overpay the other way.</p>
+<p class="note" style="margin:4px 0 0">Each line is roughly an even swap on actual results. DynastyProcess's chart would call every one a big overpay for the single pick; KeepTradeCut would mostly call them an overpay the other way.</p>
 <div class="eq">
 <div><span class="chip">2.01</span>+<span class="chip">2.01</span>≈<span class="chip one"></span></div>
 <div><span class="chip">2.01</span>+<span class="chip">3.01</span>≈<span class="chip one"></span></div>
@@ -597,7 +594,7 @@ story: the drop after the first round is gentle. A 3.01 produced a top-5 finish 
 and best season ever. Number of players in brackets.</p>
 <div class="scroll"><table id="develop" class="grid4" style="max-width:720px"><thead><tr><th></th><th>Rookie year</th><th>Best in years 1-3</th><th>Best ever</th><th>Ever top 5</th></tr></thead><tbody></tbody></table></div>
 <h3 style="margin:44px 0 6px">Every pick</h3>
-<p class="note">Points a season: average fantasy points per season in years 1 to 3 (your scoring, all players, busts included).
+<p class="note">Points a season: average fantasy points per season in years 1 to 3 (all players, busts included).
 Starter season: chance of at least one season above replacement in years 1 to 3. Position bars show who usually goes there.
 The last column shows the best and worst player at that pick on the rebuilt 2010-2019 drafts (see the note at the end).</p>
 <div class="picks scroll"><table id="picktable"><thead><tr><th>Pick</th><th>% of a 1.01</th><th>Points a season</th><th>Starter season</th><th>Usually</th><th class="hide-s">Best and worst taken here</th></tr></thead><tbody></tbody></table></div>
@@ -672,10 +669,10 @@ what it expected ({pt['n_old_qb']} seasons), so the history doesn't support mark
 <div class="read">
 <p class="kicker">4 · Quarterbacks</p>
 <h2>The superflex QB bump</h2>
-<p class="why">This is the biggest way this league differs from a normal one.</p>
+<p class="why">This is the biggest difference between superflex and a normal league.</p>
 <p>A player's value is how much he outscores the best player nobody started: the one you could pick up for free.
 In a normal <span data-f="teams"></span>-team league (1 QB, 4-point passing TDs) only <span data-f="teams"></span>
-quarterbacks start, so the free one is decent: about {F('repl_qb_std_pw')} points a week. In your league the superflex spot always
+quarterbacks start, so the free one is decent: about {F('repl_qb_std_pw')} points a week. In superflex the extra spot always
 goes to a quarterback, so <span data-f="qbs_started"></span> start, and the best free one scores about {F('repl_qb_yours_pw')} a week,
 even with 6-point TDs.</p>
 </div>
@@ -702,7 +699,7 @@ QB line and the others on the age chart.</p>
 <p class="kicker">5 · The test</p>
 <h2>Did it hold up?</h2>
 <p class="why">A chart built from old drafts is only useful if it predicts new ones.</p>
-<p>Everything above was chosen using only the 2010-2019 draft classes. Then I checked it on the 2020-2023 classes, which
+<p>Everything above was chosen using only the 2010-2019 draft classes. Then it was checked on the 2020-2023 classes, which
 it had never seen, over their first three seasons. Each test pick went to the player real rookie drafts took there
 (MyFantasyLeague ADP, thousands of leagues a year). KeepTradeCut's and DynastyProcess's values are scaled to the same total, so
 only their shape is compared: how much a 3rd is worth next to a 1st. One caveat: their values are today's prices, used here
@@ -714,7 +711,7 @@ to judge older classes, and KeepTradeCut adds extra value to the best piece in a
 <p>DynastyProcess's chart puts almost all the value in the first round and third and fourth-rounders near zero. KeepTradeCut
 goes the other way. The 2020-2023 third round returned {F('r3_real')} points above replacement per pick. This project expected
 {F('r3_ours')}, KeepTradeCut's shape gives {F('r3_ktc')} and DynastyProcess's {F('r3_std')}. In the first round KeepTradeCut is
-furthest off: {F('r1_ktc')} per pick against {F('r1_real')} real. My values miss in the other direction at the top. The first round did
+furthest off: {F('r1_ktc')} per pick against {F('r1_real')} real. These values miss in the other direction at the top. The first round did
 {F('r1_gap')}% better than expected, so early firsts are underpriced here.</p>
 <p>An early read on the 2024 and 2025 classes points the same way. Their first-rounders were {F('early_r1_real')} points above
 replacement as rookies, against {F('early_r1_exp')} for 2010-2019 first-rounders.</p>
@@ -723,25 +720,32 @@ replacement as rookies, against {F('early_r1_exp')} for 2010-2019 first-rounders
 <div class="scroll"><table class="tried">{tried_rows}</table></div>
 <div class="read" style="margin-top:26px">
 <p class="note">How the older classes' rookie drafts were rebuilt: there's no usable rookie ADP before 2020, so each class was
-ranked by what earlier players with the same position, NFL draft pick and age went on to be worth in this league. The ranking
+ranked by what earlier players with the same position, NFL draft pick and age went on to be worth in this format. The ranking
 is learned from the other classes, never the class itself. This order agrees with real 2020-2025 drafts on the same round
 only {F('same_round')}% of the time. It is the weakest part of the project, and part of why early firsts come out low.</p>
 </div>
 </section>
 
+<section id="method" style="padding-top:70px"><div class="read">
+<h3>How it's scored</h3>
+<p class="note">Every season is scored as full PPR with 1.5 points a catch for tight ends and 6-point passing TDs, in a superflex
+lineup (QB, 2 RB, 3 WR, TE, 2 flex, superflex). A player's value is points above the best player nobody started, so a bench season
+counts as zero. Most findings don't depend on those details: with 4-point passing TDs, quarterbacks' share of value only drops from
+<span data-f="share_yours"></span>% to <span data-f="share_sf4"></span>%. The settings live in one file, so another format means changing that file and re-running.</p>
+</div></section>
+
 <footer><p>Stats, draft picks and birthdates come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a>
 ({cnt['player_seasons']:,} QB/RB/WR/TE seasons, {cnt['drafted']:,} drafted players 2010-2026). Rookie draft ADP comes from
 <a href="https://api.myfantasyleague.com/2024/export?TYPE=adp&amp;IS_KEEPER=R&amp;JSON=1">MyFantasyLeague</a>. Player ID links and
 DynastyProcess's pick chart come from <a href="https://github.com/dynastyprocess/data">DynastyProcess</a>. Market pick values are
-KeepTradeCut's superflex, TE-premium values, copied from <a href="https://keeptradecut.com/dynasty-rankings">keeptradecut.com</a> on 30 November 2026. Every season is scored
-with the settings at the top. They live in one file, so another format means changing that file and re-running.</p>
+KeepTradeCut's superflex, TE-premium values, copied from <a href="https://keeptradecut.com/dynasty-rankings">keeptradecut.com</a> on 30 November 2026.</p>
 <p>The code, the data and the full write-up are <a href="{REPO}">on GitHub</a>. More of my projects are at <a href="https://hughod.com/">hughod.com</a>.</p></footer>
 </div>"""
 
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>What is a rookie pick worth in superflex dynasty? | Hugh O'Donnell</title>
-<meta name="description" content="Dynasty rookie pick values for a superflex, full PPR, TE premium, 6-point passing TD league, built from 15 NFL draft classes and tested on ones it never saw.">
+<title>What rookie picks are really worth in superflex dynasty | Hugh O'Donnell</title>
+<meta name="description" content="What every superflex dynasty rookie pick has actually returned, from 15 NFL draft classes, tested on classes it never saw and compared with KeepTradeCut.">
 <link rel="canonical" href="{SITE}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?{th['css']}&display=swap">

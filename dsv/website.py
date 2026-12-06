@@ -520,12 +520,9 @@ def build(theme: str = None) -> str:
 <div class="wrap">
 <header class="top"><span><a href="https://hughod.com/">Hugh O'Donnell</a></span><span><a href="{REPO}">Code and full write-up on GitHub</a></span></header>
 <h1>What rookie picks are really worth in superflex dynasty</h1>
-<p class="lede">Market values like KeepTradeCut show what managers will pay for a rookie pick. This page shows what each pick,
-1.01 to <span data-f="last_pick"></span>, has actually been worth: how much the players taken there went on to score in superflex.
-The values come from the 2010-2019 drafts, then were tested on the 2020-2023 drafts, the latest with three full seasons
-played, to see how well they predicted what those picks scored. The 2024 and 2025 drafts are included as an early read: their
-first-rounders have scored about <span data-f="early_x"></span> times as much as rookies as earlier first-rounders did. What picks cost and what they're
-worth don't match.</p>
+<p class="lede">Market values like KeepTradeCut show what managers pay for a rookie pick. This page shows what each pick has
+actually been worth, based on what the players taken there went on to score. It uses every NFL draft from 2010 to 2025: the
+older ones set the values, the newer ones test them.</p>
 <div class="short"><h2>The short version</h2><ul>
 <li><b>The market is too flat.</b> KeepTradeCut prices third and fourth-rounders higher than they've produced, and early
 firsts lower. Going by what players actually scored, a 2.01 is worth about half a 1.01 and a 3.01 about a quarter.</li>

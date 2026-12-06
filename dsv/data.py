@@ -123,3 +123,9 @@ def nan_to_none(x):
     if isinstance(x, float) and np.isnan(x):
         return None
     return x
+
+
+def ktc_pick_values() -> pd.DataFrame:
+    """KeepTradeCut's superflex, TE-premium value for 2027 rookie picks by round and early / mid / late
+    (the market price). Copied by hand from keeptradecut.com on the date in the file name."""
+    return pd.read_csv(ROOT / "data" / "ktc_pick_values_2026-11-30.csv")

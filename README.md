@@ -99,6 +99,10 @@ At 12 and 14 teams: 17.0 against 38.8, and 17.9 against 48.6.
 
 Fitted on seasons up to 2015 and checked on 2016-2019 against the next six seasons: rank agreement 0.66 against 0.56 for current scoring alone (0.58 against 0.45 among weekly starters). Misses: the top three at each position did 18% better than expected and fringe players 26% worse; players 24 and under beat it by 42%, players 29 and over fell 25% short. QBs 33 and over came in at 100% of expected (26 seasons), so there's no extra cut for old QBs.
 
+### Against the market
+
+The test also scores KeepTradeCut's superflex, TE-premium values for 2027 picks (copied 30 November 2026, by round and early / mid / late, filled in between) on the same 2020-2023 classes: off by 23 per pick, against 16 for this project and 28 for DynastyProcess. KeepTradeCut is too flat: it underprices early firsts and overprices third and fourth-rounders.
+
 ## Run it yourself
 
 Needs Python 3.10+. In PyCharm, open each step file and click the green ▶ next to `if __name__ == "__main__":`.

@@ -50,6 +50,7 @@ def main():
     dr = data.draft()
     adp = data.mfl_adp()
     dp = data.dp_pick_values()
+    ktc = data.ktc_pick_values()
     print(f"   {len(s):,} player-seasons {s['season'].min()}-{s['season'].max()}, "
           f"{len(dr):,} drafted QB/RB/WR/TE, {adp['season'].nunique()} years of rookie ADP")
 
@@ -82,6 +83,9 @@ def main():
     summary["qb_bump"] = {t: qb.bump(s, t) for t in settings.TEAM_SIZES}
 
     print("4/5 Pick values and the test ...")
+    sc = s[s["position"].isin(settings.SUPERFLEX)].drop_duplicates(["player_id", "season"]).copy()
+    sc["pts"] = league.score(sc)
+    ranks = pd.Series(league.position_ranks(sc).to_numpy(), index=pd.MultiIndex.from_arrays([sc["player_id"], sc["season"]]))
     summary["tuning"], summary["test"] = {}, {}
     for teams in settings.TEAM_SIZES:
         n = teams * settings.ROOKIE_ROUNDS
@@ -94,7 +98,11 @@ def main():
         train = c[c["draft_year"].isin(settings.TRAIN_CLASSES)].reset_index(drop=True)
         o = picks.board_order(train, picks.leave_class_out(train, settings.TRAIN_CLASSES, **bw))
         o["round"] = (o["slot"] - 1) // teams + 1
+        o["value_now"] = o["par_1"] + settings.DISCOUNT * o["par_2"]       # contender: the next two seasons
+        o["value_later"] = o["value"] - o["value_now"]                       # rebuilder: year 3 on
         val = picks.chart(o, teams, "value")
+        now = picks.chart(o, teams, "value_now")["smooth"].to_numpy()
+        later = picks.chart(o, teams, "value_later")["smooth"].to_numpy()
         tail = picks.chart(o, teams, "value_tail")
         pts3 = picks.chart(o, teams, "pts3")
         par3 = picks.chart(o, teams, "par3")
@@ -102,8 +110,9 @@ def main():
         hit_roll = hit["smooth"]
         top = o[o["slot"] <= n]
         hits_pos = top.groupby(["round", "position"])["hit"].agg(["mean", "size"]).reset_index()
+        fin = picks.finishes(o, ranks, n)
 
-        test = evaluate.run(c, adp, dp, teams, bw)
+        test = evaluate.run(c, adp, dp, teams, bw, ktc)
         summary["test"][teams] = {k: v for k, v in test.items() if k not in ("test_rows",)}
         pd.DataFrame(test["test_rows"]).to_csv(out / f"test_players_{teams}.csv", index=False)
         o.to_csv(out / f"train_board_{teams}.csv", index=False)
@@ -115,6 +124,9 @@ def main():
             "labels": [picks.label(k, teams) for k in range(1, n + 1)],
             "value": v.round(1).tolist(),
             "index": (100 * v / v[0]).round(1).tolist(),
+            "index_now": (100 * now / now[0]).round(1).tolist(),
+            "index_later": (100 * later / later[0]).round(1).tolist(),
+            "now_share": (now / np.maximum(v, 1e-9)).round(3).tolist(),
             "tail_share": (tail["smooth"].to_numpy() / np.maximum(v, 1e-9)).round(3).tolist(),
             "pts3": pts3["smooth"].round(1).tolist(),
             "par3": par3["smooth"].round(1).tolist(),
@@ -122,7 +134,9 @@ def main():
             "share": rolling_share(o, n),
             "std_1qb": (100 * std1 / std1[0]).round(1).tolist(),
             "std_sf": (100 * std2 / std2[0]).round(1).tolist(),
+            "ktc": (100 * (kv := evaluate.ktc_shape(ktc, n, teams)) / kv[0]).round(1).tolist(),
             "hits_pos": hits_pos.round(3).to_dict("records"),
+            "finishes": fin,
             "examples": examples(o, n),
             "test": {k: test[k] for k in ("charts", "real_board", "real_adp", "real_adp_raw", "vs_board",
                                           "vs_adp", "players", "hit_rate_by_round", "board_vs_adp",

@@ -30,6 +30,16 @@ def dp_shape(dp: pd.DataFrame, n: int, col: str) -> np.ndarray:
     return v.loc[1:n].to_numpy()
 
 
+def ktc_shape(ktc: pd.DataFrame, n: int, teams: int) -> np.ndarray:
+    """KeepTradeCut's market value for picks 1..n. KTC prices picks by round and early / mid / late, not by
+    slot, so each tier sits at the middle of its third of the round and the slots between are filled in
+    on a straight line (picks before the first tier's middle get the early-1st value)."""
+    third = teams / 3
+    mid = {"early": third / 2, "mid": 1.5 * third, "late": 2.5 * third}
+    x = [(r - 1) * teams + 0.5 + mid[t] for r, t in zip(ktc["round"], ktc["tier"])]
+    return np.interp(np.arange(1, n + 1), x, ktc["value_sf_tep"].astype(float))
+
+
 def scale_to(shape: np.ndarray, total: float) -> np.ndarray:
     return shape * total / shape.sum()
 
@@ -48,7 +58,7 @@ def errors(pred: np.ndarray, real: pd.DataFrame, teams: int) -> dict:
             "first_vs_second_real": float(by_round_real[0] / by_round_real[1])}
 
 
-def run(c: pd.DataFrame, adp: pd.DataFrame, dp: pd.DataFrame, teams: int, bw: dict) -> dict:
+def run(c: pd.DataFrame, adp: pd.DataFrame, dp: pd.DataFrame, teams: int, bw: dict, ktc: pd.DataFrame = None) -> dict:
     n = teams * settings.ROOKIE_ROUNDS
     train = c[c["draft_year"].isin(settings.TRAIN_CLASSES)].reset_index(drop=True)
     test = c[c["draft_year"].isin(settings.TEST_CLASSES)].reset_index(drop=True)
@@ -70,6 +80,8 @@ def run(c: pd.DataFrame, adp: pd.DataFrame, dp: pd.DataFrame, teams: int, bw: di
     charts = {"model": chart,
               "standard_1qb": scale_to(dp_shape(dp, n, "value_1qb"), total),
               "standard_sf": scale_to(dp_shape(dp, n, "value_2qb"), total)}
+    if ktc is not None:
+        charts["ktc"] = scale_to(ktc_shape(ktc, n, teams), total)
     res = {"charts": {k: v.round(1).tolist() for k, v in charts.items()},
            "real_board": real_board["smooth"].round(1).tolist(), "real_adp": real_adp["smooth"].round(1).tolist(),
            "real_adp_raw": real_adp["raw"].round(1).tolist(),

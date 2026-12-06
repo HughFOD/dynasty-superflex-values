@@ -37,6 +37,11 @@ def facts(t: dict, teams: int) -> dict:
         "pts401": round(t["pts3"][3 * n]), "hit401": round(100 * t["hit"][3 * n]),
         "two_seconds": round(2 * idx[n]),
         "pair_pick": t["labels"][min(range(n), key=lambda k: abs(idx[k] - 2 * idx[n]))],
+        "eq_201_301": t["labels"][min(range(len(idx)), key=lambda k: abs(idx[k] - idx[n] - idx[2 * n]))],
+        "eq_301x2": t["labels"][min(range(len(idx)), key=lambda k: abs(idx[k] - 2 * idx[2 * n]))],
+        "eq_401x3": t["labels"][min(range(len(idx)), key=lambda k: abs(idx[k] - 3 * idx[3 * n]))],
+        "v401": round(idx[3 * n]), "s401": round(t["std_sf"][3 * n], 1),
+        "x201": round(idx[n] / max(t["std_sf"][n], 0.1), 1),
         "qb12_yours": q["yours"]["qb_par_per_week"]["12"], "qb12_std": q["standard"]["qb_par_per_week"]["12"],
         "qb1_yours": q["yours"]["qb_par_per_week"]["1"], "qb1_std": q["standard"]["qb_par_per_week"]["1"],
         "qb6_yours": q["yours"]["qb_par_per_week"]["6"], "qb6_std": q["standard"]["qb_par_per_week"]["6"],
@@ -74,15 +79,15 @@ def facts(t: dict, teams: int) -> dict:
 
 
 CSS = r"""
-:root{--turf:#1c1f22;--panel:#24282c;--line:#3b4147;--chalk:#eceeea;--dust:#a3aab1;--faint:#7d858c;
---qb:#338ced;--rb:#e76624;--wr:#00a888;--te:#d28e05;
+:root{color-scheme:light;--turf:#faf8f3;--panel:#f1ede4;--line:#e2ddd2;--chalk:#1a1c1e;--dust:#5b5f66;--faint:#9a9fa6;
+--qb:#257de0;--rb:#ec4647;--wr:#00b894;--te:#f2a600;--accent:#257de0;
 --wide:"Archivo",system-ui,sans-serif}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--turf);color:var(--chalk);font:400 17px/1.6 var(--wide);font-stretch:100%}
 a{color:var(--chalk);text-decoration-color:var(--dust);text-underline-offset:3px}
 a:hover{text-decoration-color:var(--chalk)}
-:focus-visible{outline:2px solid var(--te);outline-offset:3px;border-radius:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}
 .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
 .read{max-width:66ch}
 header.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 24px;align-items:baseline;padding:22px 0 0;color:var(--dust);font-size:.92rem}
@@ -107,6 +112,21 @@ border-radius:999px;padding:6px 14px;cursor:pointer;min-height:36px}
 .switch button:hover{color:var(--chalk);border-color:var(--dust)}
 .switch button[aria-pressed=true]:hover{color:var(--turf)}
 .settings{color:var(--dust);font-size:.92rem;margin:0}
+.why{color:var(--dust);font-size:1.05rem;margin:0 0 18px}
+.kicker{font:700 .8rem var(--wide);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
+.short{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:8px 0 30px;max-width:66ch}
+.short h2{font-size:1.2rem;margin:0 0 12px}
+.short ul{margin:0;padding-left:1.2em}.short li{margin:0 0 .6em}.short li:last-child{margin:0}
+.vs{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:26px 0 0}
+.vs>div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.vs .lbl{color:var(--dust);font-size:.92rem;margin:0 0 4px}
+.vs .big{font-size:2.4rem;font-weight:800;font-stretch:118%;line-height:1.05;font-variant-numeric:tabular-nums}
+.vs .big small{font-size:1rem;color:var(--dust);font-weight:600}
+.vs .was{color:var(--dust);font-size:.92rem;margin:6px 0 0}
+.eq{display:flex;flex-direction:column;gap:10px;margin:14px 0 0}
+.eq div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--dust)}
+.chip{display:inline-block;border:1px solid var(--line);background:#fff;color:var(--chalk);font-weight:700;border-radius:999px;padding:4px 12px;font-variant-numeric:tabular-nums}
+.chip.one{background:var(--chalk);color:var(--turf);border-color:var(--chalk)}
 .chart{width:100%;height:auto;display:block;overflow:visible}
 .chart text{fill:var(--dust);font:500 13px var(--wide)}
 .chart .grid{stroke:var(--line);stroke-width:1}
@@ -115,13 +135,15 @@ border-radius:999px;padding:6px 14px;cursor:pointer;min-height:36px}
 .legend i{display:inline-block;width:22px;height:0;border-top:3px solid var(--dust);vertical-align:middle;margin-right:6px}
 .legend i.dash{border-top-style:dashed}
 .legend b{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
-.tip{position:absolute;pointer-events:none;background:#0f1113;border:1px solid var(--line);border-radius:6px;padding:8px 10px;
+.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.08);border-radius:6px;padding:8px 10px;
 font-size:.85rem;line-height:1.4;color:var(--chalk);min-width:150px;opacity:0;transition:opacity .1s;z-index:10}
 .tip .k{color:var(--dust)}
 figure{margin:0;position:relative}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:28px;margin:26px 0 0}
-.fact .big{font-size:2.5rem;line-height:1;font-stretch:125%;font-weight:800;margin:0 0 8px;font-variant-numeric:tabular-nums}
-.fact p{color:var(--dust);margin:0}
+.fact{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.fact .lbl{color:var(--dust);margin:0 0 4px;font-size:.95rem}
+.fact .big{font-size:2.4rem;line-height:1.05;font-stretch:118%;font-weight:800;margin:0 0 6px;font-variant-numeric:tabular-nums}
+.fact p{color:var(--dust);margin:0;font-size:.92rem}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{border-collapse:collapse;width:100%;font-size:.95rem}
 td,th{padding:9px 14px 9px 0;border-top:1px solid var(--line);vertical-align:top;text-align:left}
@@ -185,7 +207,7 @@ function drawPicks(){
   el('path',{d:path(t.std_sf),fill:'none',stroke:'var(--faint)','stroke-width':2,'stroke-dasharray':'6 5'},svg);
   el('path',{d:path(t.index),fill:'none',stroke:'var(--chalk)','stroke-width':2.5},svg);
   if(W>=560){
-    el('text',{x:W-R+8,y:y(t.index[n-1])+4,class:'lab'},svg).textContent='Your league';
+    el('text',{x:W-R+8,y:y(t.index[n-1])+4,class:'lab'},svg).textContent='This league';
     el('text',{x:W-R+8,y:y(t.std_sf[n-1])+18},svg).textContent='Standard chart';
   }
   const dot=el('circle',{r:5,fill:'var(--chalk)',stroke:'var(--turf)','stroke-width':2,opacity:0},svg);
@@ -194,7 +216,7 @@ function drawPicks(){
     const b=svg.getBoundingClientRect(), px=(ev.touches?ev.touches[0].clientX:ev.clientX)-b.left;
     const k=Math.max(0,Math.min(n-1,Math.round((px*W/b.width-L)/(W-L-R)*(n-1))));
     dot.setAttribute('cx',x(k)); dot.setAttribute('cy',y(t.index[k])); dot.setAttribute('opacity',1);
-    tip(fig, `<b>Pick ${t.labels[k]}</b><br><span class="k">Your league:</span> ${t.index[k].toFixed(0)}<br>
+    tip(fig, `<b>Pick ${t.labels[k]}</b><br><span class="k">This league:</span> ${t.index[k].toFixed(0)}<br>
       <span class="k">Standard chart:</span> ${t.std_sf[k].toFixed(1)}<br>
       <span class="k">Points a season, years 1-3:</span> ${t.pts3[k].toFixed(0)}`, x(k)*b.width/W, y(t.index[k])*b.height/H);
   };
@@ -419,9 +441,19 @@ def build() -> str:
 <div class="wrap">
 <header class="top"><span><a href="https://hughod.com/">Hugh O'Donnell</a></span><span><a href="{REPO}">Code and full write-up on GitHub</a></span></header>
 <h1>What is a rookie pick worth in superflex dynasty?</h1>
-<p class="lede">Every rookie pick from 1.01 to <span data-f="last_pick"></span>, valued on what the players taken there
-actually scored in my league's format. I built it from 15 NFL draft classes. It also covers when each position
-peaks and fades, and why quarterbacks are worth so much more here than in a normal league.</p>
+<p class="lede">In dynasty fantasy football you trade rookie picks all the time, and most people price them with a
+trade chart. Those charts are built for normal one-quarterback leagues. I rebuilt one for my league (superflex, 6-point
+passing TDs, extra points for tight ends) from what the players taken at each pick actually scored, 2010 to 2025.
+Then I checked it on draft classes it had never seen.</p>
+<div class="short"><h2>The short version</h2><ul>
+<li><b>Later picks are worth much more than the usual charts say.</b> In this league a 2.01 is worth about half a 1.01.
+A standard chart says about an eighth.</li>
+<li><b>Quarterbacks carry this format.</b> They hold <span data-f="share_yours"></span>% of all the value in the league,
+against <span data-f="share_std"></span>% in a normal league.</li>
+<li><b>Running backs fade by {pc['RB']['half']['fringe']} to {pc['RB']['half']['elite']} even when they're elite.</b> Elite receivers hold on until about {pc['WR']['half']['elite']}, and quarterbacks into their late thirties.</li>
+<li><b>It held up on new data.</b> On the 2020-2023 classes these values were off by <span data-f="mae_ours"></span> points per pick
+against <span data-f="mae_std"></span> for the standard chart. They still undersell early firsts.</li>
+</ul></div>
 <p class="settings">Full PPR, tight ends 1.5 per catch, 6-point passing TDs. Starting lineup: QB, 2 RB, 3 WR, TE, 2 flex, superflex.</p>
 <div class="switch" role="group" aria-label="League size"><span>League size</span>
 {''.join(f'<button type="button" data-t="{t}" aria-pressed="{str(t == page["default"]).lower()}">{t} teams</button>' for t in sorted(fx))}
@@ -429,24 +461,36 @@ peaks and fades, and why quarterbacks are worth so much more here than in a norm
 
 <section id="picks" style="padding-top:48px">
 <div class="read">
-<h2>Rookie pick values</h2>
-<p>Trade value with 1.01 = 100. The white line is this league. The dashed line is a standard dynasty chart
-(DynastyProcess's superflex values today). Its 1QB version looks almost the same.</p>
+<p class="kicker">1 · Pick values</p>
+<h2>What each rookie pick is worth</h2>
+<p class="why">A trade chart gives every pick a number so you can compare them. Here the 1.01 is 100 and every other pick
+is a share of it, so a pick worth 50 is half a 1.01. Most charts say value collapses after the first round. This one
+checks that against what the players taken at each pick went on to score in this format.</p>
+<p class="note">Dark line: this league. Dashed grey line: a standard superflex chart (DynastyProcess's values today; its one-QB
+version looks almost the same). Hover or tap for any pick.</p>
 </div>
 <figure><svg id="pickchart" class="chart" viewBox="0 0 720 360" role="img" aria-label="Rookie pick value by pick, your league against a standard chart"></svg><div class="tip"></div>
-<div class="legend"><span><i style="border-color:var(--chalk)"></i>Your league</span><span><i class="dash" style="border-color:var(--faint)"></i>Standard chart</span></div></figure>
-<div class="read" style="margin-top:22px">
-<p>The big difference is how fast value drops. The standard chart says 2.01 is worth {F('s201')} (out of 100) and 3.01
-{F('s301')}. Measured on what players actually did, 2.01 is worth {F('v201')} and 3.01 is worth {F('v301')}. So two
-2.01s add up to about a {F('pair_pick')}, and a third-rounder isn't a throw-in.</p>
-<p>The pick at 1.01 has averaged {F('pts101')} fantasy points a season over its first three years, and {F('hit101')}% of those players
-had at least one season as a weekly starter in a <span data-f="teams"></span>-team league. By 2.01 that's {F('pts201')} points
-and {F('hit201')}%, and by 4.01 it's {F('pts401')} points and {F('hit401')}%.</p>
+<div class="legend"><span><i style="border-color:var(--chalk)"></i>This league</span><span><i class="dash" style="border-color:var(--faint)"></i>Standard chart</span></div></figure>
+<h3 style="margin:34px 0 0">Each pick as a share of the 1.01</h3>
+<div class="vs">
+<div><p class="lbl">The 1.10 is worth</p><div class="big"><span data-f="v110"></span><small> / 100</small></div><p class="was">Standard chart: <span data-f="s110"></span></p></div>
+<div><p class="lbl">The 2.01 is worth</p><div class="big"><span data-f="v201"></span><small> / 100</small></div><p class="was">Standard chart: <span data-f="s201"></span></p></div>
+<div><p class="lbl">The 3.01 is worth</p><div class="big"><span data-f="v301"></span><small> / 100</small></div><p class="was">Standard chart: <span data-f="s301"></span></p></div>
+<div><p class="lbl">The 4.01 is worth</p><div class="big"><span data-f="v401"></span><small> / 100</small></div><p class="was">Standard chart: <span data-f="s401"></span></p></div>
 </div>
-<div class="facts">
-  <div class="fact"><div class="big"><span data-f="v110"></span></div><p>value of 1.10, against <span data-f="s110"></span> on the standard chart.</p></div>
-  <div class="fact"><div class="big"><span data-f="two_seconds"></span></div><p>two 2.01s together, on the same scale where 1.01 is 100.</p></div>
-  <div class="fact"><div class="big"><span data-f="hit_r1_test"></span>%</div><p>of 2020-2023 first-rounders had a starter-level season, against <span data-f="hit_r1_train"></span>% in 2010-2019.</p></div>
+<h3 style="margin:38px 0 0">The same values as trades</h3>
+<p class="note" style="margin:4px 0 0">Each line is roughly an even swap in this league. A standard chart would call every one a big overpay for the single pick.</p>
+<div class="eq">
+<div><span class="chip">2.01</span>+<span class="chip">2.01</span>≈<span class="chip one" data-f="pair_pick"></span></div>
+<div><span class="chip">2.01</span>+<span class="chip">3.01</span>≈<span class="chip one" data-f="eq_201_301"></span></div>
+<div><span class="chip">3.01</span>+<span class="chip">3.01</span>≈<span class="chip one" data-f="eq_301x2"></span></div>
+<div><span class="chip">4.01</span>+<span class="chip">4.01</span>+<span class="chip">4.01</span>≈<span class="chip one" data-f="eq_401x3"></span></div>
+</div>
+<div class="read" style="margin-top:30px">
+<p><b>Where the numbers come from.</b> Players taken at 1.01 averaged {F('pts101')} fantasy points a season in their first
+three years, and {F('hit101')}% had at least one season good enough to start every week in a <span data-f="teams"></span>-team
+league. At 2.01 it was {F('pts201')} points and {F('hit201')}%, and at 4.01 {F('pts401')} points and {F('hit401')}%. Value
+counts each player's whole career, with later seasons counting a bit less.</p>
 </div>
 <h3 style="margin:44px 0 6px">Every pick</h3>
 <p class="note">Points a season: average fantasy points per season in years 1 to 3 (your scoring, all players, busts included).
@@ -460,7 +504,9 @@ The last column shows the best and worst player at that pick on the rebuilt 2010
 
 <section id="ages">
 <div class="read">
+<p class="kicker">2 · Age</p>
 <h2>When positions peak, and when to sell</h2>
+<p class="why">Dynasty value is future value, so the age a player starts to fade decides when you should sell him.</p>
 <p>Each line shows how a player's scoring changes with age, compared with his own best. It's built from every
 QB, RB, WR and TE season from 2010 to 2025. Players who drop out of the league count too. If only the
 players who lasted were counted, old players would look better than they are.</p>
@@ -484,7 +530,9 @@ count for less (each year out is worth 85% of the one before), because a lot cha
 
 <section id="players">
 <div class="read">
+<p class="kicker">3 · Current players</p>
 <h2>Stars age differently</h2>
+<p class="why">The curves above are for a typical player. An elite one doesn't always follow them, and that changes who to hold.</p>
 <p>The age curves above follow the typical player. For a player already in the league, I value him on what similar
 players went on to score. "Similar" means the same position, close in age, close in how much he's scoring above a free
 pickup (this season, plus half of last season), and a similar NFL draft slot. Comparing on scoring level is what lets
@@ -518,7 +566,9 @@ what it expected ({pt['n_old_qb']} seasons), so the history doesn't support mark
 
 <section id="qb">
 <div class="read">
+<p class="kicker">4 · Quarterbacks</p>
 <h2>The superflex QB bump</h2>
+<p class="why">This is the main reason standard charts don't fit this league.</p>
 <p>A player's value is how much he outscores the best player nobody started: the one you could pick up for free.
 In a normal <span data-f="teams"></span>-team league (1 QB, 4-point passing TDs) only <span data-f="teams"></span>
 quarterbacks start, so the free one is decent: about {F('repl_qb_std_pw')} points a week. In your league the superflex spot always
@@ -526,9 +576,9 @@ goes to a quarterback, so <span data-f="qbs_started"></span> start, and the best
 even with 6-point TDs.</p>
 </div>
 <div class="facts">
-  <div class="fact"><div class="big">+<span data-f="qb12_yours"></span></div><p>points a week over a free QB for the 12th-best quarterback in your league. In a normal league: +<span data-f="qb12_std"></span>.</p></div>
-  <div class="fact"><div class="big">+<span data-f="qb6_yours"></span></div><p>for the 6th-best (+<span data-f="qb6_std"></span> normally). That's as much as the <span data-f="qb6_wr"></span> receiver.</p></div>
-  <div class="fact"><div class="big"><span data-f="share_yours"></span>%</div><p>of all the value in your league belongs to quarterbacks, against <span data-f="share_std"></span>% in a normal one.</p></div>
+  <div class="fact"><p class="lbl">The 12th-best QB scores this many more points a week than a free one</p><div class="big">+<span data-f="qb12_yours"></span></div><p>In a normal league: +<span data-f="qb12_std"></span>.</p></div>
+  <div class="fact"><p class="lbl">The 6th-best QB, points a week over a free one</p><div class="big">+<span data-f="qb6_yours"></span></div><p>Normally +<span data-f="qb6_std"></span>. Here that's as much as the <span data-f="qb6_wr"></span> receiver.</p></div>
+  <div class="fact"><p class="lbl">Share of all the league's value that belongs to quarterbacks</p><div class="big"><span data-f="share_yours"></span>%</div><p>In a normal league: <span data-f="share_std"></span>%.</p></div>
 </div>
 <h3 style="margin:40px 0 10px">Share of all value that belongs to quarterbacks</h3>
 <figure><svg id="qbchart" class="chart" viewBox="0 0 720 180" role="img" aria-label="Quarterbacks' share of all points above replacement in four league types"></svg></figure>
@@ -546,7 +596,9 @@ QB line and the others on the age chart.</p>
 
 <section id="test">
 <div class="read">
+<p class="kicker">5 · The test</p>
 <h2>Did it hold up?</h2>
+<p class="why">A chart built from old drafts is only useful if it predicts new ones.</p>
 <p>Everything above was chosen using only the 2010-2019 draft classes. Then I checked it on the 2020-2023 classes, which
 it had never seen, over their first three seasons. Each test pick went to the player real rookie drafts took there
 (MyFantasyLeague ADP, thousands of leagues a year). The standard chart is scaled to the same total so only its

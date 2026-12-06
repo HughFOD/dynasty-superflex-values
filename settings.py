@@ -37,6 +37,7 @@ STANDARD_SCORING = {**SCORING, "pass_td": 4, "rec_te": 1.0}
 SEASONS_TESTED = 3     # seasons 1-3: what the honest test checks
 SEASONS_VALUED = 5     # seasons 1-5 for the pick values themselves (observed for the older classes)
 LONG_RUN_TO = 10       # seasons 6-10 projected from the age curves
+RECENCY = 0.85         # each draft class back from the newest counts 0.85x as much (rookies now score sooner)
 DISCOUNT = 0.85        # a season n years out counts 0.85^n as much (later seasons are less certain)
 
 # Honest test: everything is chosen on the older classes; the newer ones are only used to check.

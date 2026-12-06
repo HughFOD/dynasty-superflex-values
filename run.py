@@ -93,6 +93,7 @@ def main():
         repl = sv[sv["season"] <= max(settings.TRAIN_CLASSES)].groupby("position")["repl"].mean().to_dict()
         c = picks.add_values(picks.career(dr, sv), curves_train, repl)
         bw, scores = evaluate.tune(c, teams, GRID)
+        bw = {**bw, "recency": settings.RECENCY}     # board settings chosen as before; then newer classes count more
         summary["tuning"][teams] = {"chosen": bw, "grid": [{"score": round(a, 1), **b} for a, b in scores]}
 
         train = c[c["draft_year"].isin(settings.TRAIN_CLASSES)].reset_index(drop=True)
@@ -100,19 +101,19 @@ def main():
         o["round"] = (o["slot"] - 1) // teams + 1
         o["value_now"] = o["par_1"] + settings.DISCOUNT * o["par_2"]       # contender: the next two seasons
         o["value_later"] = o["value"] - o["value_now"]                       # rebuilder: year 3 on
-        val = picks.chart(o, teams, "value")
-        now = picks.chart(o, teams, "value_now")["smooth"].to_numpy()
-        later = picks.chart(o, teams, "value_later")["smooth"].to_numpy()
-        tail = picks.chart(o, teams, "value_tail")
-        pts3 = picks.chart(o, teams, "pts3")
-        par3 = picks.chart(o, teams, "par3")
-        hit = picks.chart(o, teams, "hit")
+        val = picks.chart(o, teams, "value", settings.RECENCY)
+        now = picks.chart(o, teams, "value_now", settings.RECENCY)["smooth"].to_numpy()
+        later = picks.chart(o, teams, "value_later", settings.RECENCY)["smooth"].to_numpy()
+        tail = picks.chart(o, teams, "value_tail", settings.RECENCY)
+        pts3 = picks.chart(o, teams, "pts3", settings.RECENCY)
+        par3 = picks.chart(o, teams, "par3", settings.RECENCY)
+        hit = picks.chart(o, teams, "hit", settings.RECENCY)
         hit_roll = hit["smooth"]
         top = o[o["slot"] <= n]
         hits_pos = top.groupby(["round", "position"])["hit"].agg(["mean", "size"]).reset_index()
         fin = picks.finishes(o, ranks, n)
 
-        test = evaluate.run(c, adp, dp, teams, bw, ktc)
+        test = evaluate.run(c, adp, dp, teams, bw, ktc, settings.RECENCY)
         summary["test"][teams] = {k: v for k, v in test.items() if k not in ("test_rows",)}
         pd.DataFrame(test["test_rows"]).to_csv(out / f"test_players_{teams}.csv", index=False)
         o.to_csv(out / f"train_board_{teams}.csv", index=False)

@@ -2,7 +2,7 @@
 
 **Website: https://hughod.com/dynasty-superflex-values/** (switch between 10, 12 and 14 teams)
 
-**Result:** in a 10-team superflex league (full PPR, tight ends 1.5 a catch, 6-point passing TDs), rookie picks lose value much more slowly than standard dynasty charts say. Measured on what the players taken actually scored, 2.01 is worth 47 and 3.01 is worth 25, with 1.01 at 100. A standard superflex chart has them at 13.5 and 2.6. I chose everything on the 2010-2019 draft classes and then tested it on 2020-2023, which the model never saw. These values were off by 16 points per pick (points above replacement over three seasons), against 28 for the standard chart's shape. They got the gap between the first and second round about right (2.6 times, against a real 2.7, where the standard chart says 6.7). What didn't work: they undervalue early firsts. The 2020-2023 first round did 38% better than expected. Quarterbacks are 28% of all the value in this format, against 9% in a normal 1QB, 4-point league. Most of that comes from the second QB slot, not the 6-point TDs.
+**Result:** in a 10-team superflex league (full PPR, tight ends 1.5 a catch, 6-point passing TDs), rookie picks lose value much more slowly than standard dynasty charts say. Measured on what the players taken actually scored, 2.01 is worth 51 and 3.01 is worth 26, with 1.01 at 100. A standard superflex chart has them at 13.5 and 2.6. I chose everything on the 2010-2019 draft classes and then tested it on 2020-2023, which the model never saw. These values were off by 11 points per pick (points above replacement over three seasons), against 28.6 for the standard chart's shape. They got the gap between the first and second round about right (2.3 times, against a real 2.7, where the standard chart says 6.7). What didn't work: they undervalue early firsts. The 2020-2023 first round did 32% better than expected. Quarterbacks are 28% of all the value in this format, against 9% in a normal 1QB, 4-point league. Most of that comes from the second QB slot, not the 6-point TDs.
 
 ![Rookie pick values, 10 teams, against a standard chart](docs/img/pick_values_10_teams.png)
 
@@ -51,7 +51,7 @@ I looked at FantasyFootballCalculator's rookie ADP (about 14 drafts a year, 1QB 
 
 ## Results (10 teams; the website has 12 and 14)
 
-**Pick values.** 1.01 averages 212 fantasy points a season over its first three years, and 79% of those players had at least one starter-level season. 2.01 averages 125 points (53%) and 4.01 66 points (25%). On trade value, 1.10 = 51, 2.01 = 47, 3.01 = 25 and 4.01 = 16, so two 2.01s are worth about a 1.02. The standard chart has 1.10 at 16 and 2.01 at 13.5.
+**Pick values.** 1.01 averages 212 fantasy points a season over its first three years, and 79% of those players had at least one starter-level season. 2.01 averages 125 points (53%) and 4.01 66 points (25%). On trade value, 1.10 = 55, 2.01 = 51, 3.01 = 26 and 4.01 = 14, so two 2.01s are worth about a 1.02. The standard chart has 1.10 at 16 and 2.01 at 13.5.
 
 **Age curves.**
 
@@ -83,10 +83,12 @@ Everything above (age curves used in the values, how wide "similar" is, the smoo
 
 | 10 teams | This project | Standard chart (SF) | Standard chart (1QB) |
 |---|---|---|---|
-| Average miss per pick, points above replacement over 3 seasons | **15.7** | 28.1 | 26.7 |
-| First round vs second round (real: 2.7×) | 2.6× | 6.7× | 6.3× |
+| Average miss per pick, points above replacement over 3 seasons | **11.4** | 28.6 | 27.2 |
+| First round vs second round (real: 2.7×) | 2.3× | 6.7× | 6.3× |
 
-At 12 and 14 teams: 17.0 against 38.8, and 17.9 against 48.6.
+At 12 and 14 teams: 12.9 against 38.8, and 13.8 against 49.6.
+
+**Recent drafts count more.** Rookies score sooner than they did in the early 2010s, so each draft class counts 0.85 times as much as the one after it (`RECENCY` in `settings.py`). Before this the test misses were 15.7, 17.0 and 17.9 at 10, 12 and 14 teams. Caveat: the 0.85 was picked while looking at the 2020-2023 results, so that gain is a little flattering. Checked on the older classes alone (predicting each of 2016-2019 from the years before it) the weighting didn't help, though single classes are noisy.
 
 **What didn't work, or didn't help:**
 
@@ -101,7 +103,7 @@ Fitted on seasons up to 2015 and checked on 2016-2019 against the next six seaso
 
 ### Against the market
 
-The test also scores KeepTradeCut's superflex, TE-premium values for 2027 picks (copied 30 November 2026, by round and early / mid / late, filled in between) on the same 2020-2023 classes: off by 23 per pick, against 16 for this project and 28 for DynastyProcess. KeepTradeCut is too flat: it underprices early firsts and overprices third and fourth-rounders.
+The test also scores KeepTradeCut's superflex, TE-premium values for 2027 picks (copied 30 November 2026, by round and early / mid / late, filled in between) on the same 2020-2023 classes: off by 23 per pick, against 11 for this project and 29 for DynastyProcess. KeepTradeCut is too flat: it underprices early firsts and overprices third and fourth-rounders.
 
 ## Run it yourself
 

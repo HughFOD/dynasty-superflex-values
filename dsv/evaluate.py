@@ -58,7 +58,8 @@ def errors(pred: np.ndarray, real: pd.DataFrame, teams: int) -> dict:
             "first_vs_second_real": float(by_round_real[0] / by_round_real[1])}
 
 
-def run(c: pd.DataFrame, adp: pd.DataFrame, dp: pd.DataFrame, teams: int, bw: dict, ktc: pd.DataFrame = None) -> dict:
+def run(c: pd.DataFrame, adp: pd.DataFrame, dp: pd.DataFrame, teams: int, bw: dict, ktc: pd.DataFrame = None,
+        recency: float = 1.0) -> dict:
     n = teams * settings.ROOKIE_ROUNDS
     train = c[c["draft_year"].isin(settings.TRAIN_CLASSES)].reset_index(drop=True)
     test = c[c["draft_year"].isin(settings.TEST_CLASSES)].reset_index(drop=True)
@@ -66,7 +67,7 @@ def run(c: pd.DataFrame, adp: pd.DataFrame, dp: pd.DataFrame, teams: int, bw: di
     # The chart, from the older classes only (each built on a board that never saw its own class)
     e_tr = picks.leave_class_out(train, settings.TRAIN_CLASSES, **bw)
     o_tr = picks.board_order(train, e_tr)
-    chart = picks.chart(o_tr, teams, "par3")["smooth"].to_numpy()
+    chart = picks.chart(o_tr, teams, "par3", recency)["smooth"].to_numpy()
     total = chart.sum()
 
     # The test classes, in the order the model's board would take them, and in real ADP order

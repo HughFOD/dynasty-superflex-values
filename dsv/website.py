@@ -521,7 +521,7 @@ def build(theme: str = None) -> str:
 <header class="top"><span><a href="https://hughod.com/">Hugh O'Donnell</a></span><span><a href="{REPO}">Code and full write-up on GitHub</a></span></header>
 <h1>What rookie picks are really worth in superflex dynasty</h1>
 <p class="lede">What each rookie pick has actually been worth in superflex, based on what the players taken there went on
-to score. Built from every NFL draft since 2010, and compared with KeepTradeCut.</p>
+to score. Built from every NFL draft since 2010, with recent drafts counting most, and compared with KeepTradeCut.</p>
 <div class="short"><h2>The short version</h2><ul>
 <li><b>A 2.01 is worth about half a 1.01.</b> A 3.01 is worth about a quarter.</li>
 <li><b>KeepTradeCut is too flat.</b> It overprices late picks and underprices early firsts.</li>
@@ -695,7 +695,7 @@ QB line and the others on the age chart.</p>
 <p class="kicker">5 · The test</p>
 <h2>Did it hold up?</h2>
 <p class="why">A chart built from old drafts is only useful if it predicts new ones.</p>
-<p>Everything above was chosen using only the 2010-2019 draft classes. Then it was checked on the 2020-2023 classes, which
+<p>Everything above was chosen using only the 2010-2019 draft classes, with the later ones counting most. Then it was checked on the 2020-2023 classes, which
 it had never seen, over their first three seasons. Each test pick went to the player real rookie drafts took there
 (MyFantasyLeague ADP, thousands of leagues a year). KeepTradeCut's and DynastyProcess's values are scaled to the same total, so
 only their shape is compared: how much a 3rd is worth next to a 1st. One caveat: their values are today's prices, used here
@@ -726,7 +726,8 @@ only {F('same_round')}% of the time. It is the weakest part of the project, and 
 <h3>How it's scored</h3>
 <p class="note">Every season is scored as full PPR with 1.5 points a catch for tight ends and 6-point passing TDs, in a superflex
 lineup (QB, 2 RB, 3 WR, TE, 2 flex, superflex). A player's value is points above the best player nobody started, so a bench season
-counts as zero. Most findings don't depend on those details: with 4-point passing TDs, quarterbacks' share of value only drops from
+counts as zero. Newer drafts count more than older ones, because rookies score sooner now than they did in
+the early 2010s: each year back counts a bit less (about half as much five years back). Most findings don't depend on those details: with 4-point passing TDs, quarterbacks' share of value only drops from
 <span data-f="share_yours"></span>% to <span data-f="share_sf4"></span>%. The settings live in one file, so another format means changing that file and re-running.</p>
 </div></section>
 

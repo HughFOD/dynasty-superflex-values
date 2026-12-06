@@ -74,6 +74,7 @@ def facts(t: dict, teams: int) -> dict:
         "corr_chart": f"{te['players']['rank_corr_chart']:.2f}", "corr_model": f"{te['players']['rank_corr_model']:.2f}",
         "taken_board": round(te["value_taken"]["board_par3"]), "taken_adp": round(te["value_taken"]["adp_par3"]),
         "early_r1_real": round(er["rookie_year_par_real"][0]), "early_r1_exp": round(er["rookie_year_par_expected"][0]),
+        "early_x": round(er["rookie_year_par_real"][0] / max(er["rookie_year_par_expected"][0], 1e-9), 1),
         "tail_qb": round(100 * t["pos_value"]["QB"]["value_tail"] / t["pos_value"]["QB"]["value"]),
         "tail_rb": round(100 * t["pos_value"]["RB"]["value_tail"] / t["pos_value"]["RB"]["value"]),
         "tail_wr": round(100 * t["pos_value"]["WR"]["value_tail"] / t["pos_value"]["WR"]["value"]),
@@ -521,8 +522,10 @@ def build(theme: str = None) -> str:
 <h1>What rookie picks are really worth in superflex dynasty</h1>
 <p class="lede">Market values like KeepTradeCut show what managers will pay for a rookie pick. This page shows what each pick,
 1.01 to <span data-f="last_pick"></span>, has actually been worth: how much the players taken there went on to score in superflex.
-The values come from the 2010-2019 drafts, then were tested on the 2020-2023 drafts to see how well they predicted what
-those picks scored. What picks cost and what they're worth don't match.</p>
+The values come from the 2010-2019 drafts, then were tested on the 2020-2023 drafts, the latest with three full seasons
+played, to see how well they predicted what those picks scored. The 2024 and 2025 drafts are included as an early read: their
+first-rounders have scored about <span data-f="early_x"></span> times as much as rookies as earlier first-rounders did. What picks cost and what they're
+worth don't match.</p>
 <div class="short"><h2>The short version</h2><ul>
 <li><b>The market is too flat.</b> KeepTradeCut prices third and fourth-rounders higher than they've produced, and early
 firsts lower. Going by what players actually scored, a 2.01 is worth about half a 1.01 and a 3.01 about a quarter.</li>

@@ -4,12 +4,14 @@
 <meta name="description" content="Dynasty rookie pick values for a superflex, full PPR, TE premium, 6-point passing TD league, built from 15 NFL draft classes and tested on ones it never saw.">
 <link rel="canonical" href="https://hughod.com/dynasty-superflex-values/">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&family=Space+Mono:wght@400;700&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='8' fill='%23d28e05' transform='rotate(-35 16 16)'/%3E%3C/svg%3E">
-<style>
-:root{color-scheme:light;--turf:#faf8f3;--panel:#f1ede4;--line:#e2ddd2;--chalk:#1a1c1e;--dust:#5b5f66;--faint:#9a9fa6;
---qb:#257de0;--rb:#ec4647;--wr:#00b894;--te:#f2a600;--accent:#257de0;
---wide:"Archivo",system-ui,sans-serif}
+<style>:root{--turf:#1f3bff;--chalk:#fff6dc;--dust:#c9cdfa;--faint:#c9cdfa;--line:#4a62ff;--panel:rgba(255,255,255,.08);--accent:#d9ff3c;--card:#fff6dc;--wide:"Space Grotesk",system-ui,sans-serif}
+figure,.scroll,.vs>div,.fact,.short,.age,.eq,.tip{--turf:#fff6dc;--chalk:#1a1c1e;--dust:#585d64;--faint:#999ea5;--line:#e9dfc2;--panel:#efe9da;color:#1a1c1e}
+h1,h2,h3{font-stretch:100%}
+
+:root{--qb:#257de0;--rb:#ec4647;--wr:#008a17;--te:#f2a600;
+}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--turf);color:var(--chalk);font:400 17px/1.6 var(--wide);font-stretch:100%}
@@ -41,19 +43,19 @@ border-radius:999px;padding:6px 14px;cursor:pointer;min-height:36px}
 .switch button[aria-pressed=true]:hover{color:var(--turf)}
 .settings{color:var(--dust);font-size:.92rem;margin:0}
 .why{color:var(--dust);font-size:1.05rem;margin:0 0 18px}
-.kicker{font:700 .8rem var(--wide);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:0 0 10px}
-.short{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:8px 0 30px;max-width:66ch}
+.kicker{font:700 .8rem var(--wide);letter-spacing:.08em;text-transform:uppercase;margin:0 0 10px}
+.short{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin:8px 0 30px;max-width:66ch}
 .short h2{font-size:1.2rem;margin:0 0 12px}
 .short ul{margin:0;padding-left:1.2em}.short li{margin:0 0 .6em}.short li:last-child{margin:0}
 .vs{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:26px 0 0}
-.vs>div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.vs>div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
 .vs .lbl{color:var(--dust);font-size:.92rem;margin:0 0 4px}
 .vs .big{font-size:2.4rem;font-weight:800;font-stretch:118%;line-height:1.05;font-variant-numeric:tabular-nums}
 .vs .big small{font-size:1rem;color:var(--dust);font-weight:600}
 .vs .was{color:var(--dust);font-size:.92rem;margin:6px 0 0}
 .eq{display:flex;flex-direction:column;gap:10px;margin:14px 0 0}
 .eq div{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--dust)}
-.chip{display:inline-block;border:1px solid var(--line);background:#fff;color:var(--chalk);font-weight:700;border-radius:999px;padding:4px 12px;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;border:1px solid var(--line);background:var(--card);color:var(--chalk);font-weight:700;border-radius:999px;padding:4px 12px;font-variant-numeric:tabular-nums}
 .chip.one{background:var(--chalk);color:var(--turf);border-color:var(--chalk)}
 .chart{width:100%;height:auto;display:block;overflow:visible}
 .chart text{fill:var(--dust);font:500 13px var(--wide)}
@@ -63,12 +65,20 @@ border-radius:999px;padding:6px 14px;cursor:pointer;min-height:36px}
 .legend i{display:inline-block;width:22px;height:0;border-top:3px solid var(--dust);vertical-align:middle;margin-right:6px}
 .legend i.dash{border-top-style:dashed}
 .legend b{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
-.tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.08);border-radius:6px;padding:8px 10px;
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.08);border-radius:6px;padding:8px 10px;
 font-size:.85rem;line-height:1.4;color:var(--chalk);min-width:150px;opacity:0;transition:opacity .1s;z-index:10}
 .tip .k{color:var(--dust)}
-figure{margin:0;position:relative}
+figure{margin:0;position:relative;background:var(--card);border-radius:14px;padding:18px 18px 14px}
+.scroll{background:var(--card);border-radius:14px;padding:6px 16px}
+.picks.scroll{padding-top:0}
+.ages{gap:14px}.age{background:var(--card);border-radius:12px;padding:14px 16px}
+.eq{background:var(--card);border-radius:14px;padding:16px 18px;max-width:640px}
+.kicker{color:var(--accent)}
+.chip.one{background:#1a1c1e;color:#fff;border-color:#1a1c1e}
+.picks thead th{background:var(--card)}
+@media (max-width:600px){figure{padding:12px 10px 10px;border-radius:10px}.scroll{padding:4px 10px}}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:28px;margin:26px 0 0}
-.fact{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.fact{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
 .fact .lbl{color:var(--dust);margin:0 0 4px;font-size:.95rem}
 .fact .big{font-size:2.4rem;line-height:1.05;font-stretch:118%;font-weight:800;margin:0 0 6px;font-variant-numeric:tabular-nums}
 .fact p{color:var(--dust);margin:0;font-size:.92rem}
@@ -124,20 +134,20 @@ against <span data-f="mae_std"></span> for the standard chart. They still unders
 <div class="read">
 <p class="kicker">1 · Pick values</p>
 <h2>What each rookie pick is worth</h2>
-<p class="why">A trade chart gives every pick a number so you can compare them. Here the 1.01 is 100 and every other pick
-is a share of it, so a pick worth 50 is half a 1.01. Most charts say value collapses after the first round. This one
+<p class="why">A trade chart gives every pick a number so you can compare them. Here every pick's value is shown as a
+percentage of the 1.01, the best pick in the draft. So a pick at 50% is worth half a 1.01, and two of them make one. Most charts say value collapses after the first round. This one
 checks that against what the players taken at each pick went on to score in this format.</p>
 <p class="note">Dark line: this league. Dashed grey line: a standard superflex chart (DynastyProcess's values today; its one-QB
 version looks almost the same). Hover or tap for any pick.</p>
 </div>
 <figure><svg id="pickchart" class="chart" viewBox="0 0 720 360" role="img" aria-label="Rookie pick value by pick, your league against a standard chart"></svg><div class="tip"></div>
 <div class="legend"><span><i style="border-color:var(--chalk)"></i>This league</span><span><i class="dash" style="border-color:var(--faint)"></i>Standard chart</span></div></figure>
-<h3 style="margin:34px 0 0">Each pick as a share of the 1.01</h3>
+<h3 style="margin:34px 0 0">Each pick as a percentage of the 1.01</h3>
 <div class="vs">
-<div><p class="lbl">The 1.10 is worth</p><div class="big"><span data-f="v110"></span><small> / 100</small></div><p class="was">Standard chart: <span data-f="s110"></span></p></div>
-<div><p class="lbl">The 2.01 is worth</p><div class="big"><span data-f="v201"></span><small> / 100</small></div><p class="was">Standard chart: <span data-f="s201"></span></p></div>
-<div><p class="lbl">The 3.01 is worth</p><div class="big"><span data-f="v301"></span><small> / 100</small></div><p class="was">Standard chart: <span data-f="s301"></span></p></div>
-<div><p class="lbl">The 4.01 is worth</p><div class="big"><span data-f="v401"></span><small> / 100</small></div><p class="was">Standard chart: <span data-f="s401"></span></p></div>
+<div><p class="lbl">The 1.10 is worth</p><div class="big"><span data-f="v110"></span>%<small> of a 1.01</small></div><p class="was">A standard chart says <span data-f="s110"></span>%</p></div>
+<div><p class="lbl">The 2.01 is worth</p><div class="big"><span data-f="v201"></span>%<small> of a 1.01</small></div><p class="was">A standard chart says <span data-f="s201"></span>%</p></div>
+<div><p class="lbl">The 3.01 is worth</p><div class="big"><span data-f="v301"></span>%<small> of a 1.01</small></div><p class="was">A standard chart says <span data-f="s301"></span>%</p></div>
+<div><p class="lbl">The 4.01 is worth</p><div class="big"><span data-f="v401"></span>%<small> of a 1.01</small></div><p class="was">A standard chart says <span data-f="s401"></span>%</p></div>
 </div>
 <h3 style="margin:38px 0 0">The same values as trades</h3>
 <p class="note" style="margin:4px 0 0">Each line is roughly an even swap in this league. A standard chart would call every one a big overpay for the single pick.</p>
@@ -157,7 +167,7 @@ counts each player's whole career, with later seasons counting a bit less.</p>
 <p class="note">Points a season: average fantasy points per season in years 1 to 3 (your scoring, all players, busts included).
 Starter season: chance of at least one season above replacement in years 1 to 3. Position bars show who usually goes there.
 The last column shows the best and worst player at that pick on the rebuilt 2010-2019 drafts (see the note at the end).</p>
-<div class="picks scroll"><table id="picktable"><thead><tr><th>Pick</th><th>Value</th><th>Points a season</th><th>Starter season</th><th>Usually</th><th class="hide-s">Best and worst taken here</th></tr></thead><tbody></tbody></table></div>
+<div class="picks scroll"><table id="picktable"><thead><tr><th>Pick</th><th>% of a 1.01</th><th>Points a season</th><th>Starter season</th><th>Usually</th><th class="hide-s">Best and worst taken here</th></tr></thead><tbody></tbody></table></div>
 <h3 style="margin:44px 0 6px">Hit rate by round and position</h3>
 <p class="note">Share of picks with at least one starter-level season in years 1 to 3, 2010-2019 classes. Number of picks in brackets.</p>
 <div class="scroll"><table id="hits" class="grid4" style="max-width:640px"><thead><tr><th></th><th>QB</th><th>RB</th><th>WR</th><th>TE</th></tr></thead><tbody></tbody></table></div>
@@ -317,10 +327,10 @@ function hideTip(fig){ fig.querySelector('.tip').style.opacity=0; }
 /* 1. pick value chart: this project's values vs the standard chart, 1.01 = 100 */
 function drawPicks(){
   const t=DATA.teams[teams], svg=document.getElementById('pickchart'); svg.innerHTML='';
-  const [W,H]=size(svg,360), L=40,R=W<560?40:96,T=12,B=40, n=t.labels.length;
+  const [W,H]=size(svg,360), L=46,R=W<560?40:96,T=12,B=40, n=t.labels.length;
   const x=k=>L+(W-L-R)*k/(n-1), y=v=>T+(H-T-B)*(1-v/100);
   for(const v of [0,25,50,75,100]){ el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),class:'grid'},svg);
-    el('text',{x:L-8,y:y(v)+4,'text-anchor':'end'},svg).textContent=v; }
+    el('text',{x:L-8,y:y(v)+4,'text-anchor':'end'},svg).textContent=v+'%'; }
   for(let r=0;r<4;r++){ const k=r*teams; el('text',{x:x(k),y:H-B+20,'text-anchor':'start'},svg).textContent=`Round ${r+1}`;
     if(r) el('line',{x1:x(k),x2:x(k),y1:T,y2:H-B,class:'grid','stroke-dasharray':'2 4'},svg); }
   const path=a=>a.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)).join('');
@@ -336,8 +346,8 @@ function drawPicks(){
     const b=svg.getBoundingClientRect(), px=(ev.touches?ev.touches[0].clientX:ev.clientX)-b.left;
     const k=Math.max(0,Math.min(n-1,Math.round((px*W/b.width-L)/(W-L-R)*(n-1))));
     dot.setAttribute('cx',x(k)); dot.setAttribute('cy',y(t.index[k])); dot.setAttribute('opacity',1);
-    tip(fig, `<b>Pick ${t.labels[k]}</b><br><span class="k">This league:</span> ${t.index[k].toFixed(0)}<br>
-      <span class="k">Standard chart:</span> ${t.std_sf[k].toFixed(1)}<br>
+    tip(fig, `<b>Pick ${t.labels[k]}</b><br><span class="k">This league:</span> ${t.index[k].toFixed(0)}% of a 1.01<br>
+      <span class="k">Standard chart:</span> ${t.std_sf[k].toFixed(1)}%<br>
       <span class="k">Points a season, years 1-3:</span> ${t.pts3[k].toFixed(0)}`, x(k)*b.width/W, y(t.index[k])*b.height/H);
   };
   svg.onmousemove=move; svg.ontouchstart=move; svg.ontouchmove=move;

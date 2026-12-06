@@ -520,20 +520,14 @@ def build(theme: str = None) -> str:
 <div class="wrap">
 <header class="top"><span><a href="https://hughod.com/">Hugh O'Donnell</a></span><span><a href="{REPO}">Code and full write-up on GitHub</a></span></header>
 <h1>What rookie picks are really worth in superflex dynasty</h1>
-<p class="lede">Market values like KeepTradeCut show what managers pay for a rookie pick. This page shows what each pick has
-actually been worth, based on what the players taken there went on to score. It uses every NFL draft from 2010 to 2025: the
-older ones set the values, the newer ones test them.</p>
+<p class="lede">What each rookie pick has actually been worth in superflex, based on what the players taken there went on
+to score. Built from every NFL draft since 2010, and compared with KeepTradeCut.</p>
 <div class="short"><h2>The short version</h2><ul>
-<li><b>The market is too flat.</b> KeepTradeCut prices third and fourth-rounders higher than they've produced, and early
-firsts lower. Going by what players actually scored, a 2.01 is worth about half a 1.01 and a 3.01 about a quarter.</li>
-<li><b>Traditional pick charts are far too steep.</b> DynastyProcess's chart treats anything after round 1 as nearly worthless.
-Mid and late picks have returned much more than that.</li>
-<li><b>Quarterbacks carry superflex.</b> They hold <span data-f="share_yours"></span>% of all the value, against
-<span data-f="share_std"></span>% in a one-QB league.</li>
-<li><b>Running backs fade by {pc['RB']['half']['fringe']} to {pc['RB']['half']['elite']} even when they're elite.</b> Elite receivers hold on until about {pc['WR']['half']['elite']}, and quarterbacks into their late thirties.</li>
-<li><b>It held up on newer drafts.</b> For the 2020-2023 drafts, these values missed what each pick actually scored by
-<span data-f="mae_ours"></span> points on average. KeepTradeCut missed by <span data-f="mae_ktc"></span> and DynastyProcess by
-<span data-f="mae_std"></span>. These values still undersell early firsts.</li>
+<li><b>A 2.01 is worth about half a 1.01.</b> A 3.01 is worth about a quarter.</li>
+<li><b>KeepTradeCut is too flat.</b> It overprices late picks and underprices early firsts.</li>
+<li><b>Quarterbacks hold <span data-f="share_yours"></span>% of all the value</b> in superflex, against <span data-f="share_std"></span>% in one-QB leagues.</li>
+<li><b>Running backs fade by {pc['RB']['half']['fringe']} to {pc['RB']['half']['elite']}</b>, even elite ones. Elite receivers last until about {pc['WR']['half']['elite']}.</li>
+<li><b>These values predicted newer drafts best:</b> off by <span data-f="mae_ours"></span> points a pick, against <span data-f="mae_ktc"></span> for KeepTradeCut.</li>
 </ul></div>
 <div class="switch" role="group" aria-label="League size"><span>League size</span>
 {''.join(f'<button type="button" data-t="{t}" aria-pressed="{str(t == page["default"]).lower()}">{t} teams</button>' for t in sorted(fx))}

@@ -54,7 +54,8 @@ def main():
           f"{len(dr):,} drafted QB/RB/WR/TE, {adp['season'].nunique()} years of rookie ADP")
 
     summary = {"settings": {"scoring": settings.SCORING, "lineup": settings.LINEUP,
-                            "train": settings.TRAIN_CLASSES, "test": settings.TEST_CLASSES},
+                            "train": settings.TRAIN_CLASSES, "test": settings.TEST_CLASSES,
+                            "chart": settings.CHART_CLASSES},
                "counts": {"player_seasons": int(len(s)), "drafted": int(len(dr)),
                           "drafted_train": int(dr["draft_year"].isin(settings.TRAIN_CLASSES).sum()),
                           "drafted_test": int(dr["draft_year"].isin(settings.TEST_CLASSES).sum()),
@@ -91,8 +92,7 @@ def main():
         bw, scores = evaluate.tune(c, teams, GRID)
         summary["tuning"][teams] = {"chosen": bw, "grid": [{"score": round(a, 1), **b} for a, b in scores]}
 
-        train = c[c["draft_year"].isin(settings.TRAIN_CLASSES)].reset_index(drop=True)
-        o = picks.board_order(train, picks.leave_class_out(train, settings.TRAIN_CLASSES, **bw))
+        o = picks.chart_order(c, adp, settings.CHART_CLASSES, **bw)
         o["round"] = (o["slot"] - 1) // teams + 1
         val = picks.chart(o, teams, "value")
         tail = picks.chart(o, teams, "value_tail")

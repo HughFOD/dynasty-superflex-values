@@ -2,14 +2,15 @@
 
 Values are on a 0-10,000 market scale, like KeepTradeCut's.
 
-* Players: DynastyProcess's superflex market value (open data, built from FantasyPros expert rankings), nudged up to
-  15% either way by this project's own model of this league's scoring (output/league_players.csv, made by the
-  league/ scripts). The market leads; the model only says "this league's scoring likes him a bit more or less".
-* Rookie picks: this project's pick curve (how fast value falls from 1.01 to the 4th round, measured on what players
-  taken there scored), pinned to the market at the top: an early 1st is worth what the market says an early 1st is.
-  Each year further out counts 85% as much.
+* Players: in the order of the expert-panel ranking (expert-panel/expert_rankings.csv in the project files; only
+  name, position, age and value are kept here), each given the value at that place on the KTC-shaped scale the
+  market version uses. The market version (DynastyProcess ranks + league-format adjustment, made by
+  league/build_values.py and league/format_adj.py) is output/league_players_market.csv: copy it over
+  league_players.csv to switch back.
+* Rookie picks: DynastyProcess's rank for early, mid and late picks, priced on the same scale, with each exact 2027
+  slot read off a smooth line through those three.
 * A side is scored as a package, not a plain sum, so three average players don't add up to a star: the package value
-  is (sum of value^1.4)^(1/1.4). One-for-one trades are unaffected.
+  is (sum of value^2)^(1/2). One-for-one trades are unaffected.
 """
 import csv
 import json
@@ -19,11 +20,11 @@ from .data import ROOT
 PLAYERS_CSV = ROOT / "output" / "league_players.csv"
 MARKET_JSON = ROOT / "output" / "market.json"
 FUTURE_YEARS = (2027, 2028, 2029)
-PACKAGE_POWER = 1.4
+PACKAGE_POWER = 2.0
 
 
 def players() -> list:
-    """[name, position, age, value, market value, league-scoring factor] for every rostered player."""
+    """[name, position, age, value, market value, league-format factor] for every rostered player."""
     if not PLAYERS_CSV.exists():
         return []
     with PLAYERS_CSV.open() as f:
@@ -34,10 +35,10 @@ def players() -> list:
 
 
 def market() -> dict:
-    """The market's value of an early 1st (where the pick curve is pinned) and the date of the market data."""
+    """Market pick prices ({year: {round: [early, mid, late]}}) and the date of the market data."""
     if MARKET_JSON.exists():
         return json.loads(MARKET_JSON.read_text())
-    return {"early_1st": 5000, "date": "", "source": ""}
+    return {"picks": {}, "date": "", "source": ""}
 
 
 CSS = r"""
@@ -99,9 +100,11 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
     src = (f'<a href="https://github.com/dynastyprocess/data">DynastyProcess</a> superflex values'
            f'{" from " + mk["date"] if mk.get("date") else ""}')
     players_note = (
-        f"Players start from the market: {src}, built from FantasyPros expert rankings. This project's own model of your "
-        "league's scoring (6-point passing TDs, tight ends 1.5 a catch, ten seasons of aging by position) then moves a "
-        "player by up to 15% either way, shown on each player as \"league\". " if has_players else "")
+        "Players are in the order of an expert-panel ranking made for this league (10 teams, superflex, 6-point passing "
+        "TDs, tight ends 1.5 a catch), built from underlying stats: role, efficiency, age and health, the trade market "
+        "and this scoring. Each player gets the value held by that place on KeepTradeCut's superflex scale (saved "
+        "2026-11-30), so values fall off the way KTC's do. The market-based version is kept in "
+        "output/league_players_market.csv. " if has_players else "")
     return f"""
 <section id="trade">
 <div class="read">
@@ -117,41 +120,42 @@ a pick like 1.04, or a future pick like 2028 1st.</p>
 <div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
 </div>
 <div class="read" style="margin-top:22px">
-<p class="note">{players_note}Picks use this page's pick curve, pinned so an early 1st is worth what the market
-says ({mk['early_1st']:,.0f}). The market drops picks much faster than what players taken there have actually scored, so
-2nd to 4th-rounders are worth more here than on market charts. 2028 and 2029 picks are early, mid or late averages,
-and each year out counts 85% as much. A side is valued as a package, so two average players don't add up to a star
-(the "package" line on each side). Treat a gap under 5% as even.</p>
+<p class="note">{players_note}Picks are market prices too: early, mid and late in each round, with each 2027 slot
+read off a smooth line through those. (The pick values higher up this page come out much flatter, because they
+measure what players taken there went on to score. The calculator follows the market, since that's who you're
+trading with.) A side is valued as a package, so two average players don't add up to a star (the "package" line on
+each side). Treat a gap under 5% as even.</p>
 </div>
 </section>"""
 
 
 JS = r"""
 /* trade calculator */
-const PLAYERS = __PLAYERS__, YEARS = __YEARS__, EARLY1 = __EARLY1__, POW = __POW__;
+const PLAYERS = __PLAYERS__, YEARS = __YEARS__, PICKMKT = __PICKMKT__, POW = __POW__;
 const TRADE = {a:[], b:[]};
 const ROUND_NAME = ['1st','2nd','3rd','4th'];
+function slotValue(tiers, f){
+  // early, mid and late prices sit at the middle of each third of the round; log-linear between and beyond them
+  const xs=[1/6,1/2,5/6], ys=tiers.map(Math.log);
+  const seg = f<=xs[1] ? 0 : 1, t=(f-xs[seg])/(xs[seg+1]-xs[seg]);
+  return Math.exp(ys[seg]+t*(ys[seg+1]-ys[seg]));
+}
 function pickAssets(){
-  const t=DATA.teams[teams], third=Math.max(1,Math.round(teams/3)), out=[];
-  const early=t.index.slice(0,third).reduce((s,x)=>s+x,0)/third, k=EARLY1/early;
-  t.labels.forEach((lab,i)=>out.push({id:'p'+YEARS[0]+'-'+lab, kind:'pick', name:YEARS[0]+' '+lab, meta:'Round '+lab[0]+', pick '+(+lab.slice(2)), pos:null, v:k*t.index[i], round:+lab[0], year:YEARS[0]}));
-  YEARS.slice(1).forEach((yr,j)=>{
-    const disc=Math.pow(0.85,j+1);
-    for(let r=0;r<4;r++){
-      const vals=t.index.slice(r*teams,(r+1)*teams);
-      const parts={early:vals.slice(0,third), mid:vals.slice(third,teams-third), late:vals.slice(teams-third)};
-      for(const [name,a] of Object.entries(parts)){
-        const avg=a.reduce((s,x)=>s+x,0)/a.length;
-        out.push({id:'f'+yr+'-'+(r+1)+name[0], kind:'pick', name:`${yr} ${name} ${ROUND_NAME[r]}`, meta:'Slot not known yet', pos:null, v:k*disc*avg, round:r+1, year:yr});
-      }
-    }
+  const out=[], y0=String(YEARS[0]);
+  if(!PICKMKT[y0]) return out;
+  for(let r=1;r<=4;r++) for(let s=1;s<=teams;s++){
+    const lab=r+'.'+String(s).padStart(2,'0');
+    out.push({id:'p'+y0+'-'+lab, kind:'pick', name:y0+' '+lab, meta:'Round '+r+', pick '+s, pos:null, v:slotValue(PICKMKT[y0][r],(s-0.5)/teams), round:r, year:+y0});
+  }
+  YEARS.slice(1).forEach(yr=>{ const m=PICKMKT[String(yr)]; if(!m) return;
+    for(let r=1;r<=4;r++) ['early','mid','late'].forEach((nm,j)=>out.push({id:'f'+yr+'-'+r+nm[0], kind:'pick', name:`${yr} ${nm} ${ROUND_NAME[r-1]}`, meta:'Slot not known yet', pos:null, v:m[r][j], round:r, year:yr}));
   });
   return out;
 }
 function pct(x){ const d=Math.round((x-1)*100); return (d>0?'+':d<0?'−':'±')+Math.abs(d)+'%'; }
 function playerAssets(){
   return PLAYERS.map((p,i)=>({id:'x'+i, kind:'player', name:p[0], pos:p[1], v:p[3],
-    meta:`Age ${p[2].toFixed(0)}`+(p[4]!=null?` · market ${fmt(p[4])} · league ${pct(p[5])}`:' · no market value, model only')}));
+    meta:`Age ${p[2].toFixed(0)}`+(p[4]!=null?` · market ${fmt(p[4])} · format ${pct(p[5])}`:'')}));
 }
 let ASSETS={};
 function rebuildAssets(){ ASSETS={}; for(const a of [...playerAssets(), ...pickAssets()]) ASSETS[a.id]=a; }
@@ -268,5 +272,5 @@ loadTrade();
 def js(rows: list) -> str:
     return (JS.replace("__PLAYERS__", json.dumps(rows))
               .replace("__YEARS__", json.dumps(list(FUTURE_YEARS)))
-              .replace("__EARLY1__", str(round(market()["early_1st"])))
+              .replace("__PICKMKT__", json.dumps(market().get("picks", {})))
               .replace("__POW__", str(PACKAGE_POWER)))

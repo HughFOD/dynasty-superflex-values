@@ -451,10 +451,10 @@ and {F('hit201')}%, and by 4.01 it's {F('pts401')} points and {F('hit401')}%.</p
 <h3 style="margin:44px 0 6px">Every pick</h3>
 <p class="note">Points a season: average fantasy points per season in years 1 to 3 (your scoring, all players, busts included).
 Starter season: chance of at least one season above replacement in years 1 to 3. Position bars show who usually goes there.
-The last column shows the best and worst player at that pick on the rebuilt 2010-2019 drafts (see the note at the end).</p>
+The last column shows the best and worst player taken at that pick in 2010-2021 (rebuilt drafts to 2019, real rookie drafts from 2020; see the note at the end).</p>
 <div class="picks scroll"><table id="picktable"><thead><tr><th>Pick</th><th>Value</th><th>Points a season</th><th>Starter season</th><th>Usually</th><th class="hide-s">Best and worst taken here</th></tr></thead><tbody></tbody></table></div>
 <h3 style="margin:44px 0 6px">Hit rate by round and position</h3>
-<p class="note">Share of picks with at least one starter-level season in years 1 to 3, 2010-2019 classes. Number of picks in brackets.</p>
+<p class="note">Share of picks with at least one starter-level season in years 1 to 3, 2010-2021 classes. Number of picks in brackets.</p>
 <div class="scroll"><table id="hits" class="grid4" style="max-width:640px"><thead><tr><th></th><th>QB</th><th>RB</th><th>WR</th><th>TE</th></tr></thead><tbody></tbody></table></div>
 </section>
 
@@ -547,8 +547,9 @@ QB line and the others on the age chart.</p>
 <section id="test">
 <div class="read">
 <h2>Did it hold up?</h2>
-<p>Everything above was chosen using only the 2010-2019 draft classes. Then I checked it on the 2020-2023 classes, which
-it had never seen, over their first three seasons. Each test pick went to the player real rookie drafts took there
+<p>The chart above uses every class with five seasons played: 2010-2021, with 2020 and 2021 in real rookie-draft
+order. For this test I rebuilt it using only the 2010-2019 classes, with every setting chosen on those, and checked it on the
+2020-2023 classes, which it had never seen, over their first three seasons. Each test pick went to the player real rookie drafts took there
 (MyFantasyLeague ADP, thousands of leagues a year). The standard chart is scaled to the same total so only its
 shape is compared.</p>
 </div>

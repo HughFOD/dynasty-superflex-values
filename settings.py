@@ -43,7 +43,13 @@ DISCOUNT = 0.85        # a season n years out counts 0.85^n as much (later seaso
 TRAIN_CLASSES = list(range(2010, 2020))   # 2010-2019
 TEST_CLASSES = list(range(2020, 2024))    # 2020-2023: three full seasons each by 2025
 EARLY_CLASSES = [2024, 2025]              # too new for a full test; shown as an early read
+# The published chart uses every class with SEASONS_VALUED full seasons played, not just the training
+# classes: 2010-2019 in the model's board order, 2020 on in real rookie-draft order (MFL ADP). The honest
+# test above still uses TRAIN_CLASSES only. A backtest (backtest/pick_value_backtest.md) found the shape
+# holds when the newer classes are added; it adds a class each year as one reaches five seasons.
 FIRST_SEASON, LAST_FULL_SEASON = 2010, 2025
+CHART_CLASSES = list(range(2010, LAST_FULL_SEASON - SEASONS_VALUED + 2))   # 2010-2021
+ADP_FROM = 2020                           # first class with usable rookie ADP
 
 # Player values (players already in the NFL): what similar players went on to score over the next
 # PLAYER_HORIZON seasons. Fitted on seasons up to PLAYER_TRAIN_TO, tested on PLAYER_TEST.

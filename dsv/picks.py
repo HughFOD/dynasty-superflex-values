@@ -110,6 +110,16 @@ def adp_order(c: pd.DataFrame, adp: pd.DataFrame, expected: np.ndarray) -> pd.Da
     return c.drop(columns="_k")
 
 
+def chart_order(c: pd.DataFrame, adp: pd.DataFrame, years, **kw) -> pd.DataFrame:
+    """The classes behind the published chart. Classes before settings.ADP_FROM are in the model's board
+    order (each built without seeing itself); later ones in the order real rookie drafts took them."""
+    c = c[c["draft_year"].isin(years)].reset_index(drop=True)
+    e = leave_class_out(c, years, **kw)
+    ob, oa = board_order(c, e), adp_order(c, adp, e)
+    return pd.concat([ob[ob["draft_year"] < settings.ADP_FROM], oa[oa["draft_year"] >= settings.ADP_FROM]],
+                     ignore_index=True)
+
+
 def leave_class_out(c: pd.DataFrame, years, **kw) -> np.ndarray:
     """Expected values where each class is predicted only from the other classes (for building the
     older classes' boards without a class seeing itself)."""

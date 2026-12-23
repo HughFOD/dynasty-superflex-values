@@ -19,12 +19,15 @@ FUTURE_YEARS = (2027, 2028, 2029)
 
 
 def players() -> list:
-    """[name, position, age, value in points above replacement] for every rostered player. The league's team
-    names are left out on purpose: the page is public."""
+    """[name, position, age, value, model value, market value] for every rostered player, in points above
+    replacement. value is the average of the two (or the model alone when the market has no price). The
+    league's team names are left out on purpose: the page is public."""
     if not PLAYERS_CSV.exists():
         return []
     with PLAYERS_CSV.open() as f:
-        rows = [[r["name"], r["position"], round(float(r["age"]), 1), round(float(r["value"]), 1)]
+        num = lambda x: round(float(x), 1) if x not in ("", None) else None
+        rows = [[r["name"], r["position"], round(float(r["age"]), 1), round(float(r["value"]), 1),
+                 num(r.get("model")), num(r.get("market"))]
                 for r in csv.DictReader(f) if r["position"] in ("QB", "RB", "WR", "TE")]
     return sorted(rows, key=lambda r: -r[3])
 
@@ -89,8 +92,11 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 <div class="quick" aria-label="Quick add"></div>
 <ul class="assets"></ul></div>"""
     players_note = (
-        f"Players are valued for my {PLAYER_TEAMS}-team league: what similar players went on to score over their next six "
-        "seasons, from the section below. " if has_players else "")
+        f"A player's value is the average of two numbers, both on the pick scale and both for my {PLAYER_TEAMS}-team league. "
+        "The model: what players at his position, age and scoring level went on to score over the next ten seasons, the same "
+        "span a pick is valued over. The market: his place in KeepTradeCut's superflex rankings, given the model's value for "
+        "that place. The model knows this league's scoring and how each position ages. The market knows things it can't, "
+        "such as landing spots, injuries and new roles. " if has_players else "")
     return f"""
 <section id="trade">
 <div class="read">
@@ -139,7 +145,7 @@ function pickAssets(){
 }
 function playerAssets(){
   const base=DATA.teams[PLAYER_TEAMS].value[0];
-  return PLAYERS.map((p,i)=>({id:'x'+i, kind:'player', name:p[0], pos:p[1], meta:`Age ${p[2].toFixed(0)}`, v:100*p[3]/base}));
+  return PLAYERS.map((p,i)=>({id:'x'+i, kind:'player', name:p[0], pos:p[1], meta:`Age ${p[2].toFixed(0)}`+(p[4]!=null?` · model ${fmt(100*p[4]/base)}`:'')+(p[5]!=null?` · market ${fmt(100*p[5]/base)}`:''), v:100*p[3]/base}));
 }
 let ASSETS={};
 function rebuildAssets(){ ASSETS={}; for(const a of [...playerAssets(), ...pickAssets()]) ASSETS[a.id]=a; }

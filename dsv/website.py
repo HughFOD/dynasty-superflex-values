@@ -3,6 +3,7 @@ GitHub Pages serves docs/. Every number on the page is computed by run.py; nothi
 hand except the explanatory text."""
 import json
 
+from . import trade
 from .data import ROOT
 
 OUT = ROOT / "output"
@@ -347,10 +348,11 @@ function fill(){
   const f=FACTS[teams];
   document.querySelectorAll('[data-f]').forEach(e=>{ e.textContent=f[e.dataset.f]; });
 }
-function render(){ fill(); drawPicks(); drawTable(); drawHits(); drawAges(); drawPlayers(); drawQB(); drawTest(); }
+function render(){ fill(); drawPicks(); drawTable(); drawHits(); drawAges(); drawPlayers(); drawQB(); drawTest(); drawTrade(); }
 document.querySelectorAll('.switch:not(.inline) button').forEach(b=>b.addEventListener('click',()=>{
   teams=+b.dataset.t; document.querySelectorAll('.switch:not(.inline) button').forEach(x=>x.setAttribute('aria-pressed', x===b)); render();
 }));
+__TRADE_JS__
 const want=+new URLSearchParams(location.search).get('teams');
 if(DATA.teams[want]){ teams=want; document.querySelectorAll('.switch:not(.inline) button').forEach(x=>x.setAttribute('aria-pressed', +x.dataset.t===want)); }
 render();
@@ -373,6 +375,7 @@ def build() -> str:
     pl = page["players"]
     pc, pt = pl["curves"], pl["test"]
     pct = lambda r: round(abs(r - 1) * 100)
+    roster = trade.players()
 
     def age_card(p, name):
         a = ag[p]
@@ -457,6 +460,7 @@ The last column shows the best and worst player taken at that pick in 2010-2021 
 <p class="note">Share of picks with at least one starter-level season in years 1 to 3, 2010-2021 classes. Number of picks in brackets.</p>
 <div class="scroll"><table id="hits" class="grid4" style="max-width:640px"><thead><tr><th></th><th>QB</th><th>RB</th><th>WR</th><th>TE</th></tr></thead><tbody></tbody></table></div>
 </section>
+{trade.html(bool(roster))}
 
 <section id="ages">
 <div class="read">
@@ -590,8 +594,8 @@ with the settings at the top. They live in one file, so another format means cha
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='8' fill='%23d28e05' transform='rotate(-35 16 16)'/%3E%3C/svg%3E">
-<style>{CSS}</style></head><body>{body}
-<script>{JS.replace("__DATA__", json.dumps(page)).replace("__FACTS__", json.dumps(fx))}</script></body></html>"""
+<style>{CSS}{trade.CSS}</style></head><body>{body}
+<script>{JS.replace("__TRADE_JS__", trade.js(roster)).replace("__DATA__", json.dumps(page)).replace("__FACTS__", json.dumps(fx))}</script></body></html>"""
     DOCS.mkdir(exist_ok=True)
     (DOCS / "index.html").write_text(html)
     return str(DOCS / "index.html")

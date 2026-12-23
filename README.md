@@ -14,6 +14,10 @@ The project answers three questions for one league format:
 2. When does each position peak and decline, and when should you sell? This feeds into the pick values.
 3. How much more is a quarterback worth with two QB slots and 6-point passing TDs, and why does that make these values differ from standard charts?
 
+## Trade calculator
+
+The page has a trade calculator. Put players and rookie picks on each side and it shows which side gets more, on the pick scale (1.01 = 100). 2027 picks use their exact slot. 2028 and 2029 picks are early, mid or late averages of their round, discounted 85% a year. Players come from `output/league_players.csv` (my league's rostered players without their fantasy teams, made by the `league/` scripts, valued for 10 teams). Without that file the calculator works with picks only. The code is in [`dsv/trade.py`](dsv/trade.py). A trade is saved in the page link, so it can be shared.
+
 ## League settings
 
 Everything is in [`settings.py`](settings.py): scoring, lineup, league sizes, how many seasons count and how much later seasons are discounted. Change it and re-run.

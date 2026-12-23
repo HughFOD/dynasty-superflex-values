@@ -2,12 +2,11 @@
 
 Values are on a 0-10,000 market scale, like KeepTradeCut's.
 
-* Players: ordered by DynastyProcess's superflex expert ranks (open data, from FantasyPros, refreshed weekly) and
-  priced on KeepTradeCut's superflex scale for that rank among the league's rostered players (saved 2026-11-30), so
-  values fall off the way KTC's do. Then adjusted for this league's scoring: market prices assume a standard superflex
-  league (4-point passing TDs, 1 point a catch for everyone). Scoring 2021-2025 both ways shows how much more or less
-  each position and rank adds above replacement here, and each player gets the price of whoever adds that much in a
-  standard league. Made by league/build_values.py and league/format_adj.py.
+* Players: in the order of the expert-panel ranking (expert-panel/expert_rankings.csv in the project files; only
+  name, position, age and value are kept here), each given the value at that place on the KTC-shaped scale the
+  market version uses. The market version (DynastyProcess ranks + league-format adjustment, made by
+  league/build_values.py and league/format_adj.py) is output/league_players_market.csv: copy it over
+  league_players.csv to switch back.
 * Rookie picks: DynastyProcess's rank for early, mid and late picks, priced on the same scale, with each exact 2027
   slot read off a smooth line through those three.
 * A side is scored as a package, not a plain sum, so three average players don't add up to a star: the package value
@@ -101,12 +100,11 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
     src = (f'<a href="https://github.com/dynastyprocess/data">DynastyProcess</a> superflex values'
            f'{" from " + mk["date"] if mk.get("date") else ""}')
     players_note = (
-        f"Players are ranked by the market ({src}, built from FantasyPros expert rankings) and priced on KeepTradeCut's "
-        "superflex scale for that rank, then adjusted for this league's "
-        "scoring. Market prices assume a standard superflex league. Scored both ways over 2021-2025, the same player adds "
-        "about 25-40% more above a free pickup here if he's a top tight end, about 10% more if he's a quarterback, and 5-10% "
-        "less if he's a back or receiver. Each player gets the market price of whoever adds that much in a standard league, "
-        "shown on each player as \"format\". " if has_players else "")
+        "Players are in the order of an expert-panel ranking made for this league (10 teams, superflex, 6-point passing "
+        "TDs, tight ends 1.5 a catch), built from underlying stats: role, efficiency, age and health, the trade market "
+        "and this scoring. Each player gets the value held by that place on KeepTradeCut's superflex scale (saved "
+        "2026-11-30), so values fall off the way KTC's do. The market-based version is kept in "
+        "output/league_players_market.csv. " if has_players else "")
     return f"""
 <section id="trade">
 <div class="read">
@@ -157,7 +155,7 @@ function pickAssets(){
 function pct(x){ const d=Math.round((x-1)*100); return (d>0?'+':d<0?'−':'±')+Math.abs(d)+'%'; }
 function playerAssets(){
   return PLAYERS.map((p,i)=>({id:'x'+i, kind:'player', name:p[0], pos:p[1], v:p[3],
-    meta:`Age ${p[2].toFixed(0)}`+(p[4]!=null?` · market ${fmt(p[4])} · format ${pct(p[5])}`:' · no market price')}));
+    meta:`Age ${p[2].toFixed(0)}`+(p[4]!=null?` · market ${fmt(p[4])} · format ${pct(p[5])}`:'')}));
 }
 let ASSETS={};
 function rebuildAssets(){ ASSETS={}; for(const a of [...playerAssets(), ...pickAssets()]) ASSETS[a.id]=a; }

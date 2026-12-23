@@ -124,7 +124,14 @@ min-width:36px;min-height:36px;border-radius:6px}
 .trade-tools button{font:600 .85rem var(--wide);color:var(--dust);background:transparent;border:1px solid var(--line);border-radius:999px;
 padding:6px 14px;cursor:pointer;min-height:36px}
 .trade-tools button:hover{color:var(--chalk);border-color:var(--dust)}
-@media (max-width:760px){#trade .sides{grid-template-columns:1fr}}
+.evens{margin:0 0 14px}
+.evens .lab{color:var(--dust);font-size:.9rem;margin:0 0 8px}
+.evens .chips{display:flex;flex-wrap:wrap;gap:8px}
+.evens button{display:flex;align-items:center;gap:8px;font:600 .9rem var(--wide);color:var(--chalk);background:var(--panel);
+border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 8px;cursor:pointer;min-height:44px;text-align:left}
+.evens button:hover{border-color:var(--dust)}
+.evens button .v{color:var(--dust);font-variant-numeric:tabular-nums;font-weight:600}
+@media (max-width:760px){#trade .sides{grid-template-columns:1fr}.evens button{flex:1 1 100%;justify-content:flex-start}.evens button .v{margin-left:auto}}
 </style></head><body>
 <div class="wrap">
 <header class="top"><span><a href="https://hughod.com/">Hugh O'Donnell</a></span><span><a href="https://github.com/HughFOD/dynasty-superflex-values">Code and full write-up on GitHub</a></span></header>
@@ -188,6 +195,7 @@ autocomplete="off" spellcheck="false" placeholder="Add a player or pick" aria-la
 <div class="verdict-box" aria-live="polite">
 <p class="say" id="tsay">Add something to each side.</p>
 <p class="sub" id="tsub"></p>
+<div class="evens" id="tevens" hidden><p class="lab" id="tevens-lab"></p><div class="chips" id="tevens-list"></div></div>
 <div class="scale" aria-hidden="true"><span class="a" id="tbar-a" style="width:50%"></span><span class="b" id="tbar-b" style="width:50%"></span></div>
 <div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
 </div>
@@ -195,7 +203,7 @@ autocomplete="off" spellcheck="false" placeholder="Add a player or pick" aria-la
 <p class="note">Players are in the order of an expert-panel ranking made for this league (10 teams, superflex, 6-point passing TDs, tight ends 1.5 a catch), built from underlying stats: role, efficiency, age and health, the trade market and this scoring. Each player gets the value held by that place on KeepTradeCut's superflex scale (saved 2026-11-30), so values fall off the way KTC's do. The market-based version is kept in output/league_players_market.csv. Picks are market prices too: early, mid and late in each round, with each 2027 slot
 read off a smooth line through those. (The pick values higher up this page come out much flatter, because they
 measure what players taken there went on to score. The calculator follows the market, since that's who you're
-trading with.) A side is valued as a package, so two average players don't add up to a star (the "package" line on
+trading with.) When a trade is uneven, the calculator lists players and picks that would even it; tap one to add it. A side is valued as a package, so two average players don't add up to a star (the "package" line on
 each side). Treat a gap under 5% as even.</p>
 </div>
 </section>
@@ -569,13 +577,14 @@ function tagHTML(a){
 function fmt(v){ return Math.round(v).toLocaleString('en-US'); }
 // a side's value as a package: three average players don't add up to a star
 function pkg(vals){ return vals.length ? Math.pow(vals.reduce((s,v)=>s+Math.pow(v,POW),0),1/POW) : 0; }
-function evenUp(short, gap, target){
-  // the single pick or player that brings the short side closest to even
+function evenUps(short, target){
+  // players and picks that, added to the short side, bring it closest to even (counted as a package, like the totals).
+  // Mostly players, a couple of picks, and nothing that would flip the trade by more than 10% the other way.
   const taken=new Set([...TRADE.a,...TRADE.b]), base=TRADE[short].map(id=>ASSETS[id].v);
-  let best=null, bd=Infinity;
-  for(const a of Object.values(ASSETS)){ if(taken.has(a.id)) continue;
-    const d=Math.abs(pkg([...base,a.v])-target); if(d<bd){ bd=d; best=a; } }
-  return best;
+  const fits=Object.values(ASSETS).filter(a=>!taken.has(a.id)).map(a=>({a, d:(pkg([...base,a.v])-target)/target}))
+    .filter(x=>x.d<=0.10).sort((x,y)=>Math.abs(x.d)-Math.abs(y.d));
+  const players=fits.filter(x=>x.a.kind==='player').slice(0,4), picks=fits.filter(x=>x.a.kind==='pick').slice(0,2);
+  return [...players,...picks].sort((x,y)=>Math.abs(x.d)-Math.abs(y.d));
 }
 function drawTrade(){
   rebuildAssets();
@@ -601,6 +610,7 @@ function drawTrade(){
   document.getElementById('tbar-b').style.width=(sum?100*B/sum:50)+'%';
   document.querySelectorAll('#trade .side').forEach(sd=>sd.classList.remove('win'));
   sub.textContent='';
+  const evBox=document.getElementById('tevens'), evList=document.getElementById('tevens-list'); evBox.hidden=true; evList.innerHTML='';
   if(!TRADE.a.length && !TRADE.b.length) say.textContent='Add something to each side.';
   else if(!TRADE.a.length || !TRADE.b.length) say.textContent=`Now add something to Side ${TRADE.a.length?'B':'A'}.`;
   else {
@@ -609,8 +619,19 @@ function drawTrade(){
     else {
       say.textContent=`Side ${w.toUpperCase()} wins by ${fmt(gap)}.`;
       document.querySelector(`#trade .side[data-side="${w}"]`).classList.add('win');
-      const e=evenUp(l, gap, Math.max(A,B));
-      sub.textContent=`Side ${w.toUpperCase()} gets ${Math.round(p)}% more.`+(e?` Adding ${e.name} (${fmt(e.v)}) to Side ${l.toUpperCase()} would about even it.`:'');
+      sub.textContent=`Side ${w.toUpperCase()} gets ${Math.round(p)}% more.`;
+      const ev=evenUps(l, Math.max(A,B));
+      if(ev.length){
+        evBox.hidden=false; document.getElementById('tevens-lab').textContent=`To even it up, add one of these to Side ${l.toUpperCase()}:`;
+        ev.forEach(({a,d})=>{
+          const b=document.createElement('button'); b.type='button';
+          b.innerHTML=`${tagHTML(a)}<span class="nn"></span><span class="v">${fmt(a.v)}</span>`;
+          b.querySelector('.nn').textContent=a.name;
+          b.setAttribute('aria-label',`Add ${a.name} to Side ${l.toUpperCase()}`);
+          b.addEventListener('click',()=>{ TRADE[l].push(a.id); drawTrade(); });
+          evList.appendChild(b);
+        });
+      }
     }
   }
   saveTrade();

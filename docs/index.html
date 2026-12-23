@@ -87,6 +87,7 @@ td,th{padding-right:10px}.posbar{width:80px}.hide-s{display:none}}
 .side{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 16px 12px;min-width:0}
 .side h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 12px}
 .side h3 .tot{font-variant-numeric:tabular-nums;font-stretch:112%;font-size:1.6rem}
+.side.win{border-color:var(--chalk)}
 .find{position:relative}
 .find input{width:100%;font:500 1rem var(--wide);color:var(--chalk);background:var(--turf);border:1px solid var(--line);
 border-radius:8px;padding:10px 12px;min-height:44px}
@@ -98,8 +99,8 @@ border-radius:8px;max-height:300px;overflow:auto;margin:0;padding:4px 0;list-sty
 .opts li{display:flex;gap:10px;align-items:baseline;padding:8px 12px;cursor:pointer;font-size:.95rem}
 .opts li[aria-selected=true],.opts li:hover{background:var(--panel)}
 .opts li .v{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700}
-.opts li .m{color:var(--dust);font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.opts .hd{color:var(--faint);font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;padding:8px 12px 2px;cursor:default}
+.opts li .m{color:var(--dust);font-size:.82rem;white-space:nowrap}
+.opts .hd{color:var(--faint);font-size:.85rem;cursor:default}
 .opts .hd:hover{background:none}
 .tag{display:inline-block;min-width:26px;text-align:center;font:700 .72rem var(--wide);border-radius:4px;padding:2px 4px;color:var(--turf)}
 .assets{list-style:none;margin:12px 0 0;padding:0}
@@ -112,21 +113,17 @@ border-radius:8px;max-height:300px;overflow:auto;margin:0;padding:4px 0;list-sty
 min-width:36px;min-height:36px;border-radius:6px}
 .assets li button:hover{color:var(--chalk);background:var(--turf)}
 .assets .empty{color:var(--faint);font-size:.92rem;border-top:0}
-.quick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
-.quick button{font:600 .8rem var(--wide);color:var(--dust);background:transparent;border:1px dashed var(--line);border-radius:999px;
-padding:4px 10px;cursor:pointer;min-height:30px}
-.quick button:hover{color:var(--chalk);border-color:var(--dust)}
+.side .adj{color:var(--dust);font-size:.82rem;margin:8px 0 0;min-height:1.2em;font-variant-numeric:tabular-nums}
 .verdict-box{margin:22px 0 0;padding:18px 0 0;border-top:1px solid var(--line)}
-.verdict-box .say{font-size:clamp(1.3rem,2.6vw,1.8rem);font-weight:800;font-stretch:125%;line-height:1.1;margin:0 0 12px}
+.verdict-box .say{font-size:clamp(1.3rem,2.6vw,1.8rem);font-weight:800;font-stretch:125%;line-height:1.1;margin:0 0 6px}
+.verdict-box .sub{color:var(--dust);margin:0 0 12px}
 .scale{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--panel)}
 .scale span{display:block;height:100%;transition:width .2s}
 .scale .a{background:var(--chalk)}.scale .b{background:var(--dust);opacity:.45}
-.scale-lab{display:flex;justify-content:space-between;color:var(--dust);font-size:.85rem;margin:6px 0 0;font-variant-numeric:tabular-nums}
 .trade-tools{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
 .trade-tools button{font:600 .85rem var(--wide);color:var(--dust);background:transparent;border:1px solid var(--line);border-radius:999px;
 padding:6px 14px;cursor:pointer;min-height:36px}
 .trade-tools button:hover{color:var(--chalk);border-color:var(--dust)}
-.trade-warn{color:var(--te);font-size:.9rem;margin:10px 0 0}
 @media (max-width:760px){#trade .sides{grid-template-columns:1fr}}
 </style></head><body>
 <div class="wrap">
@@ -174,35 +171,32 @@ The last column shows the best and worst player taken at that pick in 2010-2021 
 <section id="trade">
 <div class="read">
 <h2>Trade calculator</h2>
-<p>Put players and rookie picks on each side and see which side gets more, by this page's values. Everything is on the pick
-scale, where 1.01 = 100, so a player worth 200 is worth two 1.01s. Type a name, a position, a pick like 1.04,
-or a future pick like 2028 1st.</p>
+<p>Put players and rookie picks on each side. Values are on a 0-10,000 market scale like KeepTradeCut's. Type a name,
+a pick like 1.04, or a future pick like 2028 1st.</p>
 </div>
 <div class="sides"><div class="side" data-side="a">
 <h3><span>Side A gets</span><span class="tot num" data-tot="a">0</span></h3>
 <div class="find"><input type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="optsa"
 autocomplete="off" spellcheck="false" placeholder="Add a player or pick" aria-label="Side A gets: add a player or pick">
 <ul class="opts" id="optsa" role="listbox"></ul></div>
-<div class="quick" aria-label="Quick add"></div>
-<ul class="assets"></ul></div><div class="side" data-side="b">
+<ul class="assets"></ul><p class="adj" data-adj="a"></p></div><div class="side" data-side="b">
 <h3><span>Side B gets</span><span class="tot num" data-tot="b">0</span></h3>
 <div class="find"><input type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="optsb"
 autocomplete="off" spellcheck="false" placeholder="Add a player or pick" aria-label="Side B gets: add a player or pick">
 <ul class="opts" id="optsb" role="listbox"></ul></div>
-<div class="quick" aria-label="Quick add"></div>
-<ul class="assets"></ul></div></div>
+<ul class="assets"></ul><p class="adj" data-adj="b"></p></div></div>
 <div class="verdict-box" aria-live="polite">
 <p class="say" id="tsay">Add something to each side.</p>
+<p class="sub" id="tsub"></p>
 <div class="scale" aria-hidden="true"><span class="a" id="tbar-a" style="width:50%"></span><span class="b" id="tbar-b" style="width:50%"></span></div>
-<div class="scale-lab"><span id="tlab-a">Side A</span><span id="tlab-b">Side B</span></div>
-<p class="trade-warn" id="twarn" hidden></p>
 <div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
 </div>
 <div class="read" style="margin-top:22px">
-<p class="note">A player's value is the average of two numbers, both on the pick scale and both for my 10-team league. The model: what players at his position, age and scoring level went on to score over the next ten seasons, the same span a pick is valued over. The market: his place in KeepTradeCut's superflex rankings, given the model's value for that place. The model knows this league's scoring and how each position ages. The market knows things it can't, such as landing spots, injuries and new roles. 2027 picks are valued at their exact slot. For 2028 and 2029 picks the slot isn't known yet,
-so early, mid and late are the average of the first, middle and last third of that round, and each year further out counts
-85% as much, the same discount used everywhere else here. The values add up as if every player starts. They don't, so
-the side getting fewer, better players usually deserves a bit of extra credit. Treat a gap under 5% as even.</p>
+<p class="note">Players start from the market: <a href="https://github.com/dynastyprocess/data">DynastyProcess</a> superflex values from 2026-12-18, built from FantasyPros expert rankings. This project's own model of your league's scoring (6-point passing TDs, tight ends 1.5 a catch, ten seasons of aging by position) then moves a player by up to 15% either way, shown on each player as "league". Picks use this page's pick curve, pinned so an early 1st is worth what the market
+says (5,132). The market drops picks much faster than what players taken there have actually scored, so
+2nd to 4th-rounders are worth more here than on market charts. 2028 and 2029 picks are early, mid or late averages,
+and each year out counts 85% as much. A side is valued as a package, so two average players don't add up to a star
+(the "package" line on each side). Treat a gap under 5% as even.</p>
 </div>
 </section>
 
@@ -531,55 +525,65 @@ document.querySelectorAll('.switch:not(.inline) button').forEach(b=>b.addEventLi
 }));
 
 /* trade calculator */
-const PLAYERS = [["Jaxon Smith-Njigba", "WR", 24.5, 496.4, 495.6, 497.3], ["Jahmyr Gibbs", "RB", 24.5, 467.4, 439.8, 495.0], ["Josh Allen", "QB", 30.3, 431.5, 422.8, 440.2], ["Caleb Williams", "QB", 24.8, 426.5, 431.0, 422.0], ["Brock Purdy", "QB", 26.7, 424.6, 497.9, 351.3], ["Joe Burrow", "QB", 29.7, 394.5, 394.3, 394.6], ["Bijan Robinson", "RB", 24.6, 367.3, 310.3, 424.3], ["Drake Maye", "QB", 24.0, 362.4, 423.8, 301.1], ["Puka Nacua", "WR", 25.3, 355.2, 422.9, 287.4], ["Ja'Marr Chase", "WR", 26.5, 351.1, 271.0, 431.1], ["Brock Bowers", "TE", 23.7, 334.1, 246.2, 422.0], ["Trevor Lawrence", "QB", 26.9, 322.7, 351.2, 294.2], ["Trey McBride", "TE", 26.8, 322.1, 279.3, 365.0], ["Amon-Ra St. Brown", "WR", 26.9, 298.8, 241.7, 355.8], ["Jordan Love", "QB", 27.8, 294.9, 348.0, 241.8], ["C.J. Stroud", "QB", 24.9, 290.8, 355.7, 225.8], ["CeeDee Lamb", "WR", 27.4, 288.9, 228.7, 349.0], ["Malik Nabers", "WR", 23.1, 288.4, 266.6, 310.2], ["Ashton Jeanty", "RB", 22.7, 252.4, 288.0, 216.7], ["Patrick Mahomes", "QB", 31.0, 251.6, 245.4, 257.8], ["Bryce Young", "QB", 25.1, 249.3, 364.0, 134.6], ["Tetairoa McMillan", "WR", 23.4, 248.9, 285.6, 212.1], ["Jayden Daniels", "QB", 25.7, 248.5, 225.6, 271.4], ["Kenneth Walker III", "RB", 25.9, 241.6, 198.1, 285.1], ["Carnell Tate", "WR", 21.6, 239.9, 295.0, 184.8], ["Matthew Golden", "WR", 23.1, 235.7, 204.5, 266.9], ["Dak Prescott", "QB", 33.1, 230.8, 301.8, 159.7], ["Fernando Mendoza", "QB", 22.9, 230.1, 254.9, 205.3], ["Drake London", "WR", 25.1, 227.8, 209.2, 246.3], ["James Cook", "RB", 26.9, 219.9, 184.3, 255.5], ["Chris Olave", "WR", 26.2, 206.5, 212.3, 200.7], ["Justin Jefferson", "WR", 27.2, 206.3, 134.3, 278.3], ["Bucky Irving", "RB", 24.0, 205.7, 201.5, 209.9], ["George Pickens", "WR", 25.5, 204.7, 217.9, 191.6], ["Lamar Jackson", "QB", 29.6, 198.7, 169.3, 228.1], ["Zay Flowers", "WR", 26.0, 194.2, 178.6, 209.9], ["Luther Burden", "WR", 22.7, 193.4, 161.1, 225.8], ["Jeremiyah Love", "RB", 21.3, 193.4, 167.8, 219.0], ["Jaxson Dart", "QB", 23.3, 192.5, 216.3, 168.8], ["Christian McCaffrey", "RB", 30.2, 191.9, 210.4, 173.4], ["Parker Washington", "WR", 24.4, 190.0, 151.9, 228.1], ["Christian Watson", "WR", 27.3, 187.8, 177.2, 198.4], ["Jalen Hurts", "QB", 28.1, 181.3, 257.6, 104.9], ["Jonah Coleman", "RB", 23.0, 180.6, 183.3, 177.9], ["Tee Higgins", "WR", 27.6, 178.7, 156.7, 200.7], ["Colston Loveland", "TE", 22.4, 178.1, 109.8, 246.3], ["Bo Nix", "QB", 26.5, 177.3, 226.9, 127.7], ["De'Von Achane", "RB", 24.9, 175.2, 172.6, 177.9], ["Jonathan Taylor", "RB", 27.6, 172.6, 183.2, 162.0], ["Jared Goff", "QB", 31.9, 172.1, 191.3, 152.8], ["Javonte Williams", "RB", 26.4, 163.7, 169.9, 157.4], ["Cam Ward", "QB", 24.3, 159.5, 227.9, 91.2], ["Tyler Shough", "QB", 26.9, 156.5, 201.3, 111.8], ["Chuba Hubbard", "RB", 27.2, 155.2, 171.2, 139.1], ["Isaiah Likely", "TE", 26.4, 155.2, 128.0, 182.5], ["Nico Collins", "WR", 27.5, 154.1, 130.2, 177.9], ["Garrett Wilson", "WR", 26.1, 150.3, 129.6, 171.1], ["Justin Herbert", "QB", 28.5, 148.9, 167.8, 130.0], ["Tyler Warren", "TE", 24.3, 148.4, 128.0, 168.8], ["Rome Odunze", "WR", 24.2, 143.5, 159.3, 127.7], ["George Kittle", "TE", 32.9, 143.3, 177.1, 109.5], ["Harold Fannin", "TE", 22.1, 137.5, 103.8, 171.1], ["KC Concepcion", "WR", 21.9, 136.7, 138.9, 134.6], ["Jameson Williams", "WR", 25.4, 134.3, 152.3, 116.3], ["Bhayshul Tuten", "RB", 24.5, 134.0, 85.5, 182.5], ["Omarion Hampton", "RB", 23.5, 130.0, 127.6, 132.3], ["Breece Hall", "RB", 25.3, 129.0, 105.2, 152.8], ["Quinshon Judkins", "RB", 22.8, 127.7, 134.5, 120.9], ["D'Andre Swift", "RB", 27.6, 126.4, 132.0, 120.9], ["DeVonta Smith", "WR", 27.8, 123.9, 115.4, 132.3], ["Kyren Williams", "RB", 26.0, 119.1, 121.8, 116.3], ["Sam LaPorta", "TE", 25.6, 116.2, 97.9, 134.6], ["Omar Cooper Jr.", "WR", 22.7, 114.9, 131.8, 98.1], ["Jordyn Tyson", "WR", 22.1, 114.7, 60.6, 168.8], ["Chase Brown", "RB", 26.4, 111.8, 111.7, 111.8], ["Emeka Egbuka", "WR", 23.9, 107.1, 109.2, 104.9], ["Cam Skattebo", "RB", 24.6, 104.4, 115.4, 93.5], ["Tucker Kraft", "TE", 25.8, 103.9, 80.1, 127.7], ["Sam Darnold", "QB", 29.2, 101.0, 133.6, 68.4], ["Michael Wilson", "WR", 26.5, 97.3, 110.1, 84.4], ["Rashee Rice", "WR", 26.4, 90.6, 94.5, 86.7], ["Ladd McConkey", "WR", 24.8, 90.2, 86.9, 93.5], ["Harrison Wallace", "WR", 23.4, 89.8, 89.8, null], ["Denzel Boston", "WR", 22.7, 89.1, 48.2, 130.0], ["Blake Corum", "RB", 25.8, 89.1, 68.7, 109.5], ["Matthew Stafford", "QB", 38.6, 85.2, 120.1, 50.2], ["Emmett Johnson", "RB", 22.9, 85.0, 60.4, 109.5], ["Reggie Virgil", "WR", 22.3, 84.1, 84.1, null], ["Antonio Williams", "WR", 22.1, 82.5, 78.3, 86.7], ["Kenyon Sadiq", "TE", 21.5, 81.3, 71.3, 91.2], ["Kyle Pitts", "TE", 25.9, 80.8, 90.9, 70.7], ["Zach Charbonnet", "RB", 25.6, 79.8, 82.1, 77.6], ["Jaylen Warren", "RB", 27.8, 79.3, 71.8, 86.7], ["Caleb Douglas", "WR", 23.0, 78.8, 82.2, 75.3], ["Josh Jacobs", "RB", 28.6, 78.4, 111.1, 45.6], ["T.J. Hockenson", "TE", 29.2, 77.0, 92.5, 61.6], ["Jadarian Price", "RB", 22.9, 74.0, 54.5, 93.5], ["Dalton Kincaid", "TE", 26.9, 72.9, 68.2, 77.6], ["Saquon Barkley", "RB", 29.6, 72.7, 65.7, 79.8], ["J.J. McCarthy", "QB", 23.6, 72.5, 76.6, 68.4], ["Braelon Allen", "RB", 22.6, 71.2, 60.2, 82.1], ["Jalen Coker", "WR", 24.8, 71.1, 62.4, 79.8], ["Makai Lemon", "WR", 22.2, 70.2, 46.8, 93.5], ["Derrick Henry", "RB", 32.7, 70.0, 64.7, 75.3], ["RJ Harvey", "RB", 25.6, 68.9, 94.4, 43.3], ["Travis Etienne", "RB", 27.6, 68.5, 86.7, 50.2], ["Tony Pollard", "RB", 29.3, 66.7, 74.2, 59.3], ["Travis Kelce", "TE", 36.9, 66.3, 82.4, 50.2], ["Kyle Monangai", "RB", 24.2, 65.7, 49.2, 82.1], ["Rhamondre Stevenson", "RB", 28.5, 62.2, 76.6, 47.9], ["D.J. Moore", "WR", 29.4, 61.5, 47.7, 75.3], ["Kirk Cousins", "QB", 38.0, 61.5, 77.4, 45.6], ["Deshaun Watson", "QB", 31.0, 61.3, 92.9, 29.7], ["Ty Simpson", "QB", 24.0, 59.7, 51.0, 68.4], ["TreVeyon Henderson", "RB", 23.9, 59.6, 64.6, 54.7], ["Pat Bryant", "WR", 23.7, 58.1, 79.8, 36.5], ["Dallas Goedert", "TE", 31.7, 57.5, 87.7, 27.4], ["Baker Mayfield", "QB", 31.4, 57.5, 51.1, 63.9], ["Brenton Strange", "TE", 25.7, 56.0, 45.8, 66.1], ["Germie Bernard", "WR", 22.7, 54.6, 31.7, 77.6], ["Michael Penix Jr.", "QB", 26.3, 52.7, 50.6, 54.7], ["Davante Adams", "WR", 33.7, 50.2, 45.6, 54.7], ["Khalil Shakir", "WR", 26.6, 49.8, 74.6, 25.1], ["Alec Pierce", "WR", 26.3, 49.4, 50.8, 47.9], ["Jordan Addison", "WR", 24.6, 49.4, 44.1, 54.7], ["Jacoby Brissett", "QB", 33.7, 48.6, 90.4, 6.8], ["De'Zhaun Stribling", "WR", 24.0, 47.5, 24.3, 70.7], ["Wan'Dale Robinson", "WR", 25.7, 47.5, 74.6, 20.5], ["Terrance Ferguson", "TE", 23.5, 47.5, 31.2, 63.9], ["Eli Raridon", "TE", 22.6, 45.4, 31.5, 59.3], ["Hunter Henry", "TE", 31.7, 45.1, 67.4, 22.8], ["Marvin Harrison Jr.", "WR", 24.1, 44.6, 45.8, 43.3], ["Josh Downs", "WR", 25.1, 44.2, 6.3, 82.1], ["Jaylen Waddle", "WR", 27.8, 43.3, 31.9, 54.7], ["Kaelon Black", "RB", 24.9, 43.2, 22.5, 63.9], ["Mason Taylor", "TE", 22.3, 43.0, 54.1, 31.9], ["Mike Evans", "WR", 33.0, 42.6, 23.6, 61.6], ["Ollie Gordon II", "RB", 22.6, 42.4, 7.2, 77.6], ["Anthony Richardson", "QB", 24.3, 41.6, 64.9, 18.2], ["A.J. Brown", "WR", 29.2, 40.9, 38.5, 43.3], ["Jake Ferguson", "TE", 27.6, 40.5, 49.1, 31.9], ["Michael Mayer", "TE", 25.2, 40.1, 30.1, 50.2], ["Eli Stowers", "TE", 23.4, 39.3, 28.3, 50.2], ["Juwan Johnson", "TE", 30.0, 39.2, 55.6, 22.8], ["Tre Tucker", "WR", 25.5, 38.4, 54.0, 22.8], ["Malik Willis", "QB", 27.3, 38.1, 44.4, 31.9], ["Ja'Kobi Lane", "WR", 22.1, 37.3, 26.8, 47.9], ["Pat Freiermuth", "TE", 27.9, 37.0, 44.4, 29.7], ["Spencer Rattler", "QB", 25.9, 35.9, 35.9, null], ["Malachi Fields", "WR", 23.0, 34.6, 23.5, 45.6], ["AJ Barner", "TE", 24.3, 34.5, 27.9, 41.1], ["Mike Washington Jr.", "RB", 23.2, 33.7, 19.5, 47.9], ["Adonai Mitchell", "WR", 23.9, 33.6, 17.0, 50.2], ["Jonathon Brooks", "RB", 23.1, 32.7, 42.6, 22.8], ["Travis Hunter", "WR", 23.6, 32.5, 46.8, 18.2], ["Deebo Samuel", "WR", 30.6, 32.1, 41.4, 22.8], ["Dalton Schultz", "TE", 30.1, 31.7, 49.6, 13.7], ["Brian Thomas Jr.", "WR", 23.9, 31.7, 20.1, 43.3], ["Kyler Murray", "QB", 29.1, 31.0, 55.1, 6.8], ["Jacory Croskey-Merritt", "RB", 25.4, 31.0, 18.7, 43.3], ["Jayden Higgins", "WR", 24.0, 30.2, 21.6, 38.8], ["DK Metcalf", "WR", 28.7, 29.2, 37.8, 20.5], ["Chigoziem Okonkwo", "TE", 27.0, 28.2, 6.2, 50.2], ["Stefon Diggs", "WR", 32.8, 27.7, 28.0, 27.4], ["Ted Hurst", "WR", 22.2, 27.2, 29.3, 25.1], ["Oronde Gadsden", "TE", 23.2, 26.1, 13.5, 38.8], ["Keon Coleman", "WR", 23.3, 25.0, 24.8, 25.1], ["Chris Bell", "WR", 22.2, 25.0, 18.1, 31.9], ["Xavier Worthy", "WR", 23.3, 24.8, 24.5, 25.1], ["Jakobi Meyers", "WR", 29.8, 24.8, 29.1, 20.5], ["Dylan Sampson", "RB", 22.0, 23.6, 17.5, 29.7], ["Drew Allar", "QB", 22.8, 23.3, 37.4, 9.1], ["Woody Marks", "RB", 25.7, 23.0, 14.2, 31.9], ["Quentin Johnston", "WR", 25.0, 22.7, 31.7, 13.7], ["Max Klare", "TE", 23.2, 22.0, 30.4, 13.7], ["Cade Otton", "TE", 27.4, 21.8, 21.8, null], ["David Montgomery", "RB", 29.2, 21.6, 15.9, 27.4], ["James Conner", "RB", 31.6, 21.3, 42.6, 0.0], ["Romeo Doubs", "WR", 26.4, 19.9, 21.6, 18.2], ["Geno Smith", "QB", 35.9, 19.6, 25.5, 13.7], ["Tank Dell", "WR", 26.8, 19.5, 9.4, 29.7], ["Audric Estime", "RB", 23.0, 18.5, 18.5, null], ["Gunnar Helm", "TE", 24.0, 17.2, 18.3, 16.0], ["Tre Harris", "WR", 24.5, 17.2, 13.9, 20.5], ["Elic Ayomanor", "WR", 23.2, 16.8, 15.4, 18.2], ["Jaylin Noel", "WR", 24.0, 16.3, 14.3, 18.2], ["Aaron Jones", "RB", 31.7, 16.2, 21.0, 11.4], ["Seth McGowan", "RB", 24.9, 16.1, 4.8, 27.4], ["Malik Washington", "WR", 25.9, 16.0, 4.6, 27.4], ["Ricky Pearsall", "WR", 26.3, 15.3, 10.0, 20.5], ["Tyler Allgeier", "RB", 26.4, 15.2, 9.9, 20.5], ["Carson Beck", "QB", 24.8, 15.1, 5.0, 25.1], ["Terry McLaurin", "WR", 31.0, 14.8, 13.7, 16.0], ["Zachariah Branch", "WR", 22.4, 14.3, 19.5, 9.1], ["Trey Benson", "RB", 24.4, 14.2, 28.3, 0.0], ["Jack Bech", "WR", 23.7, 14.0, 16.6, 11.4], ["Chris Brazzell II", "WR", 23.2, 13.9, 23.3, 4.6], ["Ryan Flournoy", "WR", 26.8, 13.8, 7.1, 20.5], ["Mac Jones", "QB", 28.0, 13.6, 15.9, 11.4], ["Isaac TeSlaa", "WR", 24.5, 13.5, 11.1, 16.0], ["Cade Klubnik", "QB", 22.9, 13.4, 24.5, 2.3], ["Darren Waller", "TE", 34.0, 13.2, 21.8, 4.6], ["Tyjae Spears", "RB", 25.2, 12.9, 19.0, 6.8], ["Devaughn Vele", "WR", 28.7, 12.0, 14.9, 9.1], ["Roman Wilson", "WR", 25.2, 11.4, 6.8, 16.0], ["Jaylen Wright", "RB", 23.4, 11.3, 18.0, 4.6], ["Oscar Delp", "TE", 23.1, 11.2, 17.9, 4.6], ["Nicholas Singleton", "RB", 22.7, 10.5, 11.9, 9.1], ["Jordan Mason", "RB", 27.3, 10.3, 0.0, 20.5], ["Cyrus Allen", "WR", 23.6, 10.2, 4.5, 16.0], ["Jayden Reed", "WR", 26.3, 9.9, 1.5, 18.2], ["Rico Dowdle", "RB", 28.2, 9.9, 3.8, 16.0], ["Chris Rodriguez", "RB", 26.9, 9.9, 1.6, 18.2], ["Tyreek Hill", "WR", 32.8, 9.8, 19.5, 0.0], ["Justin Fields", "QB", 27.5, 9.8, 19.6, 0.0], ["MarShawn Lloyd", "RB", 25.7, 9.3, 16.3, 2.3], ["Elijah Sarratt", "WR", 23.3, 9.1, 11.4, 6.8], ["Demario Douglas", "WR", 25.7, 8.7, 1.4, 16.0], ["Jalen McMillan", "WR", 24.7, 8.6, 8.0, 9.1], ["Jordan James", "RB", 22.4, 8.4, 16.8, 0.0], ["Xavier Hutchinson", "WR", 26.3, 8.4, 0.8, 16.0], ["Dontayvion Wicks", "WR", 25.2, 8.3, 2.9, 13.7], ["Shedeur Sanders", "QB", 24.6, 8.0, 0.0, 16.0], ["Mark Andrews", "TE", 31.0, 8.0, 0.0, 16.0], ["Tua Tagovailoa", "QB", 28.5, 7.9, 15.8, 0.0], ["Tommy Tremble", "TE", 26.2, 7.6, 7.6, null], ["Daniel Jones", "QB", 29.3, 7.5, 15.0, 0.0], ["Rachaad White", "RB", 27.6, 7.3, 3.2, 11.4], ["Kimani Vidal", "RB", 25.0, 7.2, 7.5, 6.8], ["Troy Franklin", "WR", 23.6, 7.0, 11.7, 2.3], ["Mike Gesicki", "TE", 30.9, 6.8, 0.0, 13.7], ["Josh Cameron", "WR", 23.5, 6.8, 6.7, 6.8], ["DJ Giddens", "RB", 23.0, 6.8, 13.6, 0.0], ["Keenan Allen", "WR", 34.3, 6.2, 7.8, 4.6], ["Kaytron Allen", "RB", 23.6, 4.7, 9.4, 0.0], ["Joe Milton", "QB", 26.5, 4.6, 0.0, 9.1], ["Michael Pittman", "WR", 28.9, 4.6, 0.0, 9.1], ["Konata Mumpfield", "WR", 23.9, 4.4, 1.9, 6.8], ["Isaac Guerendo", "RB", 26.5, 4.2, 8.4, 0.0], ["Ray Davis", "RB", 26.8, 4.1, 8.3, 0.0], ["J.K. Dobbins", "RB", 27.7, 4.0, 5.7, 2.3], ["Skyler Bell", "WR", 24.2, 3.8, 5.4, 2.3], ["Keaton Mitchell", "RB", 24.6, 3.4, 0.0, 6.8], ["Justice Hill", "RB", 28.8, 3.4, 0.0, 6.8], ["Courtland Sutton", "WR", 30.9, 3.4, 0.0, 6.8], ["Joe Mixon", "RB", 30.4, 3.3, 3.3, null], ["Adam Randall", "RB", 22.4, 3.2, 6.3, 0.0], ["Jack Endries", "TE", 22.4, 3.0, 3.0, null], ["Colbie Young", "WR", 24.1, 2.7, 5.5, 0.0], ["Rashid Shaheed", "WR", 28.0, 2.5, 0.3, 4.6], ["Noah Gray", "TE", 27.3, 2.5, 2.7, 2.3], ["Chris Godwin", "WR", 30.5, 2.3, 0.0, 4.6], ["Alvin Kamara", "RB", 31.1, 2.1, 1.9, 2.3], ["Brashard Smith", "RB", 23.4, 1.6, 3.1, 0.0], ["Darius Cooper", "WR", 24.8, 1.3, 0.4, 2.3], ["Evan Engram", "TE", 32.0, 1.2, 0.2, 2.3], ["Xavier Restrepo", "WR", 24.4, 0.8, 0.8, null], ["Samaje Perine", "RB", 31.0, 0.6, 1.1, 0.0], ["David Njoku", "TE", 30.1, 0.3, 0.6, 0.0], ["Raheim Sanders", "RB", 24.2, 0.1, 0.1, null], ["Josh Williams", "RB", 26.2, 0.0, 0.0, null], ["Sean Tucker", "RB", 24.9, 0.0, 0.0, 0.0], ["Jameis Winston", "QB", 32.7, 0.0, 0.0, 0.0], ["Jerry Jeudy", "WR", 27.4, 0.0, 0.0, null], ["Jauan Jennings", "WR", 29.1, 0.0, 0.0, 0.0], ["Brandon Aiyuk", "WR", 28.8, 0.0, 0.0, null], ["Isiah Pacheco", "RB", 27.5, 0.0, 0.0, 0.0], ["Kedon Slovis", "QB", 25.4, 0.0, 0.0, null], ["Kyle McCord", "QB", 24.0, 0.0, 0.0, 0.0], ["Emanuel Wilson", "RB", 27.3, 0.0, 0.0, 0.0], ["Marcus Mariota", "QB", 32.8, 0.0, 0.0, 0.0], ["Garrett Nussmeier", "QB", 24.9, 0.0, 0.0, 0.0], ["Darius Slayton", "WR", 29.9, 0.0, 0.0, null], ["Calvin Ridley", "WR", 31.7, 0.0, 0.0, 0.0]], PLAYER_TEAMS = 10, YEARS = [2027, 2028, 2029];
+const PLAYERS = [["Josh Allen", "QB", 30.3, 9639, 10065, 0.958], ["Jaxon Smith-Njigba", "WR", 24.5, 9336, 9336, 1.0], ["Caleb Williams", "QB", 24.8, 8554, 8538, 1.002], ["Joe Burrow", "QB", 29.7, 8498, 8619, 0.986], ["Ja'Marr Chase", "WR", 26.5, 8391, 8928, 0.94], ["Bijan Robinson", "RB", 24.6, 8173, 8439, 0.969], ["Jahmyr Gibbs", "RB", 24.5, 8142, 7957, 1.023], ["Amon-Ra St. Brown", "WR", 26.9, 7653, 8108, 0.944], ["CeeDee Lamb", "WR", 27.4, 7549, 8032, 0.94], ["Patrick Mahomes", "QB", 31.0, 7430, 7791, 0.954], ["Puka Nacua", "WR", 25.3, 7426, 7192, 1.032], ["Brock Purdy", "QB", 26.7, 7395, 6846, 1.08], ["Trevor Lawrence", "QB", 26.9, 6986, 6798, 1.028], ["C.J. Stroud", "QB", 24.9, 6904, 6687, 1.032], ["Jordan Love", "QB", 27.8, 6898, 6703, 1.029], ["Lamar Jackson", "QB", 29.6, 6672, 7846, 0.85], ["Drake Maye", "QB", 24.0, 6612, 6203, 1.066], ["Justin Jefferson", "WR", 27.2, 6576, 7736, 0.85], ["Malik Nabers", "WR", 23.1, 6516, 6516, 1.0], ["Ashton Jeanty", "RB", 22.7, 6206, 6073, 1.022], ["Jalen Hurts", "QB", 28.1, 6186, 6174, 1.002], ["Jayden Daniels", "QB", 25.7, 6150, 6547, 0.939], ["Kenneth Walker III", "RB", 25.9, 6142, 6766, 0.908], ["James Cook", "RB", 26.9, 5646, 6145, 0.919], ["Drake London", "WR", 25.1, 5557, 5890, 0.943], ["Jeremiyah Love", "RB", 21.3, 5502, 6232, 0.883], ["Tetairoa McMillan", "WR", 23.4, 5259, 4950, 1.063], ["Brock Bowers", "TE", 23.7, 5039, 4790, 1.052], ["Matthew Golden", "WR", 23.1, 4837, 4973, 0.973], ["Trey McBride", "TE", 26.8, 4785, 4401, 1.087], ["Chris Olave", "WR", 26.2, 4668, 4712, 0.991], ["Dak Prescott", "QB", 33.1, 4605, 4170, 1.104], ["Carnell Tate", "WR", 21.6, 4512, 4073, 1.108], ["Justin Herbert", "QB", 28.5, 4426, 4756, 0.931], ["George Pickens", "WR", 25.5, 4411, 4329, 1.019], ["Fernando Mendoza", "QB", 22.9, 4389, 4025, 1.09], ["Jonathan Taylor", "RB", 27.6, 4380, 4495, 0.974], ["Zay Flowers", "WR", 26.0, 4346, 4474, 0.971], ["Christian McCaffrey", "RB", 30.2, 4050, 3950, 1.025], ["Bo Nix", "QB", 26.5, 3862, 3630, 1.064], ["Garrett Wilson", "WR", 26.1, 3844, 4309, 0.892], ["De'Von Achane", "RB", 24.9, 3835, 3868, 0.992], ["Nico Collins", "WR", 27.5, 3796, 4199, 0.904], ["Parker Washington", "WR", 24.4, 3772, 4006, 0.942], ["Christian Watson", "WR", 27.3, 3739, 3707, 1.009], ["Luther Burden", "WR", 22.7, 3608, 3716, 0.971], ["Bucky Irving", "RB", 24.0, 3517, 3343, 1.052], ["Cam Ward", "QB", 24.3, 3499, 3205, 1.092], ["Jared Goff", "QB", 31.9, 3459, 3320, 1.042], ["Tee Higgins", "WR", 27.6, 3437, 3537, 0.972], ["Breece Hall", "RB", 25.3, 3323, 3868, 0.859], ["Bryce Young", "QB", 25.1, 3276, 2849, 1.15], ["DeVonta Smith", "WR", 27.8, 3174, 3488, 0.91], ["Jaxson Dart", "QB", 23.3, 3169, 2870, 1.104], ["Rome Odunze", "WR", 24.2, 3078, 3065, 1.004], ["Tyler Shough", "QB", 26.9, 3022, 2783, 1.086], ["Sam LaPorta", "TE", 25.6, 2706, 3022, 0.895], ["Colston Loveland", "TE", 22.4, 2700, 2966, 0.91], ["Omarion Hampton", "RB", 23.5, 2696, 2816, 0.957], ["Bhayshul Tuten", "RB", 24.5, 2660, 3130, 0.85], ["Emeka Egbuka", "WR", 23.9, 2637, 2883, 0.915], ["Javonte Williams", "RB", 26.4, 2623, 2434, 1.078], ["KC Concepcion", "WR", 21.9, 2609, 2545, 1.025], ["Tyler Warren", "TE", 24.3, 2406, 2406, 1.0], ["Jameson Williams", "WR", 25.4, 2323, 2175, 1.068], ["Jonah Coleman", "RB", 23.0, 2249, 1956, 1.15], ["Isaiah Likely", "TE", 26.4, 2213, 2175, 1.017], ["Harold Fannin", "TE", 22.1, 2156, 2263, 0.953], ["Jordyn Tyson", "WR", 22.1, 2154, 2534, 0.85], ["A.J. Brown", "WR", 29.2, 2016, 2372, 0.85], ["Ladd McConkey", "WR", 24.8, 2005, 2253, 0.89], ["Chase Brown", "RB", 26.4, 1920, 1911, 1.005], ["Quinshon Judkins", "RB", 22.8, 1887, 1699, 1.111], ["D'Andre Swift", "RB", 27.6, 1834, 1652, 1.11], ["Jaylen Waddle", "WR", 27.8, 1805, 2124, 0.85], ["Kyren Williams", "RB", 26.0, 1798, 1699, 1.058], ["Rashee Rice", "WR", 26.4, 1787, 1810, 0.987], ["Chuba Hubbard", "RB", 27.2, 1639, 1425, 1.15], ["Blake Corum", "RB", 25.8, 1598, 1875, 0.852], ["Makai Lemon", "WR", 22.2, 1575, 1853, 0.85], ["Sam Darnold", "QB", 29.2, 1571, 1366, 1.15], ["Denzel Boston", "WR", 22.7, 1568, 1845, 0.85], ["Anthony Richardson", "QB", 24.3, 1510, 1777, 0.85], ["Dalton Kincaid", "TE", 26.9, 1506, 1740, 0.865], ["Travis Etienne", "RB", 27.6, 1372, 1408, 0.974], ["Omar Cooper Jr.", "WR", 22.7, 1242, 1080, 1.15], ["Tucker Kraft", "TE", 25.8, 1220, 1258, 0.97], ["Michael Wilson", "WR", 26.5, 1172, 1042, 1.125], ["Baker Mayfield", "QB", 31.4, 1150, 1353, 0.85], ["Kyler Murray", "QB", 29.1, 1137, 1321, 0.86], ["Jaylen Warren", "RB", 27.8, 1133, 1200, 0.944], ["Cam Skattebo", "RB", 24.6, 1130, 983, 1.15], ["Jalen Coker", "WR", 24.8, 1123, 1237, 0.908], ["George Kittle", "TE", 32.9, 1106, 962, 1.15], ["Kenyon Sadiq", "TE", 21.5, 1049, 1105, 0.95], ["Saquon Barkley", "RB", 29.6, 1037, 1108, 0.936], ["D.J. Moore", "WR", 29.4, 1034, 1217, 0.85], ["Kyle Pitts", "TE", 25.9, 985, 901, 1.093], ["Michael Penix Jr.", "QB", 26.3, 971, 1126, 0.862], ["J.J. McCarthy", "QB", 23.6, 962, 962, 1.0], ["Matthew Stafford", "QB", 38.6, 899, 782, 1.15], ["Zach Charbonnet", "RB", 25.6, 891, 844, 1.055], ["Josh Downs", "WR", 25.1, 871, 1025, 0.85], ["Antonio Williams", "WR", 22.1, 829, 786, 1.055], ["TreVeyon Henderson", "RB", 23.9, 814, 824, 0.988], ["Marvin Harrison Jr.", "WR", 24.1, 803, 927, 0.867], ["Jadarian Price", "RB", 22.9, 799, 853, 0.936], ["Malik Willis", "QB", 27.3, 786, 918, 0.856], ["Derrick Henry", "RB", 32.7, 778, 777, 1.001], ["Brian Thomas Jr.", "WR", 23.9, 766, 901, 0.85], ["Alec Pierce", "WR", 26.3, 736, 795, 0.926], ["Jordan Addison", "WR", 24.6, 729, 844, 0.864], ["Ty Simpson", "QB", 24.0, 718, 762, 0.943], ["Davante Adams", "WR", 33.7, 664, 733, 0.906], ["Emmett Johnson", "RB", 22.9, 663, 645, 1.028], ["Caleb Douglas", "WR", 23.0, 648, 567, 1.143], ["Mike Evans", "WR", 33.0, 638, 750, 0.85], ["DK Metcalf", "WR", 28.7, 635, 741, 0.857], ["T.J. Hockenson", "TE", 29.2, 621, 540, 1.15], ["Josh Jacobs", "RB", 28.6, 615, 535, 1.15], ["Kirk Cousins", "QB", 38.0, 605, 536, 1.129], ["Pat Bryant", "WR", 23.7, 598, 521, 1.149], ["Kyle Monangai", "RB", 24.2, 584, 600, 0.973], ["Braelon Allen", "RB", 22.6, 558, 521, 1.071], ["Germie Bernard", "WR", 22.7, 530, 611, 0.868], ["De'Zhaun Stribling", "WR", 24.0, 530, 623, 0.85], ["Daniel Jones", "QB", 29.3, 522, 614, 0.85], ["Shedeur Sanders", "QB", 24.6, 517, 608, 0.85], ["Rhamondre Stevenson", "RB", 28.5, 514, 447, 1.15], ["Tony Pollard", "RB", 29.3, 509, 443, 1.15], ["Brenton Strange", "TE", 25.7, 454, 454, 1.0], ["Jacoby Brissett", "QB", 33.7, 445, 387, 1.15], ["Jayden Higgins", "WR", 24.0, 444, 522, 0.85], ["Adonai Mitchell", "WR", 23.9, 439, 516, 0.85], ["Khalil Shakir", "WR", 26.6, 436, 379, 1.15], ["Terrance Ferguson", "TE", 23.5, 434, 481, 0.902], ["Stefon Diggs", "WR", 32.8, 406, 453, 0.896], ["Terry McLaurin", "WR", 31.0, 394, 464, 0.85], ["RJ Harvey", "RB", 25.6, 392, 341, 1.15], ["Jakobi Meyers", "WR", 29.8, 374, 407, 0.918], ["Chris Bell", "WR", 22.2, 360, 423, 0.85], ["Eli Stowers", "TE", 23.4, 330, 350, 0.944], ["Tre Tucker", "WR", 25.5, 330, 287, 1.15], ["Eli Raridon", "TE", 22.6, 330, 341, 0.967], ["Xavier Worthy", "WR", 23.3, 318, 344, 0.926], ["Deshaun Watson", "QB", 31.0, 316, 275, 1.15], ["Malachi Fields", "WR", 23.0, 312, 340, 0.919], ["Wan'Dale Robinson", "WR", 25.7, 310, 270, 1.15], ["Romeo Doubs", "WR", 26.4, 309, 343, 0.901], ["Michael Mayer", "TE", 25.2, 285, 288, 0.991], ["Deebo Samuel", "WR", 30.6, 278, 262, 1.06], ["Geno Smith", "QB", 35.9, 263, 266, 0.987], ["Travis Kelce", "TE", 36.9, 262, 228, 1.15], ["Mac Jones", "QB", 28.0, 256, 301, 0.851], ["Jacory Croskey-Merritt", "RB", 25.4, 255, 283, 0.902], ["Ted Hurst", "WR", 22.2, 253, 249, 1.016], ["Kaelon Black", "RB", 24.9, 248, 256, 0.968], ["Ollie Gordon II", "RB", 22.6, 246, 290, 0.85], ["Mike Washington Jr.", "RB", 23.2, 243, 261, 0.931], ["Dallas Goedert", "TE", 31.7, 235, 204, 1.15], ["Quentin Johnston", "WR", 25.0, 232, 219, 1.058], ["David Montgomery", "RB", 29.2, 228, 259, 0.88], ["Tre Harris", "WR", 24.5, 224, 264, 0.85], ["Drew Allar", "QB", 22.8, 216, 193, 1.121], ["Travis Hunter", "WR", 23.6, 210, 183, 1.15], ["Ja'Kobi Lane", "WR", 22.1, 208, 198, 1.053], ["Carson Beck", "QB", 24.8, 204, 240, 0.85], ["Rico Dowdle", "RB", 28.2, 202, 238, 0.85], ["Malik Washington", "WR", 25.9, 199, 234, 0.85], ["Jake Ferguson", "TE", 27.6, 194, 169, 1.15], ["Tyreek Hill", "WR", 32.8, 193, 195, 0.992], ["Michael Pittman", "WR", 28.9, 192, 226, 0.85], ["Juwan Johnson", "TE", 30.0, 191, 166, 1.15], ["Oronde Gadsden", "TE", 23.2, 190, 223, 0.85], ["Tyler Allgeier", "RB", 26.4, 185, 218, 0.85], ["Jonathon Brooks", "RB", 23.1, 182, 158, 1.15], ["Jayden Reed", "WR", 26.3, 179, 211, 0.85], ["Ricky Pearsall", "WR", 26.3, 177, 208, 0.85], ["AJ Barner", "TE", 24.3, 172, 155, 1.108], ["Aaron Jones", "RB", 31.7, 167, 161, 1.039], ["Ryan Flournoy", "WR", 26.8, 159, 187, 0.85], ["Chris Godwin", "WR", 30.5, 159, 187, 0.85], ["Courtland Sutton", "WR", 30.9, 157, 185, 0.85], ["Joe Milton", "QB", 26.5, 154, 181, 0.85], ["Dylan Sampson", "RB", 22.0, 151, 149, 1.012], ["Keon Coleman", "WR", 23.3, 151, 134, 1.124], ["Woody Marks", "RB", 25.7, 150, 165, 0.912], ["Rashid Shaheed", "WR", 28.0, 143, 168, 0.85], ["Jordan Mason", "RB", 27.3, 142, 167, 0.85], ["Pat Freiermuth", "TE", 27.9, 141, 123, 1.15], ["Rachaad White", "RB", 27.6, 127, 149, 0.85], ["Josh Cameron", "WR", 23.5, 123, 145, 0.85], ["Tank Dell", "WR", 26.8, 123, 137, 0.896], ["Gunnar Helm", "TE", 24.0, 114, 104, 1.099], ["Chris Rodriguez", "RB", 26.9, 111, 131, 0.85], ["Isaac TeSlaa", "WR", 24.5, 109, 118, 0.928], ["Hunter Henry", "TE", 31.7, 107, 93, 1.15], ["Oscar Delp", "TE", 23.1, 102, 91, 1.121], ["Jaylin Noel", "WR", 24.0, 99, 96, 1.028], ["Brandon Aiyuk", "WR", 28.8, 96, 113, 0.85], ["Konata Mumpfield", "WR", 23.9, 94, 110, 0.85], ["Tyjae Spears", "RB", 25.2, 91, 79, 1.15], ["Elic Ayomanor", "WR", 23.2, 88, 81, 1.087], ["Dontayvion Wicks", "WR", 25.2, 88, 103, 0.85], ["Nicholas Singleton", "RB", 22.7, 87, 86, 1.011], ["Devaughn Vele", "WR", 28.7, 86, 80, 1.072], ["Max Klare", "TE", 23.2, 85, 74, 1.15], ["Mark Andrews", "TE", 31.0, 80, 94, 0.85], ["Keenan Allen", "WR", 34.3, 78, 80, 0.971], ["Justin Fields", "QB", 27.5, 77, 67, 1.15], ["Dalton Schultz", "TE", 30.1, 74, 64, 1.15], ["Seth McGowan", "RB", 24.9, 73, 79, 0.923], ["Kimani Vidal", "RB", 25.0, 73, 75, 0.978], ["Jack Bech", "WR", 23.7, 72, 63, 1.15], ["Jerry Jeudy", "WR", 27.4, 71, 83, 0.85], ["Mason Taylor", "TE", 22.3, 71, 62, 1.15], ["Jalen McMillan", "WR", 24.7, 68, 67, 1.02], ["Jameis Winston", "QB", 32.7, 64, 75, 0.85], ["Cyrus Allen", "WR", 23.6, 61, 64, 0.952], ["Zachariah Branch", "WR", 22.4, 61, 53, 1.15], ["Tua Tagovailoa", "QB", 28.5, 61, 53, 1.15], ["Ray Davis", "RB", 26.8, 61, 58, 1.053], ["Demario Douglas", "WR", 25.7, 59, 69, 0.85], ["Chigoziem Okonkwo", "TE", 27.0, 59, null, 1.0], ["Marcus Mariota", "QB", 32.8, 57, 67, 0.85], ["Cade Otton", "TE", 27.4, 57, 50, 1.15], ["Adam Randall", "RB", 22.4, 56, 54, 1.028], ["Xavier Hutchinson", "WR", 26.3, 54, 63, 0.85], ["J.K. Dobbins", "RB", 27.7, 52, 50, 1.03], ["MarShawn Lloyd", "RB", 25.7, 51, 44, 1.15], ["Keaton Mitchell", "RB", 24.6, 50, 59, 0.85], ["Alvin Kamara", "RB", 31.1, 50, 55, 0.914], ["Troy Franklin", "WR", 23.6, 49, 43, 1.149], ["Jauan Jennings", "WR", 29.1, 47, 55, 0.85], ["Roman Wilson", "WR", 25.2, 46, 42, 1.088], ["Chris Brazzell II", "WR", 23.2, 40, 35, 1.15], ["Emanuel Wilson", "RB", 27.3, 39, 46, 0.85], ["Elijah Sarratt", "WR", 23.3, 39, 34, 1.15], ["Tommy Tremble", "TE", 26.2, 36, 31, 1.15], ["Jaylen Wright", "RB", 23.4, 34, 30, 1.15], ["Kaytron Allen", "RB", 23.6, 33, 29, 1.15], ["David Njoku", "TE", 30.1, 33, 35, 0.949], ["Samaje Perine", "RB", 31.0, 32, 33, 0.974], ["Raheim Sanders", "RB", 24.2, 32, 36, 0.88], ["Skyler Bell", "WR", 24.2, 32, 28, 1.145], ["Colbie Young", "WR", 24.1, 29, 25, 1.15], ["Justice Hill", "RB", 28.8, 27, 29, 0.919], ["Jordan James", "RB", 22.4, 26, 23, 1.15], ["Mike Gesicki", "TE", 30.9, 23, 27, 0.85], ["Evan Engram", "TE", 32.0, 19, 18, 1.041], ["Calvin Ridley", "WR", 31.7, 19, 22, 0.85], ["Isiah Pacheco", "RB", 27.5, 18, 19, 0.941], ["Sean Tucker", "RB", 24.9, 16, 19, 0.85], ["Jack Endries", "TE", 22.4, 16, 14, 1.15], ["Trey Benson", "RB", 24.4, 16, 14, 1.15], ["Darius Slayton", "WR", 29.9, 16, 19, 0.85], ["James Conner", "RB", 31.6, 15, 13, 1.15], ["Darren Waller", "TE", 34.0, 15, 13, 1.15], ["Darius Cooper", "WR", 24.8, 14, 12, 1.15], ["DJ Giddens", "RB", 23.0, 14, 12, 1.15], ["Brashard Smith", "RB", 23.4, 10, 9, 1.15], ["Audric Estime", "RB", 23.0, 10, 9, 1.15], ["Noah Gray", "TE", 27.3, 7, 6, 1.15], ["Xavier Restrepo", "WR", 24.4, 3, 3, 1.15], ["Isaac Guerendo", "RB", 26.5, 3, 3, 1.15], ["Reggie Virgil", "WR", 22.3, 3, 3, 1.15], ["Cade Klubnik", "QB", 22.9, 3, 3, 1.15], ["Harrison Wallace", "WR", 23.4, 3, 3, 1.15], ["Kedon Slovis", "QB", 25.4, 3, null, 1.0], ["Josh Williams", "RB", 26.2, 2, null, 1.0], ["Garrett Nussmeier", "QB", 24.9, 2, 2, 1.0], ["Kyle McCord", "QB", 24.0, 2, 2, 1.15], ["Joe Mixon", "RB", 30.4, 2, 2, 1.15], ["Spencer Rattler", "QB", 25.9, 2, 2, 1.15]], YEARS = [2027, 2028, 2029], EARLY1 = 5132, POW = 1.4;
 const TRADE = {a:[], b:[]};
 const ROUND_NAME = ['1st','2nd','3rd','4th'];
 function pickAssets(){
-  const t=DATA.teams[teams], base=t.value[0], out=[];
-  t.labels.forEach((lab,i)=>out.push({id:'p'+YEARS[0]+'-'+lab, kind:'pick', name:YEARS[0]+' '+lab, meta:'Round '+lab[0]+', pick '+(+lab.slice(2)), pos:null, v:100*t.value[i]/base, round:+lab[0], year:YEARS[0]}));
+  const t=DATA.teams[teams], third=Math.max(1,Math.round(teams/3)), out=[];
+  const early=t.index.slice(0,third).reduce((s,x)=>s+x,0)/third, k=EARLY1/early;
+  t.labels.forEach((lab,i)=>out.push({id:'p'+YEARS[0]+'-'+lab, kind:'pick', name:YEARS[0]+' '+lab, meta:'Round '+lab[0]+', pick '+(+lab.slice(2)), pos:null, v:k*t.index[i], round:+lab[0], year:YEARS[0]}));
   YEARS.slice(1).forEach((yr,j)=>{
     const disc=Math.pow(0.85,j+1);
     for(let r=0;r<4;r++){
-      const vals=t.value.slice(r*teams,(r+1)*teams), third=Math.max(1,Math.round(teams/3));
+      const vals=t.index.slice(r*teams,(r+1)*teams);
       const parts={early:vals.slice(0,third), mid:vals.slice(third,teams-third), late:vals.slice(teams-third)};
-      for(const [k,a] of Object.entries(parts)){
+      for(const [name,a] of Object.entries(parts)){
         const avg=a.reduce((s,x)=>s+x,0)/a.length;
-        out.push({id:'f'+yr+'-'+(r+1)+k[0], kind:'pick', name:`${yr} ${k} ${ROUND_NAME[r]}`, meta:'Slot not known yet', pos:null, v:100*disc*avg/base, round:r+1, year:yr});
+        out.push({id:'f'+yr+'-'+(r+1)+name[0], kind:'pick', name:`${yr} ${name} ${ROUND_NAME[r]}`, meta:'Slot not known yet', pos:null, v:k*disc*avg, round:r+1, year:yr});
       }
     }
   });
   return out;
 }
+function pct(x){ const d=Math.round((x-1)*100); return (d>0?'+':d<0?'−':'±')+Math.abs(d)+'%'; }
 function playerAssets(){
-  const base=DATA.teams[PLAYER_TEAMS].value[0];
-  return PLAYERS.map((p,i)=>({id:'x'+i, kind:'player', name:p[0], pos:p[1], meta:`Age ${p[2].toFixed(0)}`+(p[4]!=null?` · model ${fmt(100*p[4]/base)}`:'')+(p[5]!=null?` · market ${fmt(100*p[5]/base)}`:''), v:100*p[3]/base}));
+  return PLAYERS.map((p,i)=>({id:'x'+i, kind:'player', name:p[0], pos:p[1], v:p[3],
+    meta:`Age ${p[2].toFixed(0)}`+(p[4]!=null?` · market ${fmt(p[4])} · league ${pct(p[5])}`:' · no market value, model only')}));
 }
 let ASSETS={};
 function rebuildAssets(){ ASSETS={}; for(const a of [...playerAssets(), ...pickAssets()]) ASSETS[a.id]=a; }
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9. ]/g,' ').replace(/\s+/g,' ').trim();
 function search(q){
   q=norm(q); if(!q) return [];
-  const terms=q.split(' '), all=Object.values(ASSETS), taken=new Set([...TRADE.a,...TRADE.b]);
+  const terms=q.split(' '), taken=new Set([...TRADE.a,...TRADE.b]);
   // picks also match "pick", "round 2" and "2nd", so "2028 1st" or "2nd" find them
-  const hay=a=>norm(a.name+' '+(a.kind==='pick'?`pick round ${a.round} ${ROUND_NAME[a.round-1]} `+a.meta:a.pos+' '+a.meta));
-  const hits=all.filter(a=>!taken.has(a.id) && terms.every(t=>hay(a).includes(t)));
-  hits.sort((x,y)=>{
-    const sx=norm(x.name).startsWith(q)?0:1, sy=norm(y.name).startsWith(q)?0:1;
-    return sx-sy || y.v-x.v;
-  });
+  const hay=a=>norm(a.name+' '+(a.kind==='pick'?`pick round ${a.round} ${ROUND_NAME[a.round-1]}`:a.pos));
+  const hits=Object.values(ASSETS).filter(a=>!taken.has(a.id) && terms.every(t=>hay(a).includes(t)));
+  hits.sort((x,y)=>(norm(x.name).startsWith(q)?0:1)-(norm(y.name).startsWith(q)?0:1) || y.v-x.v);
   return hits.slice(0,30);
 }
 function tagHTML(a){
   return a.pos ? `<span class="tag" style="background:${COL[a.pos]}">${a.pos}</span>` : `<span class="tag" style="background:var(--dust)">PK</span>`;
 }
-function fmt(v){ return v===0 ? "0" : v>=10 ? Math.round(v).toString() : v.toFixed(1); }
+function fmt(v){ return Math.round(v).toLocaleString('en-US'); }
+// a side's value as a package: three average players don't add up to a star
+function pkg(vals){ return vals.length ? Math.pow(vals.reduce((s,v)=>s+Math.pow(v,POW),0),1/POW) : 0; }
+function evenUp(short, gap, target){
+  // the single pick or player that brings the short side closest to even
+  const taken=new Set([...TRADE.a,...TRADE.b]), base=TRADE[short].map(id=>ASSETS[id].v);
+  let best=null, bd=Infinity;
+  for(const a of Object.values(ASSETS)){ if(taken.has(a.id)) continue;
+    const d=Math.abs(pkg([...base,a.v])-target); if(d<bd){ bd=d; best=a; } }
+  return best;
+}
 function drawTrade(){
   rebuildAssets();
-  for(const k of ['a','b']){ TRADE[k]=TRADE[k].filter(id=>ASSETS[id]); }
-  const tot={};
+  for(const k of ['a','b']) TRADE[k]=TRADE[k].filter(id=>ASSETS[id]);
+  const tot={}, raw={};
   document.querySelectorAll('#trade .side').forEach(sd=>{
     const k=sd.dataset.side, ul=sd.querySelector('.assets'); ul.innerHTML='';
-    const items=TRADE[k].map(id=>ASSETS[id]); tot[k]=items.reduce((s,a)=>s+a.v,0);
+    const items=TRADE[k].map(id=>ASSETS[id]);
+    raw[k]=items.reduce((s,a)=>s+a.v,0); tot[k]=pkg(items.map(a=>a.v));
     if(!items.length){ const li=document.createElement('li'); li.className='empty'; li.textContent='Nothing yet.'; ul.appendChild(li); }
     items.forEach(a=>{
       const li=document.createElement('li');
@@ -589,42 +593,33 @@ function drawTrade(){
       ul.appendChild(li);
     });
     sd.querySelector('[data-tot]').textContent=fmt(tot[k]);
-    const q=sd.querySelector('.quick'); q.innerHTML='';
-    for(const lab of ['1.01', '1.'+String(Math.ceil(teams/2)).padStart(2,'0'), '2.01', YEARS[1]+' mid 1st', YEARS[1]+' mid 2nd']){
-      const a=Object.values(ASSETS).find(x=>x.name===(lab.includes(' ')?lab:YEARS[0]+' '+lab)); if(!a) continue;
-      const b=document.createElement('button'); b.type='button'; b.textContent='+ '+(lab.includes(' ')?lab:YEARS[0]+' '+lab);
-      b.addEventListener('click',()=>{ if(!TRADE.a.includes(a.id)&&!TRADE.b.includes(a.id)){ TRADE[k].push(a.id); drawTrade(); } });
-      q.appendChild(b);
-    }
+    sd.querySelector('[data-adj]').textContent = items.length>1 ? `Sum ${fmt(raw[k])}, as a package ${fmt(tot[k])}` : '';
   });
-  const A=tot.a, B=tot.b, say=document.getElementById('tsay'), sum=A+B;
+  const A=tot.a, B=tot.b, say=document.getElementById('tsay'), sub=document.getElementById('tsub'), sum=A+B;
   document.getElementById('tbar-a').style.width=(sum?100*A/sum:50)+'%';
   document.getElementById('tbar-b').style.width=(sum?100*B/sum:50)+'%';
-  document.getElementById('tlab-a').textContent='Side A '+fmt(A); document.getElementById('tlab-b').textContent=fmt(B)+' Side B';
+  document.querySelectorAll('#trade .side').forEach(sd=>sd.classList.remove('win'));
+  sub.textContent='';
   if(!TRADE.a.length && !TRADE.b.length) say.textContent='Add something to each side.';
-  else if(!TRADE.a.length || !TRADE.b.length) say.textContent=`Side ${TRADE.a.length?'A':'B'} gets ${fmt(Math.max(A,B))}. Add something to the other side.`;
+  else if(!TRADE.a.length || !TRADE.b.length) say.textContent=`Now add something to Side ${TRADE.a.length?'B':'A'}.`;
   else {
-    const gap=Math.abs(A-B), pct=100*gap/Math.max(A,B), w=A>B?'A':'B';
-    say.textContent = pct<5 ? `About even. Side ${w} is ahead by ${fmt(gap)} (${pct.toFixed(0)}%).`
-      : `Side ${w} wins by ${fmt(gap)}, ${pct.toFixed(0)}% more.` + ` To even it up, Side ${w==='A'?'B':'A'} would need ${evenUp(gap)}.`;
+    const gap=Math.abs(A-B), p=100*gap/Math.max(A,B), w=A>B?'a':'b', l=w==='a'?'b':'a';
+    if(p<5){ say.textContent='Fair trade.'; sub.textContent=`Within ${Math.max(1,Math.round(p))}% either way.`; }
+    else {
+      say.textContent=`Side ${w.toUpperCase()} wins by ${fmt(gap)}.`;
+      document.querySelector(`#trade .side[data-side="${w}"]`).classList.add('win');
+      const e=evenUp(l, gap, Math.max(A,B));
+      sub.textContent=`Side ${w.toUpperCase()} gets ${Math.round(p)}% more.`+(e?` Adding ${e.name} (${fmt(e.v)}) to Side ${l.toUpperCase()} would about even it.`:'');
+    }
   }
-  const warn=document.getElementById('twarn'), hasPlayer=[...TRADE.a,...TRADE.b].some(id=>ASSETS[id].kind==='player');
-  warn.hidden=!(hasPlayer && teams!==PLAYER_TEAMS);
-  warn.textContent=`Player values are for a ${PLAYER_TEAMS}-team league and picks here are for ${teams} teams, so this mix is rough. Switch to ${PLAYER_TEAMS} teams at the top for a like-for-like comparison.`;
   saveTrade();
-}
-function evenUp(gap){
-  // the 2027 pick closest in value to the gap, so the shortfall reads as something you can trade
-  const picks=Object.values(ASSETS).filter(a=>a.kind==='pick' && a.id[0]==='p');
-  let best=picks[0]; for(const p of picks) if(Math.abs(p.v-gap)<Math.abs(best.v-gap)) best=p;
-  return gap>best.v*1.6 ? `about ${fmt(gap)} more, which is more than any one pick` : `about ${fmt(gap)} more, roughly pick ${best.name.split(' ')[1]}`;
 }
 // pick ids contain a dot ("p2027-1.04"), so it's swapped for "_" in the link
 const enc=id=>id.replace('.','_'), dec=id=>id.replace('_','.');
 function saveTrade(){
   const s=['a','b'].map(k=>TRADE[k].map(enc).join('.')).join('~'), u=new URL(location.href);
   if(TRADE.a.length||TRADE.b.length) u.searchParams.set('trade',s); else u.searchParams.delete('trade');
-  u.searchParams.set('teams',teams); history.replaceState(null,'',u);
+  history.replaceState(null,'',u);
 }
 function loadTrade(){
   const s=new URLSearchParams(location.search).get('trade'); if(!s) return;
@@ -637,11 +632,11 @@ document.querySelectorAll('#trade .side').forEach(sd=>{
   const add=a=>{ TRADE[k].push(a.id); inp.value=''; close(); drawTrade(); inp.focus(); };
   const paint=()=>{
     ul.innerHTML='';
-    if(!res.length){ const li=document.createElement('li'); li.className='hd'; li.textContent=inp.value.trim()?'No match':''; if(inp.value.trim()) ul.appendChild(li); }
+    if(!res.length && inp.value.trim()){ const li=document.createElement('li'); li.className='hd'; li.textContent='No match'; ul.appendChild(li); }
     res.forEach((a,i)=>{
       const li=document.createElement('li'); li.setAttribute('role','option'); li.id=`o${k}${i}`; li.setAttribute('aria-selected', i===sel);
       li.innerHTML=`${tagHTML(a)}<span><span class="nn"></span> <span class="m"></span></span><span class="v">${fmt(a.v)}</span>`;
-      li.querySelector('.nn').textContent=a.name; li.querySelector('.m').textContent=a.meta;
+      li.querySelector('.nn').textContent=a.name; li.querySelector('.m').textContent=a.kind==='player'?a.meta.split(' · ')[0]:a.meta;
       li.addEventListener('mousedown',e=>{ e.preventDefault(); add(a); });
       ul.appendChild(li);
     });

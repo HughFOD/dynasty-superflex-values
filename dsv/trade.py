@@ -68,13 +68,14 @@ background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2
 [data-theme=dark] .find input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M9 1.5v15M1.5 9h15' stroke='%23ff5cab' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")}
 .find input::placeholder{color:var(--muted);opacity:1}
 .find input:hover{background-color:var(--hover)}
+.find input:not(:focus){box-shadow:inset 0 0 0 1px var(--edge);border-width:0;padding:14px 18px 14px 48px;background-position:18px center}
 .find input:focus{border-color:var(--accent);background-color:var(--page);outline:none}
 .find{position:relative}
-.opts{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;background:var(--page);border-radius:14px;box-shadow:0 0 0 1px var(--line),0 18px 44px rgba(21,22,26,.16);
+.opts{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;background:var(--raised);border-radius:14px;box-shadow:0 0 0 1px var(--raised-line),0 18px 44px rgba(21,22,26,.16);
 max-height:308px;overflow:auto;margin:0;padding:6px;list-style:none;display:none}
 .opts.open{display:block}
 .opts li{display:flex;gap:12px;align-items:center;min-height:46px;padding:6px 12px;border-radius:9px;cursor:pointer;font-weight:600;line-height:1.3}
-.opts li[aria-selected=true],.opts li:hover{background:var(--soft)}
+.opts li[aria-selected=true],.opts li:hover{background:var(--hover)}
 .opts li .v{margin-left:auto;font-weight:700}
 .opts li .m{color:var(--muted);font-size:.88rem;font-weight:400;white-space:nowrap}
 .opts .hd{color:var(--muted);font-weight:400;cursor:default}
@@ -252,7 +253,7 @@ function drawBeam(tot){
     ARM=el('g',{class:'arm'},svg); ARM.style.transformOrigin=`${cx}px ${by}px`;
   }
   ARM.innerHTML='';
-  el('line',{x1:cx-half,x2:cx+half,y1:by,y2:by,stroke:'var(--ink)','stroke-width':6,'stroke-linecap':'round'},ARM);
+  el('line',{x1:cx-half,x2:cx+half,y1:by,y2:by,stroke:'var(--beam)','stroke-width':6,'stroke-linecap':'round'},ARM);
   const gap=small?3:5, room=half-(small?14:40), items={};
   const best=Math.max(3000,...[...TRADE.a,...TRADE.b].map(id=>ASSETS[id].v));
   let k=10000/best;

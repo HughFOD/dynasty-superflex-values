@@ -103,13 +103,13 @@ def theme_css(t: dict) -> str:
 CSS = r"""
 :root{color-scheme:light;--qb:#1d6fd1;--rb:#ec4647;--wr:#008a17;--te:#f2a600;
 --on-qb:#fff;--on-rb:var(--ink);--on-wr:#fff;--on-te:var(--ink);--on-pick:#fff;--lace:#fff;
---hover:#ececef;--other:#cfd1d6;--tip:var(--ink);--tip-ink:#fff;--tip-key:#c9ccd2}
+--hover:#ececef;--other:#8c8f97;--dp:#74777f;--ktc:var(--ink);--beam:var(--ink);--edge:#83868e;--raised:var(--page);--raised-line:var(--line);--tip:var(--ink);--tip-ink:#fff;--tip-key:#c9ccd2}
 /* dark mode: starts on the visitor's phone or laptop setting, and the button at the top overrides it (THEME_JS). These are separate colours, not the light ones flipped:
 the four positions were re-checked for colour-blind separation on the dark page, and circles switch to dark lettering */
 :root[data-theme=dark]{color-scheme:dark;--page:#151515;--ink:#f2f2f3;--muted:#a9abb0;--line:#343437;--soft:#222224;--accent:#ff5cab;--pale:#7b7d84;
 --qb:#4a90e2;--rb:#f0555a;--wr:#12963a;--te:#e5ac2b;
 --on-qb:var(--page);--on-rb:var(--page);--on-wr:var(--page);--on-te:var(--page);--on-pick:var(--page);--lace:var(--page);
---hover:#2d2d30;--other:#55565c;--tip:#2d2d30;--tip-ink:var(--ink);--tip-key:#b9bbc0}
+--hover:#36363a;--other:#6e7078;--dp:#8d9098;--ktc:#c4c6cb;--beam:#c4c6cb;--edge:#6e7078;--raised:#262629;--raised-line:#4a4a50;--tip:#2d2d30;--tip-ink:var(--ink);--tip-key:#b9bbc0}
 [data-theme=dark] .if-light,:root:not([data-theme=dark]) .if-dark{display:none}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:72px}
@@ -322,8 +322,8 @@ function drawPicks(){
   for(let r=0;r<4;r++){ const k=r*teams; el('text',{x:x(k),y:H-B+20,'text-anchor':'start'},svg).textContent=`Round ${r+1}`;
     if(r) el('line',{x1:x(k),x2:x(k),y1:T,y2:H-B,class:'grid','stroke-dasharray':'2 4'},svg); }
   const path=a=>a.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)).join('');
-  el('path',{d:path(t.std_sf),fill:'none',stroke:'var(--pale)','stroke-width':2,'stroke-dasharray':'6 5'},svg);
-  el('path',{d:path(t.ktc),fill:'none',stroke:'var(--ink)','stroke-width':2.5},svg);
+  el('path',{d:path(t.std_sf),fill:'none',stroke:'var(--dp)','stroke-width':2,'stroke-dasharray':'6 5'},svg);
+  el('path',{d:path(t.ktc),fill:'none',stroke:'var(--ktc)','stroke-width':2.5},svg);
   el('path',{d:path(t[mode]),fill:'none',stroke:'var(--accent)','stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round'},svg);
   if(W>=560){
     {const a=y(t[mode][n-1])+4, b=y(t.ktc[n-1])+4; const [ya,yb]=Math.abs(a-b)<15?(a<b?[a,a+15]:[b+15,b]):[a,b];
@@ -511,7 +511,7 @@ function drawTest(){
   const [W,H]=size(svg,320), L=44,R=10,T=12,B=40;
   const rd=a=>[0,1,2,3].map(r=>a.slice(r*teams,(r+1)*teams).reduce((s,v)=>s+v,0)/teams);
   const real=['What the 2020-2023 picks returned',rd(t.real_adp)];
-  const series=[['This project\'s values',rd(t.charts.model),'var(--accent)'],['KeepTradeCut',rd(t.charts.ktc),'var(--ink)'],['DynastyProcess',rd(t.charts.standard_sf),'var(--pale)']];
+  const series=[['This project\'s values',rd(t.charts.model),'var(--accent)'],['KeepTradeCut',rd(t.charts.ktc),'var(--ktc)'],['DynastyProcess',rd(t.charts.standard_sf),'var(--dp)']];
   const mx=Math.ceil(Math.max(...[real,...series].flatMap(s=>s[1]))/50)*50;
   const y=v=>T+(H-T-B)*(1-v/mx), gw=(W-L-R)/4, bw=Math.min(34,(gw-24)/3), pad=Math.min(12,(gw-3*bw-4)/2-3);
   for(let v=0;v<=mx;v+=50){ el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),class:'grid'},svg);
@@ -634,7 +634,7 @@ players taken there went on to score.</p>
 <div class="read">
 <h2>What each rookie pick is worth</h2>
 <p class="why">A trade chart gives every pick a number so you can compare them. Here every pick's value is shown as a
-percentage of the 1.01, the best pick in the draft. So a pick at 50% is worth half a 1.01, and two of them make one. The pink line is what the players taken at each pick went on to score. The <span class="if-light">black</span><span class="if-dark">white</span> line is KeepTradeCut's superflex, TE-premium market value for 2027 picks, and the dashed grey line is
+percentage of the 1.01, the best pick in the draft. So a pick at 50% is worth half a 1.01, and two of them make one. The pink line is what the players taken at each pick went on to score. The <span class="if-light">black</span><span class="if-dark">light</span> line is KeepTradeCut's superflex, TE-premium market value for 2027 picks, and the dashed grey line is
 DynastyProcess's superflex chart.</p>
 <p class="note">KeepTradeCut prices picks as early, mid or late in each round, so its line is filled in between those. Its values
 are from 30 November 2026; DynastyProcess's are from 27 November 2026. Hover or tap for any pick.</p>
@@ -652,7 +652,7 @@ worth more to you as trade chips for proven players than as picks. (The KeepTrad
 grown into their roles. Value falls off more gently, so a pile of second and third-rounders is worth more to you than one late first. (The KeepTradeCut and DynastyProcess lines don't change.)</p>
 </div>
 <figure><svg id="pickchart" class="chart" viewBox="0 0 720 360" role="img" aria-label="Rookie pick value by pick: actual results, KeepTradeCut and DynastyProcess"></svg><div class="tip"></div>
-<div class="legend"><span><i style="border-color:var(--accent)"></i>Actual results</span><span><i style="border-color:var(--ink)"></i>KeepTradeCut (market)</span><span><i class="dash" style="border-color:var(--pale)"></i>DynastyProcess chart</span></div></figure>
+<div class="legend"><span><i style="border-color:var(--accent)"></i>Actual results</span><span><i style="border-color:var(--ktc)"></i>KeepTradeCut (market)</span><span><i class="dash" style="border-color:var(--dp)"></i>DynastyProcess chart</span></div></figure>
 <h3 style="margin:34px 0 0">Each pick as a percentage of the 1.01 <span class="muted" style="font-weight:500">(changes with the view above)</span></h3>
 <div class="vs">
 <div><p class="lbl">The <span data-f="last1_label"></span> is worth</p><div class="big"><i data-w="last1" aria-hidden="true"></i><b><span data-m="last1"></span>%<small> of a 1.01</small></b></div><p class="was">KeepTradeCut <span data-k="last1"></span>% · DynastyProcess <span data-f="s110"></span>%</p></div>
@@ -805,7 +805,7 @@ only their shape is compared: how much a 3rd is worth next to a 1st. One caveat:
 to judge older classes, and KeepTradeCut adds extra value to the best piece in a trade, so its raw numbers flatten the gap a little.</p>
 </div>
 <figure><svg id="testchart" class="chart" viewBox="0 0 720 320" role="img" aria-label="Average value per pick by round: what 2020-2023 returned, this project's values, KeepTradeCut and DynastyProcess"></svg><div class="tip"></div>
-<div class="legend"><span><b class="real"></b>What the 2020-2023 picks returned</span><span><b style="background:var(--accent)"></b>This project's values</span><span><b style="background:var(--ink)"></b>KeepTradeCut</span><span><b style="background:var(--pale)"></b>DynastyProcess</span></div></figure>
+<div class="legend"><span><b class="real"></b>What the 2020-2023 picks returned</span><span><b style="background:var(--accent)"></b>This project's values</span><span><b style="background:var(--ktc)"></b>KeepTradeCut</span><span><b style="background:var(--dp)"></b>DynastyProcess</span></div></figure>
 <div class="read" style="margin-top:22px">
 <p>DynastyProcess's chart puts almost all the value in the first round and third and fourth-rounders near zero. KeepTradeCut
 goes the other way. The 2020-2023 third round returned {F('r3_real')} points above replacement per pick. This project expected

@@ -135,11 +135,12 @@ def facts(t: dict, teams: int) -> dict:
     }
 
 
-# One theme: true white, near-black ink, one pink accent. Pink always means "this project" or "selected".
+# One theme: true white, near-black ink, one pink accent. Pink means "this project" (and the football), never a control.
+# The fonts are the ones hughod.com uses.
 # The four position colours are checked for colour-blind separation on white, and always carry a text label too.
 THEMES = {
     "white": {"page": "#ffffff", "ink": "#15161a", "muted": "#5c6068", "rule": "#e4e5e8", "soft": "#f4f4f6", "accent": "#d40c78",
-              "font": "Schibsted Grotesk", "css": "family=Schibsted+Grotesk:wght@400..900"},
+              "font": "Space Grotesk", "css": "family=Space+Grotesk:wght@400..700&family=Space+Mono:wght@400;700"},
 }
 THEME = "white"
 
@@ -157,7 +158,7 @@ CSS = r"""
 the four positions were re-checked for colour-blind separation on the dark page, and circles switch to dark lettering */
 :root[data-theme=dark]{color-scheme:dark;--page:#151515;--ink:#f2f2f3;--muted:#a9abb0;--line:#343437;--soft:#222224;--accent:#ff5cab;--pale:#7b7d84;
 --qb:#4a90e2;--rb:#f0555a;--wr:#12963a;--te:#e5ac2b;
---on-qb:var(--page);--on-rb:var(--page);--on-wr:var(--page);--on-te:var(--page);--on-pick:var(--page);--lace:var(--page);
+--on-qb:var(--page);--on-rb:var(--page);--on-wr:#000;--on-te:var(--page);--on-pick:var(--page);--lace:var(--page);
 --hover:#36363a;--other:#6e7078;--dp:#8d9098;--ktc:#c4c6cb;--beam:#c4c6cb;--edge:#6e7078;--raised:#262629;--raised-line:#4a4a50;--tip:#2d2d30;--tip-ink:var(--ink);--tip-key:#b9bbc0}
 [data-theme=dark] .if-light,:root:not([data-theme=dark]) .if-dark{display:none}
 *{box-sizing:border-box}
@@ -165,20 +166,28 @@ html{-webkit-text-size-adjust:100%;scroll-padding-top:72px}
 body{margin:0;background:var(--page);color:var(--ink);font:400 17px/1.6 var(--font);-webkit-font-smoothing:antialiased}
 button,input{font-family:inherit}
 a{color:inherit;text-decoration-color:var(--pale);text-decoration-thickness:1px;text-underline-offset:3px}
-a:hover{text-decoration-color:var(--accent)}
-:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+a:hover{text-decoration-color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:6px}
 [hidden]{display:none!important}
 .wrap{max-width:1128px;margin:0 auto;padding:0 24px}
-section{max-width:800px;margin:0 auto;padding:112px 0 0}
-#trade{max-width:none;padding:28px 0 0}
-#picks{padding-top:88px}
+section{padding:0;scroll-margin-top:72px}
+#trade{padding:24px 0 0}
+#picks{padding:88px 0 56px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* later sections are folded to a heading and the answer */
+.sec{border-top:2px solid var(--ink)}.sec:last-of-type{border-bottom:0}
+.sec>summary{align-items:flex-start;padding:26px 4px 26px 0}.sec>summary::after{margin-top:12px}
+.sec>summary h2{margin:0 0 6px;font-size:clamp(1.5rem,3vw,2.1rem)}
+.sec>summary .take{display:block;font-size:1.06rem;font-weight:400;letter-spacing:0;line-height:1.5;color:var(--muted);max-width:62ch;text-wrap:balance}
+.sec>summary .take .num{color:var(--ink)}
+.sec>div{padding:6px 0 56px}
 .read{max-width:68ch}
 p{margin:0 0 1em}
 .muted,.note{color:var(--muted)}
 .note{font-size:.94rem}
 .num{font-weight:700}
 h1,h2,h3{font-weight:800;line-height:1.1;letter-spacing:-.022em;margin:0;text-wrap:balance}
-h1{font-size:clamp(1.75rem,3.9vw,2.75rem);line-height:1.04;letter-spacing:-.032em;margin:0 0 10px}
+h1{font-size:clamp(1.3rem,2.4vw,1.75rem);line-height:1.1;letter-spacing:-.03em;margin:0 0 4px}
 h2{font-size:clamp(1.75rem,4vw,2.6rem);margin:0 0 16px}
 h3{font-size:1.25rem;letter-spacing:-.015em;margin:0 0 8px}
 .lede{font-size:1.06rem;line-height:1.5;color:var(--muted);margin:0 0 14px;max-width:46em}
@@ -186,6 +195,9 @@ h3{font-size:1.25rem;letter-spacing:-.015em;margin:0 0 8px}
 header.top{display:flex;justify-content:space-between;gap:16px;font-size:.88rem;padding:6px 0 14px}
 header.top a{display:inline-flex;align-items:center;white-space:pre;min-height:44px;color:var(--muted);text-decoration:none}
 header.top a:hover{color:var(--ink);text-decoration:underline}
+header.top,.dock{font-family:"Space Mono",ui-monospace,monospace}
+header.top .home{display:flex;gap:20px}header.top .mark{color:var(--ink);font-weight:700}
+header.top #theme{font-family:inherit;font-size:.82rem}
 header.top span.right{display:flex;align-items:center;gap:20px}
 #theme{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;justify-content:center;padding:0 14px;font-size:.88rem;font-weight:600;color:var(--ink);
 background:var(--soft);border:0;border-radius:22px;cursor:pointer;white-space:nowrap}
@@ -200,11 +212,11 @@ border-bottom:1px solid var(--line);margin:0 -24px;padding:6px 24px}
 .jump a:hover{color:var(--ink)}
 .league{display:flex;gap:22px}
 .league label{position:relative;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.92rem;white-space:nowrap}
-.league select{appearance:none;-webkit-appearance:none;font:800 1rem var(--font);color:var(--accent);background:var(--soft);border:0;border-radius:12px;
+.league select{appearance:none;-webkit-appearance:none;font:800 1rem var(--font);color:var(--ink);background:var(--soft);border:0;border-radius:12px;
 min-height:44px;padding:0 32px 0 14px;margin:0;cursor:pointer}
 .league select:hover{background:var(--hover)}
 .league option{color:var(--ink);background:var(--page)}
-.league label::after{content:"";position:absolute;right:15px;bottom:20px;width:7px;height:7px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.league label::after{content:"";position:absolute;right:15px;bottom:20px;width:7px;height:7px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
 .league[aria-busy=true] select{opacity:.55}
 .bar .fail{position:absolute;top:100%;left:24px;margin:8px 0 0;background:var(--tip);color:var(--tip-ink);border-radius:12px;padding:10px 14px;font-size:.88rem}
 .switch{display:flex;align-items:baseline;gap:0;margin:0}
@@ -212,18 +224,12 @@ min-height:44px;padding:0 32px 0 14px;margin:0;cursor:pointer}
 .switch button{font-weight:600;font-size:.95rem;color:var(--muted);background:none;border:0;padding:0 14px;min-height:44px;min-width:46px;cursor:pointer;
 white-space:nowrap;box-shadow:inset 0 0 0 var(--accent);transition:color .15s}
 .switch button:hover{color:var(--ink)}
-.switch button[aria-pressed=true]{color:var(--accent);font-weight:800;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:7px}
+.switch button[aria-pressed=true]{color:var(--ink);font-weight:800;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:7px}
 .switch.inline{margin:18px 0 10px -14px}
 .switch.inline span{margin:0 8px 0 14px}
 
-/* short version */
-.short{margin:0 0 96px;background:var(--soft);border-radius:22px;padding:32px 36px}
-.short h2{font-size:1.35rem;margin:0 0 16px}
-.short ul{margin:0;padding:0;list-style:none}
-.short li{margin:0 0 .8em;line-height:1.5}.short li:last-child{margin:0}
-
 /* picks as a share of the 1.01 */
-.vs{margin:18px 0 0}
+.vs{margin:0;max-width:800px}
 .vs>div{display:grid;grid-template-columns:172px 1fr;align-items:center;gap:0 20px;padding:14px 0}
 .vs .lbl{margin:0;font-weight:600}
 .vs .big{font-size:2.1rem;font-weight:800;letter-spacing:-.03em;line-height:1;color:var(--accent);
@@ -232,10 +238,11 @@ display:flex;align-items:center;gap:14px}
 .vs .big b{white-space:nowrap}
 .vs .big small{font-size:.95rem;color:var(--muted);font-weight:500;letter-spacing:0}
 .vs .was{grid-column:2;color:var(--muted);font-size:.92rem;margin:6px 0 0}
-.eq{display:grid;grid-template-columns:1fr 1fr;gap:14px 40px;margin:18px 0 0}
-.eq div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;color:var(--muted);font-size:1.25rem}
-.chip{font-weight:700;color:var(--ink)}
-.chip.one{color:var(--accent);font-weight:800}
+.eq{display:grid;grid-template-columns:repeat(4,1fr);gap:28px 32px;margin:20px 0 0}
+.eq svg{display:block;width:100%;height:auto;overflow:visible}
+.eq text{font:700 12px var(--font);text-anchor:middle;dominant-baseline:central;fill:var(--on-pick)}
+.eq text.out{fill:var(--ink)}
+.eq p{margin:10px 0 0;text-align:center;font-weight:700;line-height:1.35}
 
 /* charts */
 figure{margin:22px 0 0;position:relative}
@@ -244,10 +251,13 @@ figure{margin:22px 0 0;position:relative}
 .chart .grid{stroke:var(--line);stroke-width:1}
 .chart .lab{fill:var(--ink);font-weight:700}
 .legend{display:flex;flex-wrap:wrap;gap:6px 20px;margin:14px 0 0;font-size:.92rem;color:var(--muted)}
+.legend.small{display:none}
 .legend i{display:inline-block;width:22px;height:0;border-top:3px solid var(--muted);vertical-align:middle;margin-right:7px}
 .legend i.dash{border-top-style:dashed}
 .legend b{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:7px}
-.legend b.real{border-radius:0;height:12px;background:var(--line);border-top:3px solid var(--ink)}
+.legend b.real{border-radius:0;width:22px;height:3px;background:var(--ink);vertical-align:4px}
+.mk{width:16px;height:16px;flex:none;stroke:var(--ink);stroke-width:1}
+.axis{color:var(--muted);font-size:.92rem;margin:0 0 6px}
 .tip{position:absolute;pointer-events:none;background:var(--tip);color:var(--tip-ink);border-radius:12px;padding:10px 14px;font-size:.85rem;line-height:1.5;
 min-width:150px;max-width:300px;opacity:0;transition:opacity .1s;z-index:10}
 .tip .k{color:var(--tip-key)}
@@ -261,7 +271,6 @@ min-width:150px;max-width:300px;opacity:0;transition:opacity .1s;z-index:10}
 .fact p:last-child{margin:8px 0 0;font-size:.95rem;font-weight:600;line-height:1.45}
 .ages{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin:34px 0 0}
 .age h3{display:flex;align-items:center;gap:8px;font-size:1.05rem;margin:0 0 12px;white-space:nowrap}
-.age h3 b{display:inline-block;width:14px;height:14px;border-radius:50%;flex:none}
 .age dl{display:flex;flex-direction:column;margin:0}
 .age dt{color:var(--muted);font-size:.88rem;line-height:1.35}
 .age dd{margin:0 0 12px;font-weight:700;font-size:1.05rem;line-height:1.35}
@@ -275,6 +284,9 @@ thead th{font-weight:500;color:var(--muted);font-size:.86rem;line-height:1.35;bo
 td{color:var(--muted)}
 td.n{color:var(--ink);white-space:nowrap}
 td.pk{font-weight:800;color:var(--ink)}
+#picktable td.n,#picktable th:nth-child(n+2):nth-child(-n+4),#finish td.n,#finish th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+#picktable td:nth-child(5),#picktable th:nth-child(5){padding-left:28px}
+.bw{display:flex;align-items:center;gap:8px;margin:0 0 5px}.bw:last-child{margin:0}.bw .tag{width:24px;height:24px;font-size:10px}.bw em{font-style:normal;width:3.2em}
 #picktable:not(.all) tbody tr.later{display:none}
 #picktable .pk,#picktable th:first-child{position:sticky;left:0;background:var(--page);z-index:1}
 .showall{display:block;width:100%;min-height:52px;margin:14px 0 0;font:700 1rem var(--font);color:var(--ink);background:var(--soft);border:0;border-radius:14px;cursor:pointer}
@@ -289,6 +301,7 @@ td.pk{font-weight:800;color:var(--ink)}
 .grid4 td,.grid4 th{text-align:right}.grid4 td:first-child{white-space:nowrap}.grid4 th:first-child,.grid4 td:first-child{text-align:left}
 .verdict{display:block;font-weight:700;color:var(--ink)}
 table.tried th{font-weight:700;width:34%;color:var(--ink);line-height:1.4}
+table.tried .verdict{font-size:1.3rem;line-height:1.2;letter-spacing:-.02em;margin:0 0 4px}
 table.tried td,table.tried th{padding-top:18px;padding-bottom:18px}
 
 /* longer detail, one tap away */
@@ -298,30 +311,47 @@ details:last-of-type{border-bottom:1px solid var(--line)}
 summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;padding:12px 4px 12px 0;
 font-size:1.1rem;font-weight:700;letter-spacing:-.01em;line-height:1.3}
 summary::-webkit-details-marker{display:none}
-summary::after{content:"";flex:none;width:16px;height:16px;background:linear-gradient(var(--accent),var(--accent)) center/16px 2.5px no-repeat,
-linear-gradient(var(--accent),var(--accent)) center/2.5px 16px no-repeat}
+summary::after{content:"";flex:none;width:16px;height:16px;background:linear-gradient(var(--ink),var(--ink)) center/16px 2.5px no-repeat,
+linear-gradient(var(--ink),var(--ink)) center/2.5px 16px no-repeat}
 details[open]>summary::after{background-size:16px 2.5px,0 0}
-summary:hover{color:var(--accent)}
+summary:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}.sec>summary:hover{text-decoration:none}
 details>div:last-child{padding-bottom:22px}
 
-footer{max-width:800px;margin:88px auto 56px;color:var(--muted);font-size:.92rem}
-@media (max-width:1060px){.jump{display:none}}
+footer{margin:0 0 56px;padding:28px 0 0;border-top:2px solid var(--ink);color:var(--muted);font-size:.92rem}footer p{max-width:80ch}
+/* small screens: the section menu, and the verdict once it scrolls out of sight */
+.dock{display:none;position:fixed;left:16px;right:16px;bottom:14px;z-index:30;align-items:flex-end;gap:10px;pointer-events:none}
+.dock>*{pointer-events:auto}
+.dock #mini,.dock summary{min-height:46px;padding:0 18px;border-radius:23px;font:700 .86rem "Space Mono",ui-monospace,monospace;border:0;background:var(--ink);color:var(--page);cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.22)}
+.dock #mini{background:var(--raised);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge),0 6px 24px rgba(0,0,0,.22)}
+.dock #mini:empty{display:none}
+.dock details{position:relative;margin-left:auto;border:0}.dock summary::after{display:none}.dock summary:hover{text-decoration:none}
+.dock nav{position:absolute;right:0;bottom:56px;width:210px;padding:8px;border-radius:16px;background:var(--raised);box-shadow:0 0 0 1px var(--raised-line),0 18px 44px rgba(0,0,0,.3)}
+.dock nav a{display:flex;align-items:center;min-height:46px;padding:0 14px;border-radius:10px;text-decoration:none;font-weight:700;font-size:.9rem}.dock nav a:hover{background:var(--hover)}
+@media (max-width:1060px){.jump{display:none}.dock{display:flex}footer{padding-bottom:56px}}
+@media (min-width:641px){.dock #mini{display:none}}
+@media (max-width:900px){.eq{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){
 .wrap{padding:0 16px}.bar{margin:0 -16px;padding:4px 16px}
-section{padding-top:84px}#trade{padding-top:20px}#picks{padding-top:64px}
-header.top{padding:4px 0 6px;align-items:center}header.top span.right{gap:10px}#theme{padding:0;width:44px}#theme .txt,header.top .wide{display:none}
+#trade{padding-top:16px}#picks{padding:64px 0 44px}.sec>summary{padding:22px 0}
+header.top{padding:4px 0 6px;align-items:center}header.top span.right{gap:10px}#theme{padding:0 14px}header.top .code,#theme .wide{display:none}
 .lede{font-size:1rem;margin-bottom:8px}.why{font-size:1.1rem}
 .league{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .league label{flex-direction:column;align-items:stretch;gap:2px;font-size:.78rem;line-height:1.3}
 .league select{width:100%;padding:0 24px 0 12px}.league label::after{right:12px}
 .bar .fail{left:16px;right:16px}.switch button{padding:0 10px}
 .switch.inline{flex-wrap:wrap;margin-left:-10px}.switch.inline span{flex:0 0 100%;margin:0 0 -4px 10px}
-.short{padding:24px 20px;margin-bottom:72px;border-radius:18px}
 .vs>div{grid-template-columns:1fr;gap:6px;padding:14px 0}.vs .was{grid-column:1;margin:2px 0 0}.vs .big>i{width:calc(var(--w,0)*.55%)}
-.eq{grid-template-columns:1fr;gap:10px}
+.eq{gap:22px 18px}
 .facts{grid-template-columns:1fr;gap:32px}
 .ages{grid-template-columns:1fr 1fr;gap:20px 24px}
-td,th{padding-right:12px}.posbar{width:92px}.swipe{display:block}#picktable{width:auto;min-width:660px}
+td,th{padding-right:12px}.swipe{display:block}.legend.small{display:flex}
+/* the pick table becomes one short block per pick, so nothing is off screen */
+#picktable,#picktable tbody{display:block}#picktable thead{display:none}
+#picktable tr{display:grid;grid-template-columns:3.4em repeat(3,auto);justify-content:space-between;align-items:baseline;gap:6px 8px;padding:14px 0;border-top:1px solid var(--line)}
+#picktable tr:first-child{border-top:0}#picktable tr.rs{border-top:2px solid var(--ink)}
+#picktable tr td{display:block;border:0;padding:0;text-align:left}
+#picktable td.pk{font-size:1.2rem}#picktable td.n{font-weight:700}#picktable td[data-u]::after{content:" " attr(data-u);font-weight:400;font-size:.8rem;color:var(--muted)}
+#picktable td:nth-child(n+5){grid-column:1/-1;padding:0}.posbar{width:100%}
 #finish th{min-width:84px}#finish th:first-child{min-width:48px}
 table.tried,table.tried tbody,table.tried tr,table.tried th,table.tried td{display:block;width:100%}
 table.tried th{padding-bottom:4px}table.tried td{border-top:0;padding-top:0}
@@ -371,6 +401,18 @@ function tip(fig, html, x, y){
   t.style.left=Math.min(Math.max(0,x+14), fw-tw)+'px'; t.style.top=Math.max(0,y-10)+'px';
 }
 function hideTip(fig){ fig.querySelector('.tip').style.opacity=0; }
+/* the same values for keyboard users: tab to a chart, then left and right arrows */
+function arrows(svg, n, show, hide){
+  svg.setAttribute('tabindex','0'); let k=-1;
+  svg.onkeydown=e=>{
+    const d={ArrowRight:1,ArrowLeft:-1}[e.key];
+    if(e.key==='Escape'){ hide(); return; }
+    if(!d) return; e.preventDefault(); k=Math.max(0,Math.min(n-1,k+d)); show(k);
+  };
+  svg.onblur=()=>{ k=-1; hide(); };
+}
+/* each position has its own shape as well as its own colour */
+const MARK={QB:'M-5 0A5 5 0 1 0 5 0A5 5 0 1 0 -5 0Z',RB:'M-4.6-4.6H4.6V4.6H-4.6Z',WR:'M0-5.8L5.6 4.4H-5.6Z',TE:'M0-6.2L6.2 0L0 6.2L-6.2 0Z'};
 
 /* 1. pick value chart: this project's values vs the standard chart, 1.01 = 100 */
 function drawPicks(){
@@ -387,7 +429,7 @@ function drawPicks(){
   el('path',{d:path(t[mode]),fill:'none',stroke:'var(--accent)','stroke-width':4,'stroke-linecap':'round','stroke-linejoin':'round'},svg);
   if(W>=560){
     {const a=y(t[mode][n-1])+4, b=y(t.ktc[n-1])+4; const [ya,yb]=Math.abs(a-b)<15?(a<b?[a,a+15]:[b+15,b]):[a,b];
-    el('text',{x:W-R+8,y:ya,class:'lab',style:'fill:var(--accent)'},svg).textContent='Actual results'; window._kty=yb;}
+    el('text',{x:W-R+8,y:ya,class:'lab',style:'fill:var(--accent)'},svg).textContent='This project'; window._kty=yb;}
     el('text',{x:W-R+8,y:y(t.std_sf[n-1])+18},svg).textContent='DynastyProcess';
     el('text',{x:W-R+8,y:window._kty,class:'lab'},svg).textContent='KeepTradeCut';
   }
@@ -395,14 +437,16 @@ function drawPicks(){
   const fig=svg.parentNode;
   const move=ev=>{
     const b=svg.getBoundingClientRect(), px=(ev.touches?ev.touches[0].clientX:ev.clientX)-b.left;
-    const k=Math.max(0,Math.min(n-1,Math.round((px*W/b.width-L)/(W-L-R)*(n-1))));
+    show(Math.max(0,Math.min(n-1,Math.round((px*W/b.width-L)/(W-L-R)*(n-1)))));
+  }, hide=()=>{hideTip(fig); dot.setAttribute('opacity',0);};
+  const show=k=>{ const b=svg.getBoundingClientRect();
     dot.setAttribute('cx',x(k)); dot.setAttribute('cy',y(t[mode][k])); dot.setAttribute('opacity',1);
-    tip(fig, `<b>Pick ${t.labels[k]}</b><br><span class="k">Actual results${MODES[mode][1]}:</span> ${t[mode][k].toFixed(0)}% of a 1.01<br>
+    tip(fig, `<b>Pick ${t.labels[k]}</b><br><span class="k">This project${MODES[mode][1]}:</span> ${t[mode][k].toFixed(0)}% of a 1.01<br>
       <span class="k">KeepTradeCut:</span> ${t.ktc[k].toFixed(0)}%<br><span class="k">DynastyProcess:</span> ${t.std_sf[k].toFixed(1)}%<br>
       <span class="k">Points a season, years 1-3:</span> ${t.pts3[k].toFixed(0)}`, x(k)*b.width/W, y(t[mode][k])*b.height/H);
   };
   svg.onmousemove=move; svg.ontouchstart=move; svg.ontouchmove=move;
-  svg.onmouseleave=()=>{hideTip(fig); dot.setAttribute('opacity',0);};
+  svg.onmouseleave=hide; arrows(svg,n,show,hide);
 }
 
 /* pick table */
@@ -423,10 +467,11 @@ function drawTable(){
     const ex=t.examples[k+1]||[];
     const best=ex[0], worst=ex[ex.length-1];
     const tr=document.createElement('tr'); tr.className=(k&&k%teams===0?'rs ':'')+(k>=teams?'later':'');
-    tr.innerHTML=`<td class="pk">${lab}</td><td class="n">${t.index[k].toFixed(0)}</td>
-      <td class="n">${t.pts3[k].toFixed(0)}</td><td class="n">${Math.round(100*t.hit[k])}%</td>
+    const one=(w,e)=>`<span class="bw"><em>${w}</em>${tagHTML(e)}<span>${e.name} (${e.year})</span></span>`;
+    tr.innerHTML=`<td class="pk">${lab}</td><td class="n" data-u="of a 1.01">${t.index[k].toFixed(0)}%</td>
+      <td class="n" data-u="pts">${t.pts3[k].toFixed(0)}</td><td class="n" data-u="start">${Math.round(100*t.hit[k])}%</td>
       <td><span class="who">${topPos(t,k)}</span></td>
-      <td class="who">${best?`${best.name} (${best.year})`:''}${worst&&worst!==best?` · ${worst.name} (${worst.year})`:''}</td>`;
+      <td class="who">${best?one('Best',best):''}${worst&&worst!==best?one('Worst',worst):''}</td>`;
     tr.children[4].appendChild(posbar(t,k));
     body.appendChild(tr);
   });
@@ -450,15 +495,36 @@ function drawHits(){
 /* contender / rebuilder view of the pick values */
 let mode='index';
 const MODES={index:['Whole career',''],index_now:['Contender',' (next 2 seasons)'],index_later:['Rebuilder',' (year 3 on)']};
+// a small copy of the calculator's seesaw. Here ball area goes with value, so equal amounts of ball balance
+function seesaw(box,left,right){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('aria-hidden','true'); box.appendChild(svg);
+  const W=Math.max(140,box.clientWidth||240), c=Math.min(4.2,W/56), top=c*10*2+4, by=top+3, fx=15, fy=8, H=by+3+2*fy+4, half=W/2-3, cx=W/2;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); football(svg,cx,by+3+fy,fx,fy);
+  const sum=a=>a.reduce((s,x)=>s+x[1],0), A=sum(left), B=sum(right), g=el('g',{},svg);
+  g.setAttribute('transform',`rotate(${((B-A)/Math.max(A,B)*Math.asin(2*fy/half)*180/Math.PI).toFixed(2)} ${cx} ${by})`);
+  el('line',{x1:cx-half,x2:cx+half,y1:by,y2:by,stroke:'var(--beam)','stroke-width':4,'stroke-linecap':'round'},g);
+  for(const [side,a] of [[-1,left],[1,right]]){
+    const rs=a.map(x=>c*Math.sqrt(x[1])), w=rs.reduce((s,r)=>s+2*r,0)+3*(rs.length-1); let x=cx+side*half*.54-w/2;
+    a.forEach(([lab],i)=>{ const r=rs[i], y=by-2-r, fits=2*r>34; el('circle',{cx:x+r,cy:y,r,fill:'var(--ink)'},g);
+      // small balls in a row share one label, so the labels can't run into each other
+      if(fits||a.length<3) el('text',{x:x+r,y:fits?y:y-r-9,class:fits?'':'out'},g).textContent=lab;
+      else if(i===1) el('text',{x:x+r,y:y-r-9,class:'out'},g).textContent=`${a.length} \u00d7 ${lab}`;
+      x+=2*r+3; });
+  }
+}
 function drawMode(){
   const t=DATA.teams[teams], v=t[mode], n=teams, L=t.labels;
   const at={first:0,last1:n-1,first2:n,first3:2*n,first4:3*n};
   document.querySelectorAll('[data-m]').forEach(e=>{e.textContent=Math.round(v[at[e.dataset.m]]);});
   document.querySelectorAll('[data-w]').forEach(e=>{e.style.setProperty('--w',v[at[e.dataset.w]]);});
   document.querySelectorAll('[data-k]').forEach(e=>{e.textContent=Math.round(t.ktc[at[e.dataset.k]]);});
-  const near=x=>L[v.reduce((b,y,i)=>Math.abs(y-x)<Math.abs(v[b]-x)?i:b,0)];
-  const eq=document.querySelectorAll('.eq .chip.one');
-  [2*v[n], v[n]+v[2*n], 2*v[2*n], 3*v[3*n]].forEach((x,i)=>{eq[i].textContent= x>=100*1.04?'more than a '+L[0]:near(x);});
+  const box=document.getElementById('eq'); box.innerHTML='';
+  for(const left of [[n,n],[n,2*n],[2*n,2*n],[3*n,3*n,3*n]]){
+    const sum=left.reduce((s,k)=>s+v[k],0), over=sum>=100*1.04, right=over?0:v.reduce((b,y,i)=>Math.abs(y-sum)<Math.abs(v[b]-sum)?i:b,0);
+    const d=document.createElement('div'); box.appendChild(d);
+    seesaw(d,left.map(k=>[L[k],v[k]]),[[L[right],v[right]]]);
+    const p=document.createElement('p'); p.textContent=(left.length>2?`${left.length} \u00d7 ${L[left[0]]}`:left.map(k=>L[k]).join(' + '))+(over?' is more than a ':' \u2248 ')+L[right]; d.appendChild(p);
+  }
   document.querySelectorAll('.modetip').forEach(e=>e.hidden=e.dataset.mode!==mode);
   document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
 }
@@ -488,9 +554,9 @@ function drawFinishes(){
 /* 2. age curves (same for every league size) */
 function drawAges(){
   const svg=document.getElementById('agechart'); svg.innerHTML='';
-  const [W,H]=size(svg,340), L=44,R=40,T=14,B=40, A0=21, A1=36;
-  const x=a=>L+(W-L-R)*(a-A0)/(A1-A0), y=v=>T+(H-T-B)*(1-(v-0.2)/0.85);
-  for(const v of [0.2,0.4,0.6,0.8,1.0]){ el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),class:'grid'},svg);
+  const [W,H]=size(svg,380), L=44,R=40,T=14,B=40, A0=21, A1=36;
+  const x=a=>L+(W-L-R)*(a-A0)/(A1-A0), y=v=>T+(H-T-B)*(1-v/1.05);
+  for(const v of [0,0.25,0.5,0.75,1]){ el('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),class:'grid'},svg);
     el('text',{x:L-8,y:y(v)+4,'text-anchor':'end'},svg).textContent=Math.round(v*100)+'%'; }
   for(let a=22;a<=34;a+=2) el('text',{x:x(a),y:H-B+20,'text-anchor':'middle'},svg).textContent=a;
   el('text',{x:(L+W-R)/2,y:H-4,'text-anchor':'middle'},svg).textContent='Age';
@@ -499,21 +565,24 @@ function drawAges(){
     const c=DATA.ages[p]; const keep=c.age.map((a,i)=>[a,c.level[i],c.n[i]]).filter(o=>o[0]>=A0&&o[0]<=A1&&o[2]>=15);
     pts[p]=keep;
     el('path',{d:keep.map((o,i)=>(i?'L':'M')+x(o[0]).toFixed(1)+','+y(o[1]).toFixed(1)).join(''),fill:'none',stroke:COL[p],'stroke-width':3.5,'stroke-linecap':'round','stroke-linejoin':'round'},svg);
+    keep.filter(o=>o[0]%2===0).forEach(o=>el('path',{d:MARK[p],transform:`translate(${x(o[0]).toFixed(1)} ${y(o[1]).toFixed(1)})`,fill:COL[p],stroke:'var(--ink)','stroke-width':1},svg));
     const last=keep[keep.length-1];
-    labs.push([p,x(last[0])+6,y(last[1])+4]);
+    labs.push([p,x(last[0])+11,y(last[1])+4]);
   }
   labs.sort((a,b)=>a[2]-b[2]); for(let i=1;i<labs.length;i++) if(labs[i][2]-labs[i-1][2]<14) labs[i][2]=labs[i-1][2]+14;
   for(const [p,lx,ly] of labs) el('text',{x:lx,y:ly,class:'lab'},svg).textContent=p;
   const fig=svg.parentNode, cross=el('line',{y1:T,y2:H-B,stroke:'var(--muted)','stroke-width':1,opacity:0},svg);
   const move=ev=>{
     const b=svg.getBoundingClientRect(), px=(ev.touches?ev.touches[0].clientX:ev.clientX)-b.left;
-    const a=Math.max(A0,Math.min(A1,Math.round(A0+(px*W/b.width-L)/(W-L-R)*(A1-A0))));
+    show(Math.max(0,Math.min(A1-A0,Math.round((px*W/b.width-L)/(W-L-R)*(A1-A0)))));
+  }, hide=()=>{hideTip(fig); cross.setAttribute('opacity',0);};
+  const show=k=>{ const a=A0+k, b=svg.getBoundingClientRect();
     cross.setAttribute('x1',x(a)); cross.setAttribute('x2',x(a)); cross.setAttribute('opacity',0.6);
     const rows=POS.map(p=>{const o=pts[p].find(q=>q[0]===a); return o?`<span class="d" style="background:${COL[p]}"></span>${p}: ${Math.round(100*o[1])}% of peak`:''}).filter(Boolean).join('<br>');
     tip(fig, `<b>Age ${a}</b><br>${rows||'too few players'}`, x(a)*b.width/W, 20);
   };
   svg.onmousemove=move; svg.ontouchstart=move; svg.ontouchmove=move;
-  svg.onmouseleave=()=>{hideTip(fig); cross.setAttribute('opacity',0);};
+  svg.onmouseleave=hide; arrows(svg,A1-A0+1,show,hide);
 }
 
 /* 2b. player value by age, elite / starter / fringe (same for every league size: 10 teams) */
@@ -539,13 +608,14 @@ function drawPlayers(){
   const fig=svg.parentNode, cross=el('line',{y1:T,y2:H-B,stroke:'var(--muted)','stroke-width':1,opacity:0},svg);
   const move=ev=>{
     const b=svg.getBoundingClientRect(), px=(ev.touches?ev.touches[0].clientX:ev.clientX)-b.left;
-    const a=Math.max(c.age[0],Math.min(c.age[c.age.length-1],Math.round(A0+(px*W/b.width-L)/(W-L-R)*(A1-A0))));
-    const i=c.age.indexOf(a);
+    show(c.age.indexOf(Math.max(c.age[0],Math.min(c.age[c.age.length-1],Math.round(A0+(px*W/b.width-L)/(W-L-R)*(A1-A0))))));
+  }, hide=()=>{hideTip(fig); cross.setAttribute('opacity',0);};
+  const show=i=>{ const a=c.age[i], b=svg.getBoundingClientRect();
     cross.setAttribute('x1',x(a)); cross.setAttribute('x2',x(a)); cross.setAttribute('opacity',0.6);
     tip(fig, `<b>${ppos}, age ${a}</b><br>`+TIER.map(([k,n])=>`<span class="k">${n}:</span> ${Math.round(c.value[k][i])}`).join('<br>'), x(a)*b.width/W, 20);
   };
   svg.onmousemove=move; svg.ontouchstart=move; svg.ontouchmove=move;
-  svg.onmouseleave=()=>{hideTip(fig); cross.setAttribute('opacity',0);};
+  svg.onmouseleave=hide; arrows(svg,c.age.length,show,hide);
   document.querySelectorAll('#ppos button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.p===ppos));
 }
 document.querySelectorAll('#ppos button').forEach(b=>b.addEventListener('click',()=>{ppos=b.dataset.p; drawPlayers();}));
@@ -570,7 +640,7 @@ function drawTest(){
   const t=DATA.teams[teams].test, svg=document.getElementById('testchart'); svg.innerHTML='';
   const [W,H]=size(svg,320), L=44,R=10,T=12,B=40;
   const rd=a=>[0,1,2,3].map(r=>a.slice(r*teams,(r+1)*teams).reduce((s,v)=>s+v,0)/teams);
-  const real=['What the 2020-2023 picks returned',rd(t.real_adp)];
+  const rounds=[], real=['What the 2020-2023 picks returned',rd(t.real_adp)];
   const series=[['This project\'s values',rd(t.charts.model),'var(--accent)'],['KeepTradeCut',rd(t.charts.ktc),'var(--ktc)'],['DynastyProcess',rd(t.charts.standard_sf),'var(--dp)']];
   const mx=Math.ceil(Math.max(...[real,...series].flatMap(s=>s[1]))/50)*50;
   const y=v=>T+(H-T-B)*(1-v/mx), gw=(W-L-R)/4, bw=Math.min(34,(gw-24)/3), pad=Math.min(12,(gw-3*bw-4)/2-3);
@@ -580,15 +650,16 @@ function drawTest(){
   for(let r=0;r<4;r++){
     const tw=3*bw+4, gx=L+gw*r+(gw-tw)/2, ry=y(real[1][r]);
     el('text',{x:L+gw*r+gw/2,y:H-B+20,'text-anchor':'middle'},svg).textContent=`Round ${r+1}`;
-    el('rect',{x:gx-pad,y:ry,width:tw+2*pad,height:y(0)-ry,fill:'var(--line)'},svg);
     series.forEach((s,i)=>el('rect',{x:gx+i*(bw+2),y:y(s[1][r]),width:bw,height:Math.max(1,y(0)-y(s[1][r])),rx:3,fill:s[2]},svg));
+    if(bw>=30) series.forEach((s,i)=>{ const v=s[1][r], near=Math.abs(y(v)-9-ry)<11; el('text',{x:gx+i*(bw+2)+bw/2,y:near?ry-9:y(v)-6,'text-anchor':'middle'},svg).textContent=v.toFixed(0); });
     el('rect',{x:gx-pad,y:ry-3.5,width:tw+2*pad,height:7,fill:'var(--page)'},svg);
     el('rect',{x:gx-pad,y:ry-1.5,width:tw+2*pad,height:3,fill:'var(--ink)'},svg);
     const hit=el('rect',{x:L+gw*r,y:T,width:gw,height:H-B-T,fill:'transparent'},svg);
-    const show=()=>{const b=svg.getBoundingClientRect(); tip(fig,`<b>Round ${r+1}</b><br>`+[real,...series].map(s=>`<span class="k">${s[0]}:</span> ${s[1][r].toFixed(0)}`).join('<br>')+'<br><span class="k">Points above replacement per pick, years 1-3</span>', (gx+tw)*b.width/W, T);};
-    hit.addEventListener('mouseenter',show); hit.addEventListener('touchstart',show,{passive:true});
+    const show=()=>{const b=svg.getBoundingClientRect(); tip(fig,`<b>Round ${r+1}</b><br>`+[real,...series].map(s=>`<span class="k">${s[0]}:</span> ${s[1][r].toFixed(0)}`).join('<br>'), Math.min((gx+tw)*b.width/W,b.width-230), T);};
+    rounds.push(show); hit.addEventListener('mouseenter',show); hit.addEventListener('touchstart',show,{passive:true});
     hit.addEventListener('mouseleave',()=>hideTip(fig));
   }
+  arrows(svg,4,k=>rounds[k](),()=>hideTip(fig));
 }
 
 function fill(){
@@ -625,8 +696,26 @@ async function useLeague(want){
 SETS.forEach(k=>PICK[k].addEventListener('change',()=>useLeague(Object.fromEntries(SETS.map(j=>[j,PICK[j].value])))));
 { const q=new URLSearchParams(location.search), ok=k=>[...PICK[k].options].some(o=>o.value===q.get(k));
   useLeague(Object.fromEntries(SETS.map(k=>[k, ok(k)?q.get(k):HOME[k]]))); }
+/* folded sections: a chart can only be sized once its section is open, and a link to a section opens it */
+document.querySelectorAll('.sec').forEach(d=>d.addEventListener('toggle',()=>{ if(d.open) render(); }));
+function openAt(hash){
+  const s=hash&&hash.length>1&&document.getElementById(hash.slice(1)), d=s&&s.querySelector('.sec');
+  if(d) d.open=true; if(s) requestAnimationFrame(()=>s.scrollIntoView());
+}
+document.querySelectorAll('.jump a,.dock a').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); history.replaceState(null,'',a.hash); document.getElementById('menu').open=false; openAt(a.hash); }));
+document.addEventListener('click',e=>{ if(!e.target.closest('#menu')) document.getElementById('menu').open=false; });
+if(location.hash) openAt(location.hash);
+/* the verdict stays on screen while you edit a trade on a phone */
+{ const mini=document.getElementById('mini'), seen={}, io=new IntersectionObserver(es=>{ es.forEach(e=>{seen[e.target.id]=e.isIntersecting;}); mini.hidden=!(seen.trade&&!seen.tsay); });
+  io.observe(document.getElementById('trade')); io.observe(document.getElementById('tsay'));
+  mini.addEventListener('click',()=>document.querySelector('.beam').scrollIntoView({block:'center'})); }
 let rt; window.addEventListener('resize',()=>{clearTimeout(rt); rt=setTimeout(render,150);});
 """
+
+
+# the same shapes as MARK in the page script
+MARKS = {"QB": "M-5 0A5 5 0 1 0 5 0A5 5 0 1 0 -5 0Z", "RB": "M-4.6-4.6H4.6V4.6H-4.6Z",
+         "WR": "M0-5.8L5.6 4.4H-5.6Z", "TE": "M0-6.2L6.2 0L0 6.2L-6.2 0Z"}
 
 
 def F(k: str) -> str:
@@ -645,9 +734,13 @@ def build(theme: str = None) -> str:
     options = lambda items, chosen: "".join(
         f'<option value="{v}"{" selected" if v == chosen else ""}>{name}</option>' for v, name in items)
 
+    def fold(sid, title, take):
+        """The start of a folded section: heading and one-line answer showing, the rest a tap away."""
+        return (f'<section id="{sid}"><details class="sec"><summary><span><h2>{title}</h2><span class="take">{take}</span></span></summary><div>')
+
     def age_card(p, name):
         k = p.lower()
-        return (f'<div class="age"><h3><b style="background:var(--{p.lower()})"></b>{name}</h3><dl>'
+        return (f'<div class="age"><h3><svg class="mk" viewBox="-8 -8 16 16" aria-hidden="true"><path d="{MARKS[p]}" fill="var(--{k})"/></svg>{name}</h3><dl>'
                 f'<dt>Best years</dt><dd data-f="prime_{k}"></dd>'
                 f'<dt>Drops 5%+ a year from</dt><dd data-f="decline_{k}"></dd>'
                 f'<dt>Sell by</dt><dd data-f="sell_{k}"></dd></dl></div>')
@@ -690,11 +783,10 @@ def build(theme: str = None) -> str:
 
     body = f"""
 <div class="wrap">
-<header class="top"><span><a href="https://hughod.com/">Hugh O'Donnell</a></span><span class="right"><a href="{REPO}">Code <span class="wide">and full write-up&nbsp;</span>on GitHub</a>
-<button type="button" id="theme"><svg class="if-light" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg><svg class="if-dark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="txt"><span class="if-light">Dark mode</span><span class="if-dark">Light mode</span></span></button></span></header>
+<header class="top"><span class="home"><a class="mark" href="https://hughod.com/">hughod.com</a><a href="https://hughod.com/projects.html">projects</a></span><span class="right"><a class="code" href="{REPO}">code on GitHub</a>
+<button type="button" id="theme"><svg class="if-light" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg><svg class="if-dark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="txt"><span class="if-light">Dark</span><span class="if-dark">Light</span><span class="wide"> mode</span></span></button></span></header>
 <h1>Superflex dynasty trades and rookie picks</h1>
-<p class="lede">Check a trade with the calculator, then see what each rookie pick has actually been worth, based on what the
-players taken there went on to score.</p>
+<p class="lede">Check a trade, then see what each rookie pick has actually been worth.</p>
 <div class="bar"><div class="league" role="group" aria-label="Your league">
 <label><span>League size</span><select id="set-teams">{options([(t, t) for t in settings.TEAM_SIZES], settings.DEFAULT_TEAMS)}</select></label>
 <label><span>PPR</span><select id="set-ppr">{options([(f"{x:g}", PPR_NAME[x]) for x in settings.PPR_OPTIONS], f"{ppr0:g}")}</select></label>
@@ -705,20 +797,15 @@ players taken there went on to score.</p>
 {trade.html(bool(roster))}
 
 <section id="picks">
-<div class="short"><h2>The short version on picks, QBs and ages</h2><ul>
-<li><b>A 2.01 is worth <span data-f="v201"></span>% of a 1.01.</b> A 3.01 is worth <span data-f="v301"></span>%. That's from what players taken there scored.</li>
-<li><b>KeepTradeCut is too flat.</b> It overprices late picks and underprices early firsts.</li>
-<li><b>Quarterbacks hold <span data-f="share_yours"></span>% of all the value</b> in superflex, against <span data-f="share_std"></span>% in one-QB leagues.</li>
-<li><b>Running backs fade by {F('half_rb_fringe')} to {F('half_rb_elite')}</b>, even elite ones. Elite receivers last until about <span data-f="half_wr_elite"></span>.</li>
-<li><b>Tested on newer drafts:</b> these pick values were off by <span data-f="mae_ours"></span> points a pick, against <span data-f="mae_ktc"></span> for KeepTradeCut.</li>
-</ul></div>
 <div class="read">
 <h2>What each rookie pick is worth</h2>
-<p class="why">A trade chart gives every pick a number so you can compare them. Here every pick's value is shown as a
-percentage of the 1.01, the best pick in the draft. So a pick at 50% is worth half a 1.01, and two of them make one. The pink line is what the players taken at each pick went on to score. The <span class="if-light">black</span><span class="if-dark">light</span> line is KeepTradeCut's superflex, TE-premium market value for 2027 picks, and the dashed grey line is
-DynastyProcess's superflex chart.</p>
+<p class="why">Going by what the players taken there scored, a 2.01 is worth {F('v201')}% of a 1.01 and a 3.01 is worth {F('v301')}%.
+KeepTradeCut is too flat: it overprices late picks and underprices early firsts.</p>
+<p>The 1.01 is the best pick in the draft, so every other pick is shown as a percentage of it. Two picks at 50% make one 1.01. The pink line
+is this project's value, built from what the players taken at each pick went on to score. The <span class="if-light">black</span><span class="if-dark">light</span>
+line is KeepTradeCut's market value for 2027 picks, and the dashed grey line is DynastyProcess's chart. Both are for superflex.</p>
 <p class="note">KeepTradeCut prices picks as early, mid or late in each round, so its line is filled in between those. Its values
-are from 30 November 2026; DynastyProcess's are from 27 November 2026. Neither changes with the PPR and TE premium settings above. Hover or tap for any pick.</p>
+are from 30 November 2026; DynastyProcess's are from 27 November 2026. Neither changes with the PPR and TE premium settings above. Hover, tap or use the arrow keys for any pick.</p>
 </div>
 <div class="switch inline" id="mode" role="group" aria-label="Whose point of view"><span>View as</span>
 <button type="button" data-mode="index" aria-pressed="true">Whole career</button>
@@ -732,41 +819,36 @@ worth more to you as trade chips for proven players than as picks. (The KeepTrad
 <p class="modetip note" data-mode="index_later" hidden><b>Rebuilder:</b> only year 3 onward counts, when most rookies have
 grown into their roles. Value falls off more gently, so a pile of second and third-rounders is worth more to you than one late first. (The KeepTradeCut and DynastyProcess lines don't change.)</p>
 </div>
-<figure><svg id="pickchart" class="chart" viewBox="0 0 720 360" role="img" aria-label="Rookie pick value by pick: actual results, KeepTradeCut and DynastyProcess"></svg><div class="tip"></div>
-<div class="legend"><span><i style="border-color:var(--accent)"></i>Actual results</span><span><i style="border-color:var(--ktc)"></i>KeepTradeCut (market)</span><span><i class="dash" style="border-color:var(--dp)"></i>DynastyProcess chart</span></div></figure>
-<h3 style="margin:34px 0 0">Each pick as a percentage of the 1.01 <span class="muted" style="font-weight:500">(changes with the view above)</span></h3>
+<figure><svg id="pickchart" class="chart" viewBox="0 0 720 360" role="img" aria-label="Rookie pick value by pick: this project, KeepTradeCut and DynastyProcess"></svg><div class="tip" aria-live="polite"></div>
+<div class="legend small"><span><i style="border-color:var(--accent)"></i>This project</span><span><i style="border-color:var(--ktc)"></i>KeepTradeCut (market)</span><span><i class="dash" style="border-color:var(--dp)"></i>DynastyProcess chart</span></div></figure>
+<h3 style="margin:38px 0 0">The same values as trades</h3>
+<p class="note" style="margin:4px 0 0">Each seesaw is roughly an even swap on past results. DynastyProcess's chart would call every one a big overpay for the single pick; KeepTradeCut would mostly call them an overpay the other way.</p>
+<div class="eq" id="eq"></div>
+<h3 style="margin:44px 0 6px">Every pick</h3>
+<p class="note"><b>Points</b> are the average per season in years 1 to 3, busts included. <b>Starter season</b> is the chance of at least one
+season good enough to start in those years. The bar shows which positions usually go there. Best and worst are from the 2010-2023 drafts (rebuilt to 2019, real from 2020).</p>
+<div class="picks"><table id="picktable"><thead><tr><th>Pick</th><th>% of a 1.01</th><th>Points a season</th><th>Starter season</th><th>Usually</th><th>Best and worst taken here</th></tr></thead><tbody></tbody></table></div>
+<button type="button" class="showall" id="showall" aria-controls="picktable" aria-expanded="false"></button>
+<div class="more">
+<details><summary>The first pick of each round against the market</summary><div>
 <div class="vs">
 <div><p class="lbl">The <span data-f="last1_label"></span> is worth</p><div class="big"><i data-w="last1" aria-hidden="true"></i><b><span data-m="last1"></span>%<small> of a 1.01</small></b></div><p class="was">KeepTradeCut <span data-k="last1"></span>% · DynastyProcess <span data-f="s110"></span>%</p></div>
 <div><p class="lbl">The 2.01 is worth</p><div class="big"><i data-w="first2" aria-hidden="true"></i><b><span data-m="first2"></span>%<small> of a 1.01</small></b></div><p class="was">KeepTradeCut <span data-k="first2"></span>% · DynastyProcess <span data-f="s201"></span>%</p></div>
 <div><p class="lbl">The 3.01 is worth</p><div class="big"><i data-w="first3" aria-hidden="true"></i><b><span data-m="first3"></span>%<small> of a 1.01</small></b></div><p class="was">KeepTradeCut <span data-k="first3"></span>% · DynastyProcess <span data-f="s301"></span>%</p></div>
 <div><p class="lbl">The 4.01 is worth</p><div class="big"><i data-w="first4" aria-hidden="true"></i><b><span data-m="first4"></span>%<small> of a 1.01</small></b></div><p class="was">KeepTradeCut <span data-k="first4"></span>% · DynastyProcess <span data-f="s401"></span>%</p></div>
 </div>
-<h3 style="margin:38px 0 0">The same values as trades</h3>
-<p class="note" style="margin:4px 0 0">Each line is roughly an even swap on actual results. DynastyProcess's chart would call every one a big overpay for the single pick; KeepTradeCut would mostly call them an overpay the other way.</p>
-<div class="eq">
-<div><span class="chip">2.01</span>+<span class="chip">2.01</span>≈<span class="chip one"></span></div>
-<div><span class="chip">2.01</span>+<span class="chip">3.01</span>≈<span class="chip one"></span></div>
-<div><span class="chip">3.01</span>+<span class="chip">3.01</span>≈<span class="chip one"></span></div>
-<div><span class="chip">4.01</span>+<span class="chip">4.01</span>+<span class="chip">4.01</span>≈<span class="chip one"></span></div>
-</div>
-<div class="read" style="margin-top:30px">
+<div class="read">
 <p><b>Where the numbers come from.</b> Players taken at 1.01 averaged {F('pts101')} fantasy points a season in their first
 three years, and {F('hit101')}% had at least one season good enough to start every week in a <span data-f="teams"></span>-team
 league. At 2.01 it was {F('pts201')} points and {F('hit201')}%, and at 4.01 {F('pts401')} points and {F('hit401')}%. Value
 counts each player's whole career, with later seasons counting a bit less.</p>
 </div>
-<h3 style="margin:44px 0 6px">Every pick</h3>
-<p class="note">Points a season: average fantasy points per season in years 1 to 3 (all players, busts included).
-Starter season: chance of at least one season above replacement in years 1 to 3. Position bars show who usually goes there.
-The last column shows the best and worst player taken at that pick in 2010-2023 (rebuilt drafts to 2019, real rookie drafts from 2020; see the note at the end).</p>
-<p class="swipe">Swipe the table sideways for more columns.</p>
-<div class="picks scroll"><table id="picktable"><thead><tr><th>Pick</th><th>% of a 1.01</th><th>Points a season</th><th>Starter season</th><th>Usually</th><th>Best and worst taken here</th></tr></thead><tbody></tbody></table></div>
-<button type="button" class="showall" id="showall" aria-controls="picktable" aria-expanded="false"></button>
-<div class="more">
+</div></details>
 <details><summary>The same picks as positional finishes</summary><div>
 <div class="read"><p class="note">Points can feel abstract, so here is the same thing as where the players finished at their position
 each season (QB1, RB8, WR24 and so on). A <b>starter finish</b> means top 12 for quarterbacks and tight ends, top 24 for running
 backs and receivers. Players who never played count as unranked. This table uses the 2010-2021 drafts, so every player has had at least five seasons.</p></div>
+<p class="swipe">Swipe the table sideways for more columns.</p>
 <div class="scroll"><table id="finish" class="grid4"><thead><tr><th>Pick</th><th>% of a 1.01</th><th>Starter finish as a rookie</th><th>Starter finish in years 1-3</th><th>Ever top 12 at his position</th><th>Ever top 5</th><th>Typical best finish at his position</th><th>Starter seasons, first 10 years</th></tr></thead><tbody></tbody></table></div>
 <div class="read" style="margin-top:18px"><p>This tells much the same story as the points values. The biggest drop is inside the first round, and it's gentle after that.
 Neighbouring picks can swap places, because each one rests on only 12 drafts.</p></div>
@@ -782,16 +864,14 @@ and best season ever. Number of players in brackets.</p>
 </div></details>
 </div>
 </section>
-<section id="ages">
+{fold("ages", "When positions peak, and when to sell", f"Sell running backs by {F('sell_rb')}, receivers by {F('sell_wr')}, tight ends by {F('sell_te')} and quarterbacks by {F('sell_qb')}.")}
 <div class="read">
-<h2>When positions peak, and when to sell</h2>
-<p class="why">Dynasty value is future value, so the age a player starts to fade decides when you should sell him.</p>
 <p>Each line shows how a player's scoring changes with age, compared with his own best. It's built from every
 QB, RB, WR and TE season from 2010 to 2025. Players who drop out of the league count too. If only the
 players who lasted were counted, old players would look better than they are.</p>
 </div>
-<figure><svg id="agechart" class="chart" viewBox="0 0 720 340" role="img" aria-label="Scoring by age as a share of peak, by position"></svg><div class="tip"></div>
-<div class="legend">{''.join(f'<span><i style="border-color:var(--{p.lower()})"></i>{p}</span>' for p in ("QB", "RB", "WR", "TE"))}</div></figure>
+<figure><svg id="agechart" class="chart" viewBox="0 0 720 340" role="img" aria-label="Scoring by age as a share of peak, by position"></svg><div class="tip" aria-live="polite"></div>
+</figure>
 <div class="ages">{age_card("QB", "Quarterbacks")}{age_card("RB", "Running backs")}{age_card("WR", "Receivers")}{age_card("TE", "Tight ends")}</div>
 <div class="read" style="margin-top:26px">
 <p><b>Sell by</b> is the first age where keeping a fantasy-relevant player two more seasons is expected to cost more than a
@@ -807,12 +887,10 @@ running back's value, {F('tail_qb')}% of a quarterback's, {F('tail_wr')}% of a r
 Tight ends start slowly and last, while running backs give most of what they'll give early. Later seasons
 count for less (each year out is worth 85% of the one before), because a lot changes in five years.</p>
 </div></details></div>
-</section>
+</div></details></section>
 
-<section id="players">
+{fold("players", "Stars age differently", f"An elite receiver keeps at least half his value until {F('half_wr_elite')}. An elite running back is down to half by {F('half_rb_elite')}.")}
 <div class="read">
-<h2>Stars age differently</h2>
-<p class="why">The curves above are for a typical player. An elite one doesn't always follow them, and that changes who to hold.</p>
 <p>The age curves above follow the typical player. A player already in the league is valued here on what similar
 players went on to score. "Similar" means the same position, close in age, close in how much he's scoring above a free
 pickup (this season, plus half of last season), and a similar NFL draft slot. Comparing on scoring level is what lets
@@ -823,8 +901,8 @@ each age, for three kinds of player: one scoring like the 2nd or 3rd-best at his
 like a middle-of-the-pack starter, and one like the last few starters (fringe). It uses the default 10 teams.</p>
 </div>
 <div class="switch inline" id="ppos" role="group" aria-label="Position">{''.join(f'<button type="button" data-p="{p}" aria-pressed="false">{p}</button>' for p in ("QB", "RB", "WR", "TE"))}</div>
-<figure><svg id="playerchart" class="chart" viewBox="0 0 720 340" role="img" aria-label="Value over the next six seasons by age, for elite, average and fringe players at one position"></svg><div class="tip"></div>
-<div class="legend"><span><i style="border-color:var(--ink)"></i>Elite</span><span><i class="dash" style="border-color:var(--ink)"></i>Average starter</span><span><i style="border-top-style:dotted;border-color:var(--ink)"></i>Fringe</span></div></figure>
+<figure><svg id="playerchart" class="chart" viewBox="0 0 720 340" role="img" aria-label="Value over the next six seasons by age, for elite, average and fringe players at one position"></svg><div class="tip" aria-live="polite"></div>
+</figure>
 <div class="read" style="margin-top:22px">
 <p><b>Receivers</b> are where talent changes the curve most. An elite receiver keeps at least half his value until
 {F('half_wr_elite')}, while an average starter is down to half by {F('half_wr_starter')}.
@@ -845,12 +923,10 @@ expected, and the fringe players {F('miss_fringe')}% worse. Players aged 24 and 
 2010-2015, so lean younger than these numbers. Quarterbacks aged 33 and over came in {F('old_qb_off')}
 what it expected ({page['players']['test']['n_old_qb']} seasons), so the history doesn't support marking old quarterbacks down further.</p>
 </div></details></div>
-</section>
+</div></details></section>
 
-<section id="qb">
+{fold("qb", "The superflex QB bump", f"Quarterbacks hold {F('share_yours')}% of all the value in superflex, against {F('share_std')}% in a normal league.")}
 <div class="read">
-<h2>The superflex QB bump</h2>
-<p class="why">This is the biggest difference between superflex and a normal league.</p>
 <p>A player's value is how much he outscores the best player nobody started: the one you could pick up for free.
 In a normal <span data-f="teams"></span>-team league (1 QB, 4-point passing TDs) only <span data-f="teams"></span>
 quarterbacks start, so the free one is decent: about {F('repl_qb_std_pw')} points a week. In superflex the extra spot always
@@ -873,19 +949,18 @@ Charts built for one-QB leagues miss most of this.</p>
 <p>Superflex quarterbacks are a long-term asset too. They hold value into their thirties, which is the gap between the
 QB line and the others on the age chart.</p>
 </div>
-</section>
+</div></details></section>
 
-<section id="test">
+{fold("test", "Did it hold up?", f"On drafts it had never seen, it was off by {F('mae_ours')} points a pick, against {F('mae_ktc')} for KeepTradeCut. Early firsts came out too low.")}
 <div class="read">
-<h2>Did it hold up?</h2>
-<p class="why">A chart built from old drafts is only useful if it predicts new ones.</p>
 <p>The values above use the 2010-2023 drafts. For this test they were rebuilt from the 2010-2019 drafts only, then checked on
 the 2020-2023 drafts, which they had never seen, over those players' first three seasons. Each test pick went to the player real rookie drafts took there
 (MyFantasyLeague ADP, thousands of leagues a year). KeepTradeCut's and DynastyProcess's values are scaled to the same total, so
 only their shape is compared: how much a 3rd is worth next to a 1st. One caveat: their values are today's prices, used here
 to judge older classes, and KeepTradeCut adds extra value to the best piece in a trade, so its raw numbers flatten the gap a little.</p>
 </div>
-<figure><svg id="testchart" class="chart" viewBox="0 0 720 320" role="img" aria-label="Average value per pick by round: what 2020-2023 returned, this project's values, KeepTradeCut and DynastyProcess"></svg><div class="tip"></div>
+<p class="axis">Points above replacement per pick, first three seasons</p>
+<figure><svg id="testchart" class="chart" viewBox="0 0 720 320" role="img" aria-label="Average value per pick by round: what 2020-2023 returned, this project's values, KeepTradeCut and DynastyProcess"></svg><div class="tip" aria-live="polite"></div>
 <div class="legend"><span><b class="real"></b>What the 2020-2023 picks returned</span><span><b style="background:var(--accent)"></b>This project's values</span><span><b style="background:var(--ktc)"></b>KeepTradeCut</span><span><b style="background:var(--dp)"></b>DynastyProcess</span></div></figure>
 <div class="read" style="margin-top:22px">
 <p>DynastyProcess's chart puts almost all the value in the first round and third and fourth-rounders near zero. KeepTradeCut
@@ -904,17 +979,16 @@ ranked by what earlier players with the same position, NFL draft pick and age we
 is learned from the other classes, never the class itself. This order agrees with real 2020-2025 drafts on the same round
 only {F('same_round')}% of the time. It is the weakest part of the project, and part of why early firsts come out low.</p>
 </div></details></div>
-</section>
+</div></details></section>
 
-<section id="method"><div class="read">
-<h3>How it's scored</h3>
-<p class="note">Every season is scored with the settings at the top of the page (now {F('scoring')}) and 6-point passing TDs, in a superflex
+{fold("method", "How it's scored", "The scoring rules behind every number here.")}<div class="read">
+<p>Every season is scored with the settings at the top of the page (now {F('scoring')}) and 6-point passing TDs, in a superflex
 lineup (QB, 2 RB, 3 WR, TE, 2 flex, superflex). A player's value is points above the best player nobody started, so a bench season
 counts as zero. The pick values use the 2010-2023 drafts, and every draft counts the same. For 2022 and 2023, seasons that haven't
 been played yet are estimated from how similar players aged. Counting recent drafts more was tried, and
 it made the player-by-player test slightly worse. Most findings don't depend on those details: with 4-point passing TDs, quarterbacks' share of value only drops from
 <span data-f="share_yours"></span>% to <span data-f="share_sf4"></span>%. The code has the rest of the settings in one file, so any other format means changing that file and re-running.</p>
-</div></section>
+</div></div></details></section>
 
 <footer><p>Stats, draft picks and birthdates come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a>
 ({cnt['player_seasons']:,} QB/RB/WR/TE seasons, {cnt['drafted']:,} drafted players 2010-2026). Rookie draft ADP comes from
@@ -922,6 +996,7 @@ it made the player-by-player test slightly worse. Most findings don't depend on 
 DynastyProcess's pick chart come from <a href="https://github.com/dynastyprocess/data">DynastyProcess</a>. Market pick values are
 KeepTradeCut's superflex, TE-premium values, copied from <a href="https://keeptradecut.com/dynasty-rankings">keeptradecut.com</a> on 30 November 2026.</p>
 <p>The code, the data and the full write-up are <a href="{REPO}">on GitHub</a>. More of my projects are at <a href="https://hughod.com/">hughod.com</a>.</p></footer>
+<div class="dock"><button type="button" id="mini" hidden></button><details id="menu"><summary>Sections</summary><nav aria-label="Sections"><a href="#trade">Trade</a><a href="#picks">Picks</a><a href="#ages">Ages</a><a href="#players">Players</a><a href="#qb">Quarterbacks</a><a href="#test">Test</a><a href="#method">Method</a></nav></details></div>
 </div>"""
 
     home = {"teams": str(settings.DEFAULT_TEAMS), "ppr": f"{ppr0:g}", "tep": f"{tep0:g}"}

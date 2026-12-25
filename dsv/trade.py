@@ -144,12 +144,19 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 <ul class="opts" id="opts{k}" role="listbox"></ul></div>
 <ul class="assets"></ul><p class="adj" data-adj="{k}"></p></div>"""
     players_note = (
-        "Players are ranked by an AI review of their role, efficiency, age, health, trade market and scoring in this format "
-        "(10 teams, superflex, 6-point passing TDs, 1.5 points a catch for tight ends). It's an opinion, so it can't be tested "
-        "on past seasons. Rankings are from 23 December 2026. " if has_players else "")
+        "Players are ranked by an AI review of their role, efficiency, age, health, trade market and scoring, for a 10-team "
+        "superflex league with full PPR, +0.5 for tight ends and 6-point passing TDs. It's an opinion, so it can't be tested "
+        "on past seasons. Rankings are from 23 December 2026. If you change PPR or TE premium, players and picks move up or "
+        "down from there. League size doesn't change player values. " if has_players else "")
     price_note = (
         "Each place on the list gets the price KeepTradeCut's superflex list had at that "
         "place on 30 November 2026. " if has_players else "")
+    scoring_note = (
+        "<p class=\"note\">When you change the scoring, each player moves by what his own catches over the last two seasons "
+        "gain or lose, compared with a free player at his position. Then the list is sorted again. Picks move by how "
+        "much the pick values further down change. In past seasons this was closer to what happened than ignoring the "
+        "scoring, but most of the gain came from the player's position. His own catches added only a little. It hasn't been "
+        "checked against real trades in those formats.</p>\n" if has_players else "")
     return f"""
 <section id="trade">
 <h2>Who wins the trade?</h2>
@@ -168,7 +175,7 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 <details><summary>Where the values come from</summary><div>
 <p class="note">{price_note}Picks are market prices: what managers pay for them. The next section shows what picks went on to produce,
 which is a different question, so the two won't match.</p>
-<p class="note">Several average players don't add up to a star, so a side with more than one piece counts for less than its plain sum.
+{scoring_note}<p class="note">Several average players don't add up to a star, so a side with more than one piece counts for less than its plain sum.
 The balls on the beam show this: a bigger ball is a more valuable piece in that trade.</p>
 </div></details>
 </div>
@@ -177,7 +184,8 @@ The balls on the beam show this: a bigger ball is a more valuable piece in that 
 
 JS = r"""
 /* trade calculator */
-const PLAYERS = __PLAYERS__, YEARS = __YEARS__, PICKMKT = __PICKMKT__, POW = __POW__;
+let PLAYERS = __PLAYERS__, PICKMKT = __PICKMKT__;   // prices for the default scoring; swapped when it changes
+const YEARS = __YEARS__, POW = __POW__;
 const TRADE = {a:[], b:[]};
 const ROUND_NAME = ['1st','2nd','3rd','4th'];
 function slotValue(tiers, f){
@@ -349,6 +357,7 @@ const enc=id=>id.replace('.','_'), dec=id=>id.replace('_','.');
 function saveTrade(){
   const s=['a','b'].map(k=>TRADE[k].map(enc).join('.')).join('~'), u=new URL(location.href);
   if(TRADE.a.length||TRADE.b.length) u.searchParams.set('trade',s); else u.searchParams.delete('trade');
+  saveLeague(u);   // the same trade is worth something else in another league
   history.replaceState(null,'',u);
 }
 function loadTrade(){

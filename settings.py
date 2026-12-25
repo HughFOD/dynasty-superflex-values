@@ -33,6 +33,25 @@ SCORING = {
 STANDARD_LINEUP = {"QB": 1, "RB": 2, "WR": 3, "TE": 1, "FLEX": 2, "SUPERFLEX": 0}
 STANDARD_SCORING = {**SCORING, "pass_td": 4, "rec_te": 1.0}
 
+# The page also has switches for points per catch and the extra points tight ends get per catch. The whole
+# analysis is run for every combination; SCORING above is the default one.
+PPR_OPTIONS = [0.0, 0.5, 1.0]
+TE_BONUS_OPTIONS = [0.0, 0.5, 1.0]
+DEFAULT_FORMAT = (SCORING["rec"], SCORING["rec_te"] - SCORING["rec"])
+
+
+def format_key(ppr: float, te_bonus: float) -> str:
+    """Name of a scoring format, used in file names and page links: ppr1-tep0.5"""
+    return f"ppr{ppr:g}-tep{te_bonus:g}"
+
+
+def use_format(ppr: float, te_bonus: float):
+    """Switch every later calculation to this scoring. The "normal" league keeps the same points per catch
+    and has no tight end premium."""
+    SCORING.update(rec=ppr, rec_te=ppr + te_bonus)
+    STANDARD_SCORING.update(rec=ppr, rec_te=ppr)
+
+
 # How a rookie pick is valued
 SEASONS_TESTED = 3     # seasons 1-3: what the honest test checks
 SEASONS_VALUED = 5     # seasons 1-5 for the pick values themselves (observed for the older classes)

@@ -152,3 +152,39 @@ def test_player_rows_never_peek_past_last_season():
     assert a.loc[2014, "nfut"] == 6 and a.loc[2015, "nfut"] == 5     # 2015's sixth season would be 2021
     assert a.loc[2015, ["f6"]].isna().all()
     assert set(players.known(r)["t"]) <= set(range(2011, 2015))
+
+
+# ---- other scoring formats ----
+from dsv import formats, trade  # noqa: E402
+
+ALL_FORMATS = [(p, b) for p in settings.PPR_OPTIONS for b in settings.TE_BONUS_OPTIONS]
+
+
+def test_default_format_changes_nothing():
+    pos = ["QB", "RB", "WR", "TE"]
+    exp = formats.expected([1, 20, 60, 200])
+    same = {"free": dict.fromkeys(pos, 0.0), "share": dict.fromkeys(pos, 1.0)}
+    assert np.allclose(formats.moved(exp, np.array([0, 3, 6, 6]), pos, settings.DEFAULT_FORMAT, same), exp)
+
+
+def test_catches_drive_the_change():
+    """Without points for catches, a back who never catches passes gains on one who does, and a QB doesn't move."""
+    pos = ["RB", "RB", "QB"]
+    exp = np.array([60.0, 60.0, 60.0])
+    market = {"free": {"QB": 0, "RB": -50, "WR": -50, "TE": -60}, "share": {"QB": 1.0, "RB": 1.1, "WR": 0.6, "TE": 0.4}}
+    v = formats.moved(exp, np.array([1.0, 6.0, 0.0]), pos, (0.0, 0.0), market)
+    assert v[0] > v[1] and v[2] == pytest.approx(60)
+
+
+@pytest.mark.parametrize("fmt", [f for f in ALL_FORMATS if f != settings.DEFAULT_FORMAT])
+def test_every_format_has_every_player_and_pick(fmt):
+    import json
+    f = Path(__file__).resolve().parent.parent / "output" / "formats" / f"{settings.format_key(*fmt)}.json"
+    t = json.loads(f.read_text())["trade"]
+    base = trade.players()
+    assert set(t["players"]) == {p[0] for p in base}, "player list changed: run `python run.py` again"
+    assert sorted(t["players"].values()) == sorted(p[3] for p in base)      # same prices, new order
+    assert t["picks"].keys() == trade.market()["picks"].keys()
+    for rounds in t["picks"].values():
+        flat = [v for r in rounds.values() for v in r]
+        assert flat == sorted(flat, reverse=True)                            # an earlier pick is never worth less

@@ -5,12 +5,13 @@ bump, rookie pick values for 10/12/14 teams, and the honest test. Results go to 
 """
 import json
 import time
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
 
 import settings
-from dsv import ages, data, evaluate, league, picks, players, qb
+from dsv import ages, data, evaluate, formats, league, picks, players, qb
 
 GRID = [{"bw_pick": p, "bw_age": a} for p in (0.25, 0.35, 0.5, 0.7) for a in (0.75, 1.5, 99.0)]
 SCORE_TO = settings.LAST_FULL_SEASON
@@ -36,13 +37,19 @@ def rolling_share(o: pd.DataFrame, n: int) -> dict:
     return out
 
 
-def main():
-    t0 = time.time()
-    out = data.ROOT / "output"
-    out.mkdir(exist_ok=True)
+def analyse(fmt: tuple, board: dict = None) -> dict:
+    """The whole analysis for one scoring format (points per catch, extra per tight end catch). The default
+    format writes output/ itself; the others write output/formats/<name>.json, which the page loads on demand.
 
-    print("1/5 Data ...")
-    data.download()
+    board: how wide "similar" is when rebuilding the old rookie drafts, by league size. It's tuned on the default
+    format and then kept for the others, so a change in the values comes from the scoring and not from a new tuning.
+    Returns the board settings used."""
+    settings.use_format(*fmt)
+    default, key = fmt == settings.DEFAULT_FORMAT, settings.format_key(*fmt)
+    out = data.ROOT / "output"
+    say = print if default else (lambda *a: None)
+
+    say("1/5 Data ...")
     s = data.stats()
     birth = data.players().set_index("gsis_id")["birth_date"]
     s["age"] = data.age_on(s["player_id"].map(birth), s["season"])
@@ -51,7 +58,7 @@ def main():
     adp = data.mfl_adp()
     dp = data.dp_pick_values()
     ktc = data.ktc_pick_values()
-    print(f"   {len(s):,} player-seasons {s['season'].min()}-{s['season'].max()}, "
+    say(f"   {len(s):,} player-seasons {s['season'].min()}-{s['season'].max()}, "
           f"{len(dr):,} drafted QB/RB/WR/TE, {adp['season'].nunique()} years of rookie ADP")
 
     summary = {"settings": {"scoring": settings.SCORING, "lineup": settings.LINEUP,
@@ -64,7 +71,7 @@ def main():
                           "never_scored": float((~dr["gsis_id"].isin(s["player_id"])).mean())}}
     page = {"teams": {}, "default": settings.DEFAULT_TEAMS}
 
-    print("2/5 Age curves ...")
+    say("2/5 Age curves ...")
     sv10 = league.add_value(s, settings.DEFAULT_TEAMS)
     curves_all = ages.curves(sv10, SCORE_TO)
     curves_train = ages.curves(sv10, max(settings.TRAIN_CLASSES))
@@ -75,15 +82,15 @@ def main():
                     for pos, t in curves_all.items()}
     page["age_summary"] = summary["ages"]["all"]
 
-    print("   Player values by tier ...")
+    say("   Player values by tier ...")
     pr = players.rows(s, dr, settings.DEFAULT_TEAMS)
     summary["players"] = players.test(pr)
     page["players"] = {"curves": players.curves(pr), "test": summary["players"]}
 
-    print("3/5 Superflex QB bump ...")
+    say("3/5 Superflex QB bump ...")
     summary["qb_bump"] = {t: qb.bump(s, t) for t in settings.TEAM_SIZES}
 
-    print("4/5 Pick values and the test ...")
+    say("4/5 Pick values and the test ...")
     sc = s[s["position"].isin(settings.SUPERFLEX)].drop_duplicates(["player_id", "season"]).copy()
     sc["pts"] = league.score(sc)
     ranks = pd.Series(league.position_ranks(sc).to_numpy(), index=pd.MultiIndex.from_arrays([sc["player_id"], sc["season"]]))
@@ -93,7 +100,7 @@ def main():
         sv = league.add_value(s, teams)
         repl = sv[sv["season"] <= max(settings.TRAIN_CLASSES)].groupby("position")["repl"].mean().to_dict()
         c = picks.add_values(picks.career(dr, sv), curves_train, repl)
-        bw, scores = evaluate.tune(c, teams, GRID)
+        bw, scores = evaluate.tune(c, teams, GRID) if board is None else (board[teams], [])
         bw = {**bw, "recency": settings.RECENCY}     # board settings chosen as before; then newer classes count more
         summary["tuning"][teams] = {"chosen": bw, "grid": [{"score": round(a, 1), **b} for a, b in scores]}
 
@@ -115,8 +122,9 @@ def main():
 
         test = evaluate.run(c, adp, dp, teams, bw, ktc, settings.RECENCY)
         summary["test"][teams] = {k: v for k, v in test.items() if k not in ("test_rows",)}
-        pd.DataFrame(test["test_rows"]).to_csv(out / f"test_players_{teams}.csv", index=False)
-        o.to_csv(out / f"train_board_{teams}.csv", index=False)
+        if default:
+            pd.DataFrame(test["test_rows"]).to_csv(out / f"test_players_{teams}.csv", index=False)
+            o.to_csv(out / f"train_board_{teams}.csv", index=False)
 
         std1 = evaluate.dp_shape(dp, n, "value_1qb")
         std2 = evaluate.dp_shape(dp, n, "value_2qb")
@@ -148,12 +156,29 @@ def main():
             "replacement": {p: round(float(x), 1) for p, x in
                             sv[sv["season"] >= 2015].groupby("position")["repl"].mean().items()},
         }
-        print(f"   {teams} teams: board settings {bw}; 1.01 worth {v[0]:.0f}, 2.01 {v[teams]:.0f}, "
+        say(f"   {teams} teams: board settings {bw}; 1.01 worth {v[0]:.0f}, 2.01 {v[teams]:.0f}, "
               f"3.01 {v[2 * teams]:.0f} (discounted points above replacement)")
 
-    print("5/5 Writing output/ ...")
-    (out / "summary.json").write_text(json.dumps(summary, indent=1, default=float))
-    (out / "page_data.json").write_text(json.dumps(page, default=float))
+    say("5/5 Writing output/ ...")
+    if default:
+        (out / "summary.json").write_text(json.dumps(summary, indent=1, default=float))
+        (out / "page_data.json").write_text(json.dumps(page, default=float))
+    else:
+        (out / "formats" / f"{key}.json").write_text(json.dumps({"page": page, "summary": summary}, default=float))
+    return {t: v["chosen"] for t, v in summary["tuning"].items()}
+
+
+def main():
+    t0 = time.time()
+    (data.ROOT / "output" / "formats").mkdir(parents=True, exist_ok=True)
+    data.download()
+    others = [(p, b) for p in settings.PPR_OPTIONS for b in settings.TE_BONUS_OPTIONS
+              if (p, b) != settings.DEFAULT_FORMAT]
+    with ProcessPoolExecutor() as pool:     # each format in its own process, since the scoring is a global setting
+        board = pool.submit(analyse, settings.DEFAULT_FORMAT).result()
+        print("The other scoring formats ...")
+        list(pool.map(analyse, others, [board] * len(others)))
+    formats.add_trade_values()
     print(f"Done in {time.time() - t0:.0f} s")
 
 

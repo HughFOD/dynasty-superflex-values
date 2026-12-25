@@ -24,6 +24,25 @@ The page opens with a trade calculator. Put players and rookie picks on each sid
 
 The player list is `output/league_players.csv` (names only, no fantasy teams); a version ranked by the market is in `output/league_players_market.csv`. The code is in [`dsv/trade.py`](dsv/trade.py). A trade is saved in the page link, so it can be shared.
 
+## Scoring switches
+
+The page has switches for league size (10, 12, 14), points per catch (none, half, full) and the extra a tight end gets per catch (none, +0.5, +1). The whole analysis is run for all nine scoring combinations (`output/formats/`). The default one is built into the page; the others are in `docs/data/` and load when picked. How wide "similar" is when rebuilding the old drafts is tuned on the default scoring only and then kept, so differences between formats come from the scoring.
+
+KeepTradeCut's and DynastyProcess's prices are the same whatever is picked.
+
+Player values in the calculator are ranked for the default scoring. For another format ([`dsv/formats.py`](dsv/formats.py)) each player gains or loses points for his own catches over the last two seasons, minus what a free player at his position gains or loses. The lower he is on the list, the more he's moved by his position's average instead. Then the list is sorted again and each place keeps its price. Picks move by how much the pick values change.
+
+I checked this on 2019-2024, predicting how much each format change was worth the season after (typical miss in points, root mean square, 1,620 player-seasons):
+
+| Change from full PPR, +0.5 for tight ends | Ignore it | Position average only | This method |
+|---|---|---|---|
+| No PPR, no premium | 17.3 | 13.9 | 13.5 |
+| Half PPR, no premium | 10.4 | 8.5 | 8.4 |
+| Full PPR, no premium | 5.3 | 4.4 | 4.4 |
+| Full PPR, +1 | 8.6 | 7.1 | 6.9 |
+
+**What didn't work so well:** a player's own catches add little on top of his position. On the plain average miss, ignoring the change does as well or better (7.1 against 7.4 for no PPR), because most players on the list are fringe ones whose true change is zero. The size of the moves hasn't been checked against real trades in those formats.
+
 ## League settings
 
 Everything is in [`settings.py`](settings.py): scoring, lineup, league sizes, how many seasons count and how much later seasons are discounted. Change it and re-run.

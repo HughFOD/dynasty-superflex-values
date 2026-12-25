@@ -1,10 +1,12 @@
 """Builds the project page, docs/index.html, from output/page_data.json and output/summary.json.
 GitHub Pages serves docs/. Every number on the page is computed by run.py; nothing here is typed in by
 hand except the explanatory text."""
+import hashlib
 import json
 
+import settings
 from . import trade
-from .data import ROOT
+from .data import ROOT, nan_to_none
 
 OUT = ROOT / "output"
 DOCS = ROOT / "docs"
@@ -13,9 +15,56 @@ SITE = "https://hughod.com/dynasty-superflex-values/"
 
 
 def _ordinal(k):
-    if not k:
+    if not k or k == 1:
         return "best"
     return f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}-best"
+
+
+PPR_NAME = {0.0: "None", 0.5: "Half", 1.0: "Full"}
+
+
+def scoring_words(ppr: float, te_bonus: float) -> str:
+    """How the text describes a scoring format."""
+    base = {0.0: "no points for a catch", 0.5: "half a point a catch", 1.0: "one point a catch"}[ppr]
+    return base + (f", plus {te_bonus:g} extra for tight ends" if te_bonus else ", with no tight end premium")
+
+
+def page_facts(page: dict, summ: dict, fmt: tuple) -> dict:
+    """The numbers the text quotes that depend on the scoring but not on league size."""
+    ag, agt = page["age_summary"], summ["ages"]["train_only"]
+    pc, pt = page["players"]["curves"], page["players"]["test"]
+    pct = lambda x: round(abs(x - 1) * 100)
+    out = {"scoring": scoring_words(*fmt),
+           "agree": f"{pt['agree']:.2f}", "agree_base": f"{pt['agree_baseline']:.2f}",
+           "agree_top": f"{pt['agree_top']:.2f}", "agree_top_base": f"{pt['agree_top_baseline']:.2f}",
+           "old_qb": round(100 * pt["ratio_old_qb"]),
+           "old_qb_off": "right on" if abs(pt["ratio_old_qb"] - 1) < 0.05 else f"{pct(pt['ratio_old_qb'])}% off",
+           "miss_top": pct(pt["ratio_by_band"]["1-3"]), "miss_fringe": pct(pt["ratio_by_band"]["31+"]),
+           "miss_young": pct(pt["ratio_young"]), "miss_older": pct(pt["ratio_older"])}
+    for p in ("QB", "RB", "WR", "TE"):
+        k = p.lower()
+        out.update({f"prime_{k}": f"{ag[p]['prime'][0]} to {ag[p]['prime'][1]}", f"decline_{k}": ag[p]["decline"],
+                    f"sell_{k}": ag[p]["sell_by"] or "no clear point", f"selltrain_{k}": agt[p]["sell_by"]})
+        out.update({f"half_{k}_{tier}": v for tier, v in pc[p]["half"].items()})
+        out[f"peak_{k}_elite"] = pc[p]["peak"]["elite"]
+    return out
+
+
+def payload(page: dict, summ: dict, fmt: tuple, values: dict = None) -> dict:
+    """Everything the page draws for one scoring format. values: the calculator's prices, if not the default ones.
+    Players stay in the default order, because trade links count on it."""
+    pf = page_facts(page, summ, fmt)
+    rows = trade.players()
+    picks = trade.market().get("picks", {})
+    if values:
+        rows = [r[:3] + [values["players"][r[0]]] + r[4:] for r in rows]
+        picks = values["picks"]
+    for t in page["teams"].values():        # players with no birthdate have no value; NaN isn't valid in a data file
+        for who in t["examples"].values():
+            for e in who:
+                e["value"] = nan_to_none(e["value"])
+    return {"data": page, "facts": {int(t): {**facts(v, int(t)), **pf} for t, v in page["teams"].items()},
+            "players": rows, "picks": picks}
 
 
 def facts(t: dict, teams: int) -> dict:
@@ -143,12 +192,21 @@ background:var(--soft);border:0;border-radius:22px;cursor:pointer;white-space:no
 #theme:hover{background:var(--hover)}
 #theme svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
-/* league size stays in reach all the way down; the section links share its line on wide screens */
+/* league settings stay in reach all the way down; the section links share its line on wide screens */
 .bar{position:sticky;top:0;z-index:15;background:var(--page);display:flex;align-items:center;justify-content:space-between;gap:24px;
 border-bottom:1px solid var(--line);margin:0 -24px;padding:6px 24px}
 .jump{display:flex;gap:4px}
 .jump a{display:flex;align-items:center;min-height:44px;padding:0 10px;font-size:.92rem;font-weight:500;color:var(--muted);text-decoration:none}
 .jump a:hover{color:var(--ink)}
+.league{display:flex;gap:22px}
+.league label{position:relative;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.92rem;white-space:nowrap}
+.league select{appearance:none;-webkit-appearance:none;font:800 1rem var(--font);color:var(--accent);background:var(--soft);border:0;border-radius:12px;
+min-height:44px;padding:0 32px 0 14px;margin:0;cursor:pointer}
+.league select:hover{background:var(--hover)}
+.league option{color:var(--ink);background:var(--page)}
+.league label::after{content:"";position:absolute;right:15px;bottom:20px;width:7px;height:7px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.league[aria-busy=true] select{opacity:.55}
+.bar .fail{position:absolute;top:100%;left:24px;margin:8px 0 0;background:var(--tip);color:var(--tip-ink);border-radius:12px;padding:10px 14px;font-size:.88rem}
 .switch{display:flex;align-items:baseline;gap:0;margin:0}
 .switch span{color:var(--muted);font-size:.92rem;margin-right:12px;white-space:nowrap}
 .switch button{font-weight:600;font-size:.95rem;color:var(--muted);background:none;border:0;padding:0 14px;min-height:44px;min-width:46px;cursor:pointer;
@@ -247,13 +305,16 @@ summary:hover{color:var(--accent)}
 details>div:last-child{padding-bottom:22px}
 
 footer{max-width:800px;margin:88px auto 56px;color:var(--muted);font-size:.92rem}
-@media (max-width:900px){.jump{display:none}}
+@media (max-width:1060px){.jump{display:none}}
 @media (max-width:640px){
 .wrap{padding:0 16px}.bar{margin:0 -16px;padding:4px 16px}
 section{padding-top:84px}#trade{padding-top:20px}#picks{padding-top:64px}
 header.top{padding:4px 0 6px;align-items:center}header.top span.right{gap:10px}#theme{padding:0;width:44px}#theme .txt,header.top .wide{display:none}
 .lede{font-size:1rem;margin-bottom:8px}.why{font-size:1.1rem}
-.bar .switch{width:100%}.bar .switch span{margin-right:auto}.switch button{padding:0 10px}
+.league{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.league label{flex-direction:column;align-items:stretch;gap:2px;font-size:.78rem;line-height:1.3}
+.league select{width:100%;padding:0 24px 0 12px}.league label::after{right:12px}
+.bar .fail{left:16px;right:16px}.switch button{padding:0 10px}
 .switch.inline{flex-wrap:wrap;margin-left:-10px}.switch.inline span{flex:0 0 100%;margin:0 0 -4px 10px}
 .short{padding:24px 20px;margin-bottom:72px;border-radius:18px}
 .vs>div{grid-template-columns:1fr;gap:6px;padding:14px 0}.vs .was{grid-column:1;margin:2px 0 0}.vs .big>i{width:calc(var(--w,0)*.55%)}
@@ -291,8 +352,7 @@ THEME_JS = r"""
 """
 
 JS = r"""
-const DATA = __DATA__;
-const FACTS = __FACTS__;
+let DATA = __DATA__, FACTS = __FACTS__;   // the default scoring; useFormat() swaps in the others
 const POS = ['QB','RB','WR','TE'];
 const COL = {QB:'var(--qb)', RB:'var(--rb)', WR:'var(--wr)', TE:'var(--te)'};
 const NAME = {QB:'quarterback', RB:'running back', WR:'receiver', TE:'tight end'};
@@ -536,13 +596,35 @@ function fill(){
   document.querySelectorAll('[data-f]').forEach(e=>{ e.textContent=f[e.dataset.f]; });
 }
 function render(){ fill(); drawPicks(); drawMode(); drawFinishes(); drawTable(); drawHits(); drawAges(); drawPlayers(); drawQB(); drawTest(); drawTrade(); }
-document.querySelectorAll('.switch:not(.inline) button').forEach(b=>b.addEventListener('click',()=>{
-  teams=+b.dataset.t; document.querySelectorAll('.switch:not(.inline) button').forEach(x=>x.setAttribute('aria-pressed', x===b)); render();
-}));
 __TRADE_JS__
-const want=+new URLSearchParams(location.search).get('teams');
-if(DATA.teams[want]){ teams=want; document.querySelectorAll('.switch:not(.inline) button').forEach(x=>x.setAttribute('aria-pressed', +x.dataset.t===want)); }
-render();
+/* league settings. Each scoring format is its own file, loaded the first time it's picked */
+const HOME = __FORMAT__, SETS = ['teams','ppr','tep'], PICK = {}, LOADED = {};
+SETS.forEach(k=>{ PICK[k]=document.getElementById('set-'+k); });
+LOADED[HOME.ppr+'|'+HOME.tep] = {data:DATA, facts:FACTS, players:PLAYERS, picks:PICKMKT};
+let shown = {...HOME}, asked = 0;
+function saveLeague(u){
+  for(const k of SETS) if(shown[k]!==HOME[k]) u.searchParams.set(k,shown[k]); else u.searchParams.delete(k);
+}
+async function useLeague(want){
+  const me=++asked, key=want.ppr+'|'+want.tep, box=document.querySelector('.league'), fail=document.querySelector('.bar .fail');
+  fail.hidden=true;
+  try{
+    if(!LOADED[key]){
+      box.setAttribute('aria-busy','true');
+      const res=await fetch(`data/ppr${want.ppr}-tep${want.tep}.json?v=__VERSION__`); if(!res.ok) throw new Error(res.status);
+      LOADED[key]=await res.json();
+    }
+    if(me!==asked) return;
+    ({data:DATA, facts:FACTS, players:PLAYERS, picks:PICKMKT}=LOADED[key]);
+    shown=want; teams=+want.teams;
+  }catch(e){ if(me!==asked) return; fail.hidden=false; }
+  box.removeAttribute('aria-busy');
+  SETS.forEach(k=>{ PICK[k].value=shown[k]; });
+  render();
+}
+SETS.forEach(k=>PICK[k].addEventListener('change',()=>useLeague(Object.fromEntries(SETS.map(j=>[j,PICK[j].value])))));
+{ const q=new URLSearchParams(location.search), ok=k=>[...PICK[k].options].some(o=>o.value===q.get(k));
+  useLeague(Object.fromEntries(SETS.map(k=>[k, ok(k)?q.get(k):HOME[k]]))); }
 let rt; window.addEventListener('resize',()=>{clearTimeout(rt); rt=setTimeout(render,150);});
 """
 
@@ -555,23 +637,20 @@ def build(theme: str = None) -> str:
     th = THEMES[theme or THEME]
     page = json.loads((OUT / "page_data.json").read_text())
     summ = json.loads((OUT / "summary.json").read_text())
-    fx = {int(t): facts(v, int(t)) for t, v in page["teams"].items()}
-    ag = page["age_summary"]
-    agt = summ["ages"]["train_only"]
+    base = payload(page, summ, settings.DEFAULT_FORMAT)
     cnt = summ["counts"]
-    d = fx[page["default"]]
-    pl = page["players"]
-    pc, pt = pl["curves"], pl["test"]
-    pct = lambda r: round(abs(r - 1) * 100)
     roster = trade.players()
 
+    ppr0, tep0 = settings.DEFAULT_FORMAT
+    options = lambda items, chosen: "".join(
+        f'<option value="{v}"{" selected" if v == chosen else ""}>{name}</option>' for v, name in items)
+
     def age_card(p, name):
-        a = ag[p]
-        sell = f"{a['sell_by']}" if a["sell_by"] else "no clear point"
+        k = p.lower()
         return (f'<div class="age"><h3><b style="background:var(--{p.lower()})"></b>{name}</h3><dl>'
-                f'<dt>Best years</dt><dd>{a["prime"][0]} to {a["prime"][1]}</dd>'
-                f'<dt>Drops 5%+ a year from</dt><dd>{a["decline"]}</dd>'
-                f'<dt>Sell by</dt><dd>{sell}</dd></dl></div>')
+                f'<dt>Best years</dt><dd data-f="prime_{k}"></dd>'
+                f'<dt>Drops 5%+ a year from</dt><dd data-f="decline_{k}"></dd>'
+                f'<dt>Sell by</dt><dd data-f="sell_{k}"></dd></dl></div>')
 
     tried = [
         ("Pick values built from actual results", "Worked",
@@ -598,12 +677,12 @@ def build(theme: str = None) -> str:
          "Fitted on seasons up to 2019 they give almost the same peak and sell-by ages as with every season to 2025, "
          "so they aren't a quirk of one era."),
         ("Valuing current players on similar players' history", "Worked, with gaps",
-         f"Ranked the next six seasons better than current scoring alone ({pt['agree']:.2f} against "
-         f"{pt['agree_baseline']:.2f}). It still undersells the very best and the youngest players, and oversells fringe ones."),
+         f"Ranked the next six seasons better than current scoring alone ({F('agree')} against "
+         f"{F('agree_base')}). It still undersells the very best and the youngest players, and oversells fringe ones."),
         ("An extra age penalty for old quarterbacks", "Not needed",
-         f"Quarterbacks 33 and over in 2016-2019 scored {round(100 * pt['ratio_old_qb'])}% of what the history said."),
+         f"Quarterbacks 33 and over in 2016-2019 scored {F('old_qb')}% of what the history said."),
         ("Rookie age as a tiebreaker", "Barely matters",
-         "Tuned on 2010-2019, a rookie's age only helped rank players at 10 teams, and only slightly. At 12 and 14 teams "
+         "Tuned on 2010-2019 with the default scoring, a rookie's age only helped rank players at 10 teams, and only slightly. At 12 and 14 teams "
          "the board ignores it."),
     ]
     tried_rows = "".join(f'<tr><th scope="row">{a}</th><td><span class="verdict">{b}.</span>{c}</td></tr>'
@@ -616,9 +695,11 @@ def build(theme: str = None) -> str:
 <h1>Superflex dynasty trades and rookie picks</h1>
 <p class="lede">Check a trade with the calculator, then see what each rookie pick has actually been worth, based on what the
 players taken there went on to score.</p>
-<div class="bar"><div class="switch" role="group" aria-label="League size"><span>League size</span>
-{''.join(f'<button type="button" data-t="{t}" aria-pressed="{str(t == page["default"]).lower()}">{t} teams</button>' for t in sorted(fx))}
-</div>
+<div class="bar"><div class="league" role="group" aria-label="Your league">
+<label><span>League size</span><select id="set-teams">{options([(t, t) for t in settings.TEAM_SIZES], settings.DEFAULT_TEAMS)}</select></label>
+<label><span>PPR</span><select id="set-ppr">{options([(f"{x:g}", PPR_NAME[x]) for x in settings.PPR_OPTIONS], f"{ppr0:g}")}</select></label>
+<label><span>TE premium</span><select id="set-tep">{options([(f"{x:g}", f"+{x:g}" if x else "None") for x in settings.TE_BONUS_OPTIONS], f"{tep0:g}")}</select></label>
+</div><p class="fail" role="alert" hidden>That scoring didn't load. Check your connection and try again.</p>
 <nav class="jump" aria-label="Sections"><a href="#picks">Picks</a><a href="#ages">Ages</a><a href="#players">Players</a><a href="#qb">Quarterbacks</a><a href="#test">Test</a><a href="#method">Method</a></nav></div>
 
 {trade.html(bool(roster))}
@@ -628,7 +709,7 @@ players taken there went on to score.</p>
 <li><b>A 2.01 is worth <span data-f="v201"></span>% of a 1.01.</b> A 3.01 is worth <span data-f="v301"></span>%. That's from what players taken there scored.</li>
 <li><b>KeepTradeCut is too flat.</b> It overprices late picks and underprices early firsts.</li>
 <li><b>Quarterbacks hold <span data-f="share_yours"></span>% of all the value</b> in superflex, against <span data-f="share_std"></span>% in one-QB leagues.</li>
-<li><b>Running backs fade by {pc['RB']['half']['fringe']} to {pc['RB']['half']['elite']}</b>, even elite ones. Elite receivers last until about {pc['WR']['half']['elite']}.</li>
+<li><b>Running backs fade by {F('half_rb_fringe')} to {F('half_rb_elite')}</b>, even elite ones. Elite receivers last until about <span data-f="half_wr_elite"></span>.</li>
 <li><b>Tested on newer drafts:</b> these pick values were off by <span data-f="mae_ours"></span> points a pick, against <span data-f="mae_ktc"></span> for KeepTradeCut.</li>
 </ul></div>
 <div class="read">
@@ -637,7 +718,7 @@ players taken there went on to score.</p>
 percentage of the 1.01, the best pick in the draft. So a pick at 50% is worth half a 1.01, and two of them make one. The pink line is what the players taken at each pick went on to score. The <span class="if-light">black</span><span class="if-dark">light</span> line is KeepTradeCut's superflex, TE-premium market value for 2027 picks, and the dashed grey line is
 DynastyProcess's superflex chart.</p>
 <p class="note">KeepTradeCut prices picks as early, mid or late in each round, so its line is filled in between those. Its values
-are from 30 November 2026; DynastyProcess's are from 27 November 2026. Hover or tap for any pick.</p>
+are from 30 November 2026; DynastyProcess's are from 27 November 2026. Neither changes with the PPR and TE premium settings above. Hover or tap for any pick.</p>
 </div>
 <div class="switch inline" id="mode" role="group" aria-label="Whose point of view"><span>View as</span>
 <button type="button" data-mode="index" aria-pressed="true">Whole career</button>
@@ -714,10 +795,10 @@ players who lasted were counted, old players would look better than they are.</p
 <div class="ages">{age_card("QB", "Quarterbacks")}{age_card("RB", "Running backs")}{age_card("WR", "Receivers")}{age_card("TE", "Tight ends")}</div>
 <div class="read" style="margin-top:26px">
 <p><b>Sell by</b> is the first age where keeping a fantasy-relevant player two more seasons is expected to cost more than a
-fifth of his scoring, with the chance he falls out of the league included. Running backs reach it at {ag['RB']['sell_by']},
-receivers at {ag['WR']['sell_by']}, tight ends at {ag['TE']['sell_by']}. Quarterbacks lose a few percent a year through their early
-thirties and don't hit it until {ag['QB']['sell_by']}. Fitted only on seasons up to 2019, the sell-by ages come out as
-{agt['RB']['sell_by']}, {agt['WR']['sell_by']}, {agt['TE']['sell_by']} and {agt['QB']['sell_by']}, so the pattern isn't new.</p>
+fifth of his scoring, with the chance he falls out of the league included. Running backs reach it at {F('sell_rb')},
+receivers at {F('sell_wr')}, tight ends at {F('sell_te')}. Quarterbacks lose a few percent a year through their early
+thirties and don't hit it until {F('sell_qb')}. Fitted only on seasons up to 2019, the sell-by ages come out as
+{F('selltrain_rb')}, {F('selltrain_wr')}, {F('selltrain_te')} and {F('selltrain_qb')}, so the pattern isn't new.</p>
 </div>
 <div class="more"><details><summary>How age feeds into the pick values</summary><div class="read">
 <p>This feeds into the pick values. Each player's value counts his first five seasons as played, then projects seasons
@@ -746,23 +827,23 @@ like a middle-of-the-pack starter, and one like the last few starters (fringe). 
 <div class="legend"><span><i style="border-color:var(--ink)"></i>Elite</span><span><i class="dash" style="border-color:var(--ink)"></i>Average starter</span><span><i style="border-top-style:dotted;border-color:var(--ink)"></i>Fringe</span></div></figure>
 <div class="read" style="margin-top:22px">
 <p><b>Receivers</b> are where talent changes the curve most. An elite receiver keeps at least half his value until
-{pc['WR']['half']['elite']}, while an average starter is down to half by {pc['WR']['half']['starter']}.
-<b>Running backs</b> don't get that: elite or not, value halves somewhere between {pc['RB']['half']['fringe']} and {pc['RB']['half']['elite']}.
+{F('half_wr_elite')}, while an average starter is down to half by {F('half_wr_starter')}.
+<b>Running backs</b> don't get that: elite or not, value halves somewhere between {F('half_rb_fringe')} and {F('half_rb_elite')}.
 The good ones just start higher. <b>Tight ends</b> are the odd ones out. The elite ones peak around
-{pc['TE']['peak']['elite']} and hold most of their value into their early thirties, while an average starter
-halves by {pc['TE']['half']['starter']}. Only a handful of elite tight ends exist, so this one leans on few players.
+{F('peak_te_elite')} and hold most of their value into their early thirties, while an average starter
+halves by {F('half_te_starter')}. Only a handful of elite tight ends exist, so this one leans on few players.
 <b>Quarterbacks</b> hold their value longest, well into their thirties. Very few have started past 36, so the far end of that line
 leans on a handful of names like Brady and Brees.</p>
 </div>
 <div class="more"><details><summary>Did it work?</summary><div class="read">
 <p>Fitted on seasons up to 2015 and checked on 2016-2019, against what players actually scored in the
-six seasons after. It ranked players better than going on current scoring alone (agreement {pt['agree']:.2f} against
-{pt['agree_baseline']:.2f}, out of 1). Among weekly starters, it scored {pt['agree_top']:.2f} against {pt['agree_top_baseline']:.2f}.
-It missed in three places. The three best at each position did {pct(pt['ratio_by_band']['1-3'])}% better than it
-expected, and the fringe players {pct(pt['ratio_by_band']['31+'])}% worse. Players aged 24 and under beat it by
-{pct(pt['ratio_young'])}%, and players 29 and over fell {pct(pt['ratio_older'])}% short. The game has got younger since
-2010-2015, so lean younger than these numbers. Quarterbacks aged 33 and over came in {'right on' if abs(pt['ratio_old_qb'] - 1) < 0.05 else f"{pct(pt['ratio_old_qb'])}% off"}
-what it expected ({pt['n_old_qb']} seasons), so the history doesn't support marking old quarterbacks down further.</p>
+six seasons after. It ranked players better than going on current scoring alone (agreement {F('agree')} against
+{F('agree_base')}, out of 1). Among weekly starters, it scored {F('agree_top')} against {F('agree_top_base')}.
+It missed in three places. The three best at each position did {F('miss_top')}% better than it
+expected, and the fringe players {F('miss_fringe')}% worse. Players aged 24 and under beat it by
+{F('miss_young')}%, and players 29 and over fell {F('miss_older')}% short. The game has got younger since
+2010-2015, so lean younger than these numbers. Quarterbacks aged 33 and over came in {F('old_qb_off')}
+what it expected ({page['players']['test']['n_old_qb']} seasons), so the history doesn't support marking old quarterbacks down further.</p>
 </div></details></div>
 </section>
 
@@ -827,12 +908,12 @@ only {F('same_round')}% of the time. It is the weakest part of the project, and 
 
 <section id="method"><div class="read">
 <h3>How it's scored</h3>
-<p class="note">Every season is scored as full PPR with 1.5 points a catch for tight ends and 6-point passing TDs, in a superflex
+<p class="note">Every season is scored with the settings at the top of the page (now {F('scoring')}) and 6-point passing TDs, in a superflex
 lineup (QB, 2 RB, 3 WR, TE, 2 flex, superflex). A player's value is points above the best player nobody started, so a bench season
 counts as zero. The pick values use the 2010-2023 drafts, and every draft counts the same. For 2022 and 2023, seasons that haven't
 been played yet are estimated from how similar players aged. Counting recent drafts more was tried, and
 it made the player-by-player test slightly worse. Most findings don't depend on those details: with 4-point passing TDs, quarterbacks' share of value only drops from
-<span data-f="share_yours"></span>% to <span data-f="share_sf4"></span>%. The settings live in one file, so another format means changing that file and re-running.</p>
+<span data-f="share_yours"></span>% to <span data-f="share_sf4"></span>%. The code has the rest of the settings in one file, so any other format means changing that file and re-running.</p>
 </div></section>
 
 <footer><p>Stats, draft picks and birthdates come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a>
@@ -842,6 +923,20 @@ DynastyProcess's pick chart come from <a href="https://github.com/dynastyprocess
 KeepTradeCut's superflex, TE-premium values, copied from <a href="https://keeptradecut.com/dynasty-rankings">keeptradecut.com</a> on 30 November 2026.</p>
 <p>The code, the data and the full write-up are <a href="{REPO}">on GitHub</a>. More of my projects are at <a href="https://hughod.com/">hughod.com</a>.</p></footer>
 </div>"""
+
+    home = {"teams": str(settings.DEFAULT_TEAMS), "ppr": f"{ppr0:g}", "tep": f"{tep0:g}"}
+    folder = DOCS / "data"
+    folder.mkdir(parents=True, exist_ok=True)
+    version = hashlib.md5()
+    for f in sorted((OUT / "formats").glob("*.json")):
+        j = json.loads(f.read_text())
+        fmt = tuple(float(x) for x in f.stem.replace("ppr", "").replace("tep", "").split("-"))
+        text = json.dumps(payload(j["page"], j["summary"], fmt, j["trade"]), separators=(",", ":"), allow_nan=False)
+        (folder / f.name).write_text(text)
+        version.update(text.encode())
+    js = (JS.replace("__TRADE_JS__", trade.js(roster)).replace("__FORMAT__", json.dumps(home))
+          .replace("__VERSION__", version.hexdigest()[:8])     # so browsers don't mix an old file with a new page
+          .replace("__DATA__", json.dumps(base["data"])).replace("__FACTS__", json.dumps(base["facts"])))
 
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -856,7 +951,7 @@ KeepTradeCut's superflex, TE-premium values, copied from <a href="https://keeptr
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='8' fill='%23d40c78' transform='rotate(-35 16 16)'/%3E%3C/svg%3E">
 <style>{theme_css(th)}
 {CSS}{trade.CSS}</style></head><body>{body}
-<script>{JS.replace("__TRADE_JS__", trade.js(roster)).replace("__DATA__", json.dumps(page)).replace("__FACTS__", json.dumps(fx))}</script></body></html>"""
+<script>{js}</script></body></html>"""
     DOCS.mkdir(exist_ok=True)
     (DOCS / "index.html").write_text(html)
     return str(DOCS / "index.html")

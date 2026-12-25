@@ -19,7 +19,7 @@ The project answers three questions for one league format:
 The page opens with a trade calculator. Put players and rookie picks on each side and it shows which side gets more, on a 0-10,000 scale. When a trade is uneven it lists players and picks that would even it.
 
 - **Players** are in the order of an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026). It's a judgment, so it can't be tested on past seasons. Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026.
-- **Picks** are market prices. They won't match the pick values below, which measure what players taken there went on to score.
+- **Picks** go by where experts rank them (DynastyProcess, 18 December 2026), priced on the same scale. They won't match KeepTradeCut's own pick prices, which hold up better late in the first round, or the pick values below, which measure what players taken there went on to score.
 - **Packages:** a side counts as the square root of the sum of squared values, so several average players don't add up to a star.
 
 The player list is `output/league_players.csv` (names only, no fantasy teams); a version ranked by the market is in `output/league_players_market.csv`. The code is in [`dsv/trade.py`](dsv/trade.py). A trade is saved in the page link, so it can be shared.

@@ -153,13 +153,13 @@ def theme_css(t: dict) -> str:
 CSS = r"""
 :root{color-scheme:light;--qb:#1d6fd1;--rb:#ec4647;--wr:#008a17;--te:#f2a600;
 --on-qb:#fff;--on-rb:var(--ink);--on-wr:#fff;--on-te:var(--ink);--on-pick:#fff;--lace:#fff;
---hover:#ececef;--other:#8c8f97;--dp:#74777f;--ktc:var(--ink);--beam:var(--ink);--edge:#83868e;--raised:var(--page);--raised-line:var(--line);--tip:var(--ink);--tip-ink:#fff;--tip-key:#c9ccd2}
+--hover:#ececef;--other:#8c8f97;--dp:#74777f;--ktc:var(--ink);--real:#6d3fd6;--beam:var(--ink);--edge:#83868e;--raised:var(--page);--raised-line:var(--line);--tip:var(--ink);--tip-ink:#fff;--tip-key:#c9ccd2}
 /* dark mode: starts on the visitor's phone or laptop setting, and the button at the top overrides it (THEME_JS). These are separate colours, not the light ones flipped:
 the four positions were re-checked for colour-blind separation on the dark page, and circles switch to dark lettering */
 :root[data-theme=dark]{color-scheme:dark;--page:#151515;--ink:#f2f2f3;--muted:#a9abb0;--line:#343437;--soft:#222224;--accent:#ff5cab;--pale:#7b7d84;
 --qb:#4a90e2;--rb:#f0555a;--wr:#12963a;--te:#e5ac2b;
 --on-qb:var(--page);--on-rb:var(--page);--on-wr:#000;--on-te:var(--page);--on-pick:var(--page);--lace:var(--page);
---hover:#36363a;--other:#6e7078;--dp:#8d9098;--ktc:#c4c6cb;--beam:#c4c6cb;--edge:#6e7078;--raised:#262629;--raised-line:#4a4a50;--tip:#2d2d30;--tip-ink:var(--ink);--tip-key:#b9bbc0}
+--hover:#36363a;--other:#6e7078;--dp:#8d9098;--ktc:#c4c6cb;--real:#b79bff;--beam:#c4c6cb;--edge:#6e7078;--raised:#262629;--raised-line:#4a4a50;--tip:#2d2d30;--tip-ink:var(--ink);--tip-key:#b9bbc0}
 [data-theme=dark] .if-light,:root:not([data-theme=dark]) .if-dark{display:none}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:72px}
@@ -195,7 +195,7 @@ h3{font-size:1.25rem;letter-spacing:-.015em;margin:0 0 8px}
 header.top{display:flex;justify-content:space-between;gap:16px;font-size:.88rem;padding:6px 0 14px}
 header.top a{display:inline-flex;align-items:center;white-space:pre;min-height:44px;color:var(--muted);text-decoration:none}
 header.top a:hover{color:var(--ink);text-decoration:underline}
-header.top,.dock{font-family:"Space Mono",ui-monospace,monospace}
+header.top{font-family:"Space Mono",ui-monospace,monospace}
 header.top .home{display:flex;gap:20px}header.top .mark{color:var(--ink);font-weight:700}
 header.top #theme{font-family:inherit;font-size:.82rem}
 header.top span.right{display:flex;align-items:center;gap:20px}
@@ -255,7 +255,7 @@ figure{margin:22px 0 0;position:relative}
 .legend i{display:inline-block;width:22px;height:0;border-top:3px solid var(--muted);vertical-align:middle;margin-right:7px}
 .legend i.dash{border-top-style:dashed}
 .legend b{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:7px}
-.legend b.real{border-radius:0;width:22px;height:3px;background:var(--ink);vertical-align:4px}
+.legend b.real{border-radius:0;width:22px;height:4px;background:var(--real);vertical-align:4px}
 .mk{width:16px;height:16px;flex:none;stroke:var(--ink);stroke-width:1}
 .axis{color:var(--muted);font-size:.92rem;margin:0 0 6px}
 .tip{position:absolute;pointer-events:none;background:var(--tip);color:var(--tip-ink);border-radius:12px;padding:10px 14px;font-size:.85rem;line-height:1.5;
@@ -318,26 +318,25 @@ summary:hover{text-decoration:underline;text-decoration-thickness:1px;text-under
 details>div:last-child{padding-bottom:22px}
 
 footer{margin:0 0 56px;padding:28px 0 0;border-top:2px solid var(--ink);color:var(--muted);font-size:.92rem}footer p{max-width:80ch}
-/* small screens: the section menu, and the verdict once it scrolls out of sight */
-.dock{display:none;position:fixed;left:16px;right:16px;bottom:14px;z-index:30;align-items:flex-end;gap:10px;pointer-events:none}
-.dock>*{pointer-events:auto}
-.dock #mini,.dock summary{min-height:46px;padding:0 18px;border-radius:23px;font:700 .86rem "Space Mono",ui-monospace,monospace;border:0;background:var(--ink);color:var(--page);cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.22)}
-.dock #mini{background:var(--raised);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge),0 6px 24px rgba(0,0,0,.22)}
-.dock #mini:empty{display:none}
-.dock details{position:relative;margin-left:auto;border:0}.dock summary::after{display:none}.dock summary:hover{text-decoration:none}
-.dock nav{position:absolute;right:0;bottom:56px;width:210px;padding:8px;border-radius:16px;background:var(--raised);box-shadow:0 0 0 1px var(--raised-line),0 18px 44px rgba(0,0,0,.3)}
-.dock nav a{display:flex;align-items:center;min-height:46px;padding:0 14px;border-radius:10px;text-decoration:none;font-weight:700;font-size:.9rem}.dock nav a:hover{background:var(--hover)}
-@media (max-width:1060px){.jump{display:none}.dock{display:flex}footer{padding-bottom:56px}}
-@media (min-width:641px){.dock #mini{display:none}}
+/* small screens: the section menu sits in the bar, and the verdict hangs under it once it scrolls out of sight */
+#menu{display:none;position:relative;border:0;flex:none}
+#menu summary{min-height:44px;padding:0 16px;border-radius:12px;font-size:1rem;background:var(--ink);color:var(--page);justify-content:center}
+#menu summary::after{display:none}#menu summary:hover{text-decoration:none}
+#menu nav{position:absolute;right:0;top:calc(100% + 8px);width:210px;padding:8px;border-radius:16px;background:var(--raised);box-shadow:0 0 0 1px var(--raised-line),0 18px 44px rgba(0,0,0,.3)}
+#menu nav a{display:flex;align-items:center;min-height:46px;padding:0 14px;border-radius:10px;text-decoration:none;font-weight:700}#menu nav a:hover{background:var(--hover)}
+#mini{display:none;position:absolute;left:0;right:0;top:100%;min-height:44px;padding:0 16px;border:0;border-bottom:1px solid var(--line);background:var(--page);color:var(--ink);font:800 1.05rem var(--font);text-align:center;cursor:pointer}
+@media (max-width:1060px){.jump{display:none}#menu{display:block}}
 @media (max-width:900px){.eq{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){
 .wrap{padding:0 16px}.bar{margin:0 -16px;padding:4px 16px}
 #trade{padding-top:16px}#picks{padding:64px 0 44px}.sec>summary{padding:22px 0}
 header.top{padding:4px 0 6px;align-items:center}header.top span.right{gap:10px}#theme{padding:0 14px}header.top .code,#theme .wide{display:none}
 .lede{font-size:1rem;margin-bottom:8px}.why{font-size:1.1rem}
-.league{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#mini:not([hidden]):not(:empty){display:block}
+.bar{gap:8px;align-items:flex-end}#menu summary{padding:0 13px}#menu summary svg{display:block}#menu .wide{display:none}
+.league{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .league label{flex-direction:column;align-items:stretch;gap:2px;font-size:.78rem;line-height:1.3}
-.league select{width:100%;padding:0 24px 0 12px}.league label::after{right:12px}
+.league select{width:100%;padding:0 20px 0 10px}.league label::after{right:10px}
 .bar .fail{left:16px;right:16px}.switch button{padding:0 10px}
 .switch.inline{flex-wrap:wrap;margin-left:-10px}.switch.inline span{flex:0 0 100%;margin:0 0 -4px 10px}
 .vs>div{grid-template-columns:1fr;gap:6px;padding:14px 0}.vs .was{grid-column:1;margin:2px 0 0}.vs .big>i{width:calc(var(--w,0)*.55%)}
@@ -653,7 +652,7 @@ function drawTest(){
     series.forEach((s,i)=>el('rect',{x:gx+i*(bw+2),y:y(s[1][r]),width:bw,height:Math.max(1,y(0)-y(s[1][r])),rx:3,fill:s[2]},svg));
     if(bw>=30) series.forEach((s,i)=>{ const v=s[1][r], near=Math.abs(y(v)-9-ry)<11; el('text',{x:gx+i*(bw+2)+bw/2,y:near?ry-9:y(v)-6,'text-anchor':'middle'},svg).textContent=v.toFixed(0); });
     el('rect',{x:gx-pad,y:ry-3.5,width:tw+2*pad,height:7,fill:'var(--page)'},svg);
-    el('rect',{x:gx-pad,y:ry-1.5,width:tw+2*pad,height:3,fill:'var(--ink)'},svg);
+    el('rect',{x:gx-pad,y:ry-2,width:tw+2*pad,height:4,fill:'var(--real)'},svg);
     const hit=el('rect',{x:L+gw*r,y:T,width:gw,height:H-B-T,fill:'transparent'},svg);
     const show=()=>{const b=svg.getBoundingClientRect(); tip(fig,`<b>Round ${r+1}</b><br>`+[real,...series].map(s=>`<span class="k">${s[0]}:</span> ${s[1][r].toFixed(0)}`).join('<br>'), Math.min((gx+tw)*b.width/W,b.width-230), T);};
     rounds.push(show); hit.addEventListener('mouseenter',show); hit.addEventListener('touchstart',show,{passive:true});
@@ -702,7 +701,7 @@ function openAt(hash){
   const s=hash&&hash.length>1&&document.getElementById(hash.slice(1)), d=s&&s.querySelector('.sec');
   if(d) d.open=true; if(s) requestAnimationFrame(()=>s.scrollIntoView());
 }
-document.querySelectorAll('.jump a,.dock a').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); history.replaceState(null,'',a.hash); document.getElementById('menu').open=false; openAt(a.hash); }));
+document.querySelectorAll('.jump a,#menu a').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); history.replaceState(null,'',a.hash); document.getElementById('menu').open=false; openAt(a.hash); }));
 document.addEventListener('click',e=>{ if(!e.target.closest('#menu')) document.getElementById('menu').open=false; });
 if(location.hash) openAt(location.hash);
 /* the verdict stays on screen while you edit a trade on a phone */
@@ -792,7 +791,9 @@ def build(theme: str = None) -> str:
 <label><span>PPR</span><select id="set-ppr">{options([(f"{x:g}", PPR_NAME[x]) for x in settings.PPR_OPTIONS], f"{ppr0:g}")}</select></label>
 <label><span>TE premium</span><select id="set-tep">{options([(f"{x:g}", f"+{x:g}" if x else "None") for x in settings.TE_BONUS_OPTIONS], f"{tep0:g}")}</select></label>
 </div><p class="fail" role="alert" hidden>That scoring didn't load. Check your connection and try again.</p>
-<nav class="jump" aria-label="Sections"><a href="#picks">Picks</a><a href="#ages">Ages</a><a href="#players">Players</a><a href="#qb">Quarterbacks</a><a href="#test">Test</a><a href="#method">Method</a></nav></div>
+<nav class="jump" aria-label="Sections"><a href="#picks">Picks</a><a href="#ages">Ages</a><a href="#players">Players</a><a href="#qb">Quarterbacks</a><a href="#test">Test</a><a href="#method">Method</a></nav>
+<details id="menu"><summary aria-label="Sections"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path d="M1 3.5h16M1 9h16M1 14.5h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span class="wide">Sections</span></summary><nav aria-label="Sections"><a href="#trade">Trade</a><a href="#picks">Picks</a><a href="#ages">Ages</a><a href="#players">Players</a><a href="#qb">Quarterbacks</a><a href="#test">Test</a><a href="#method">Method</a></nav></details>
+<button type="button" id="mini" hidden></button></div>
 
 {trade.html(bool(roster))}
 
@@ -805,7 +806,7 @@ KeepTradeCut is too flat: it overprices late picks and underprices early firsts.
 is this project's value, built from what the players taken at each pick went on to score. The <span class="if-light">black</span><span class="if-dark">light</span>
 line is KeepTradeCut's market value for 2027 picks, and the dashed grey line is DynastyProcess's chart. Both are for superflex.</p>
 <p class="note">KeepTradeCut prices picks as early, mid or late in each round, so its line is filled in between those. Its values
-are from 30 November 2026; DynastyProcess's are from 27 November 2026. Neither changes with the PPR and TE premium settings above. Hover, tap or use the arrow keys for any pick.</p>
+are from 30 November 2026; DynastyProcess's are from 27 November 2026. Neither changes with the PPR and TE premium settings above, and neither is the calculator's price, which follows expert rankings. Hover, tap or use the arrow keys for any pick.</p>
 </div>
 <div class="switch inline" id="mode" role="group" aria-label="Whose point of view"><span>View as</span>
 <button type="button" data-mode="index" aria-pressed="true">Whole career</button>
@@ -959,7 +960,7 @@ the 2020-2023 drafts, which they had never seen, over those players' first three
 only their shape is compared: how much a 3rd is worth next to a 1st. One caveat: their values are today's prices, used here
 to judge older classes, and KeepTradeCut adds extra value to the best piece in a trade, so its raw numbers flatten the gap a little.</p>
 </div>
-<p class="axis">Points above replacement per pick, first three seasons</p>
+<p class="axis">Points above replacement per pick, first three seasons. The purple line is what really happened, and the bars are what each source expected.</p>
 <figure><svg id="testchart" class="chart" viewBox="0 0 720 320" role="img" aria-label="Average value per pick by round: what 2020-2023 returned, this project's values, KeepTradeCut and DynastyProcess"></svg><div class="tip" aria-live="polite"></div>
 <div class="legend"><span><b class="real"></b>What the 2020-2023 picks returned</span><span><b style="background:var(--accent)"></b>This project's values</span><span><b style="background:var(--ktc)"></b>KeepTradeCut</span><span><b style="background:var(--dp)"></b>DynastyProcess</span></div></figure>
 <div class="read" style="margin-top:22px">
@@ -996,7 +997,6 @@ it made the player-by-player test slightly worse. Most findings don't depend on 
 DynastyProcess's pick chart come from <a href="https://github.com/dynastyprocess/data">DynastyProcess</a>. Market pick values are
 KeepTradeCut's superflex, TE-premium values, copied from <a href="https://keeptradecut.com/dynasty-rankings">keeptradecut.com</a> on 30 November 2026.</p>
 <p>The code, the data and the full write-up are <a href="{REPO}">on GitHub</a>. More of my projects are at <a href="https://hughod.com/">hughod.com</a>.</p></footer>
-<div class="dock"><button type="button" id="mini" hidden></button><details id="menu"><summary>Sections</summary><nav aria-label="Sections"><a href="#trade">Trade</a><a href="#picks">Picks</a><a href="#ages">Ages</a><a href="#players">Players</a><a href="#qb">Quarterbacks</a><a href="#test">Test</a><a href="#method">Method</a></nav></details></div>
 </div>"""
 
     home = {"teams": str(settings.DEFAULT_TEAMS), "ppr": f"{ppr0:g}", "tep": f"{tep0:g}"}

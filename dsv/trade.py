@@ -44,6 +44,8 @@ def market() -> dict:
 CSS = r"""
 /* the beam: every piece is a ball on a seesaw that pivots on a football */
 .how{color:var(--muted);text-align:center;font-size:1rem;line-height:1.4;margin:0 auto;max-width:60ch;text-wrap:balance}
+.whose{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:14px 0 0}.whose span{margin-right:6px;font-weight:600}@media (max-width:480px){.whose span{flex:0 0 100%;margin:0;text-align:center}}
+.whose button{min-height:44px;padding:0 18px;border:0;border-radius:22px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--edge);color:var(--ink);font-weight:700;font-size:.95rem;cursor:pointer}.whose button:hover{background:var(--hover)}
 .beam{margin:16px 0 0}
 .beam svg{display:block;width:100%;height:auto;overflow:visible}
 .beam .arm{transition:transform .55s cubic-bezier(.3,1.5,.5,1)}
@@ -52,7 +54,7 @@ CSS = r"""
 .beam .add:hover .slot{stroke:var(--ink)}
 .beam .plus{stroke:var(--ink);stroke-width:3;stroke-linecap:round}
 .beam text{font:700 13px var(--font);text-anchor:middle;dominant-baseline:central;pointer-events:none}
-.beam text.end{font-size:22px;font-weight:800;fill:var(--muted)}
+.beam text.end{text-anchor:start;font-size:22px;font-weight:800;fill:var(--muted)}
 .beam text.out{fill:var(--ink)}
 .verdict-box{text-align:center;padding:10px 0 0}
 .verdict-box .say{font-size:clamp(2.1rem,6vw,4rem);font-weight:800;letter-spacing:-.045em;line-height:1.02;margin:0}
@@ -113,7 +115,7 @@ text-decoration:underline;text-decoration-color:var(--pale);text-decoration-thic
 .trade-notes details{margin-top:16px}
 @media (max-width:640px){
 #trade .sides{gap:0 16px;margin-top:16px}
-.how{font-size:.94rem}.beam{margin-top:12px}.verdict-box{padding-top:8px}
+.how{font-size:.94rem}.beam{margin-top:10px}.verdict-box{padding-top:8px}
 .side h3{font-size:1rem;margin-bottom:8px}.side h3 .tot{font-size:1.35rem}
 .find{position:static}.opts{top:auto;margin-top:6px;max-height:196px}.side .adj{font-size:.86rem}
 .find input{font-size:1rem;padding:10px 6px 10px 36px;min-height:50px;background-position:12px center;background-size:15px}
@@ -161,11 +163,12 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
         "much the pick values further down change. In past seasons this was closer to what happened than ignoring the "
         "scoring, but most of the gain came from the player's position. His own catches added only a little. It hasn't been "
         "checked against real trades in those formats.</p>\n" if has_players else "")
-    two = round((2 * 5000 ** PACKAGE_POWER) ** (1 / PACKAGE_POWER), -1)
+    two = int(round((2 * 5000 ** PACKAGE_POWER) ** (1 / PACKAGE_POWER), -1))
     return f"""
 <section id="trade">
 <h2 class="sr">Who wins the trade?</h2>
 <p class="how">Type a name, a pick like 1.04, or a future pick like 2028 1st. A 1st with no slot counts as a mid 1st.</p>
+<p class="whose" id="whose" hidden><span>Someone shared this trade.</span> <button type="button" data-mine="a">I'm Side A</button><button type="button" data-mine="b">I'm Side B</button></p>
 <div class="beam" aria-hidden="true"><svg id="tbeam"></svg></div>
 <div class="verdict-box" aria-live="polite">
 <p class="say" id="tsay">Add a trade.</p>
@@ -177,11 +180,12 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 <div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
 <div class="trade-notes">
 <p>Values run from 0 to about 10,000. A gap under 5% is even.{" Player values follow an AI review from 23 December 2026, so treat them as an opinion." if has_players else ""}</p>
-<p><b>Picks have two answers.</b> The calculator uses the market price, which is what managers pay. Past results, in the next section, are what
-those picks went on to score. Each 2027 pick shows both, so you can see when the market is paying too much.</p>
+<p><b>Why pick numbers differ.</b> The calculator goes by where experts rank each pick (collected by DynastyProcess, 18 December 2026).
+That puts the <span data-f="last1_label"></span> at <b id="px-expert"></b> of a 1.01. KeepTradeCut, where fantasy managers vote on prices, puts it at <b id="px-ktc"></b>. Past results, meaning
+what players taken there went on to score, say <b id="px-past"></b>. Each 2027 pick you add shows the experts' number next to past results.</p>
 <details><summary>Where the values come from</summary><div>
 <p class="note">{players_note}</p>
-<p class="note">{price_note}</p>
+<p class="note">{price_note}Picks sit on the same price scale, at the place experts rank them among the players.</p>
 {scoring_note}<p class="note">A side with several pieces counts as the square root of its squared values added together.
 The balls on the beam show this: a bigger ball is a more valuable piece in that trade.</p>
 </div></details>
@@ -193,7 +197,19 @@ JS = r"""
 /* trade calculator */
 let PLAYERS = __PLAYERS__, PICKMKT = __PICKMKT__;   // prices for the default scoring; swapped when it changes
 const YEARS = __YEARS__, POW = __POW__;
-const TRADE = {a:[], b:[]}, WHO = {a:'You', b:'They'};
+const TRADE = {a:[], b:[]};
+// Your own trade says You and They. A trade opened from someone's link says Side A and Side B, because the page
+// can't know which side the reader is on, until they say so.
+const MINE = {a:{end:'You', gets:'You get', wins:'You win', ahead:"You're ahead", to:'what you get'},
+              b:{end:'They', gets:'They get', wins:'They win', ahead:"They're ahead", to:'what they get'}};
+const SHARED = {a:{end:'A', gets:'Side A gets', wins:'Side A wins', ahead:'Side A is ahead', to:'what Side A gets'},
+                b:{end:'B', gets:'Side B gets', wins:'Side B wins', ahead:'Side B is ahead', to:'what Side B gets'}};
+let WHO = MINE;
+function speak(who){
+  WHO=who; ARM=null; document.getElementById('whose').hidden=who===MINE;
+  document.querySelectorAll('#trade .side').forEach(sd=>{ const w=who[sd.dataset.side];
+    sd.querySelector('h3 span').textContent=w.gets; sd.querySelector('input').setAttribute('aria-label',`${w.gets}: add a player or pick`); });
+}
 const ROUND_NAME = ['1st','2nd','3rd','4th'];
 function slotValue(tiers, f){
   // early, mid and late prices sit at the middle of each third of the round; log-linear between and beyond them
@@ -209,7 +225,7 @@ function pickAssets(){
     const lab=r+'.'+String(s).padStart(2,'0');
     const v=slotValue(PICKMKT[y0][r],(s-0.5)/teams), k=(r-1)*teams+s-1;
     out.push({id:'p'+y0+'-'+lab, kind:'pick', name:y0+' '+lab, meta:'Round '+r, pos:null, v, round:r, year:+y0,
-      more:k?`Market: ${Math.round(100*v/top)}% of a 1.01. Past results: ${Math.round(DATA.teams[teams].index[k])}%.`:''});
+      more:k?`Experts: ${Math.round(100*v/top)}% of a 1.01. Past results: ${Math.round(DATA.teams[teams].index[k])}%.`:''});
   }
   YEARS.slice(1).forEach(yr=>{ const m=PICKMKT[String(yr)]; if(!m) return;
     for(let r=1;r<=4;r++) ['early','mid','late'].forEach((nm,j)=>out.push({id:'f'+yr+'-'+r+nm[0], kind:'pick', name:`${yr} ${nm} ${ROUND_NAME[r-1]}`, meta:'Round '+r, more:'Slot not known yet', pos:null, v:m[r][j], round:r, year:yr}));
@@ -271,12 +287,12 @@ function ballName(a){
 }
 function drawBeam(tot){
   const svg=document.getElementById('tbeam'), W=Math.max(280,svg.parentNode.clientWidth), small=W<640;
-  const rmax=small?60:90, fx=small?26:34, fy=small?14:19, H=2*rmax+fy*2+9, gy=H-3, cx=W/2, by=gy-2*fy-3, half=W/2-3;
+  const rmax=small?60:90, fx=small?26:34, fy=small?14:19, H=2*rmax+fy*2+9+30, gy=H-3, cx=W/2, by=gy-2*fy-3, half=W/2-3;
   if(!ARM||ARMW!==W){
     svg.innerHTML=''; svg.setAttribute('viewBox',`0 0 ${W} ${H}`); ARMW=W;
     el('line',{x1:cx-half*.36,x2:cx+half*.36,y1:gy,y2:gy,stroke:'var(--line)','stroke-width':3,'stroke-linecap':'round'},svg);
     football(svg,cx,gy-fy-1,fx,fy);
-    for(const [t,x] of [['You',21],['They',W-24]]) el('text',{x,y:12,class:'end'},svg).textContent=t;
+    for(const [t,x] of [[WHO.a.end,0],[WHO.b.end,W]]) el('text',{x,y:12,class:'end',style:x?'text-anchor:end':''},svg).textContent=t;
     ARM=el('g',{class:'arm'},svg); ARM.style.transformOrigin=`${cx}px ${by}px`;
   }
   ARM.innerHTML='';
@@ -298,7 +314,7 @@ function drawBeam(tot){
     }
     const rs=items[s].map(a=>Math.max(2.5,rmax*k*a.v/10000)), w=rs.reduce((n,r)=>n+2*r,0)+gap*(rs.length-1);
     let x=Math.min(Math.max(mid-w/2, s==='a'?cx-half:cx+half-room), (s==='a'?cx-half+room:cx+half)-w);
-    const names=[], balls=rs.map((r,i)=>({r, y:by-3-r, x:x+r+rs.slice(0,i).reduce((n,q)=>n+2*q+gap,0)}));
+    const names=[{x:s==='a'?24:W-28,y:12,w:56}], balls=rs.map((r,i)=>({r, y:by-3-r, x:x+r+rs.slice(0,i).reduce((n,q)=>n+2*q+gap,0)}));
     items[s].forEach((a,i)=>{
       const r=rs[i], y=by-3-r;
       el('circle',{cx:x+r,cy:y,r,fill:a.pos?COL[a.pos]:'var(--ink)'},ARM);
@@ -323,6 +339,8 @@ function drawBeam(tot){
 }
 function drawTrade(){
   rebuildAssets();
+  { const t=DATA.teams[teams], y=YEARS[0], at=s=>ASSETS[`p${y}-1.${String(s).padStart(2,'0')}`].v, put=(id,v)=>{document.getElementById(id).textContent=Math.round(v)+'%';};
+    put('px-expert',100*at(teams)/at(1)); put('px-ktc',t.ktc[teams-1]); put('px-past',t.index[teams-1]); }
   for(const k of ['a','b']) TRADE[k]=TRADE[k].filter(id=>ASSETS[id]);
   const tot={}, raw={};
   document.querySelectorAll('#trade .side').forEach(sd=>{
@@ -348,22 +366,22 @@ function drawTrade(){
   const evBox=document.getElementById('tevens'), evList=document.getElementById('tevens-list'); evBox.hidden=true; evList.innerHTML='';
   if(!(TRADE.a.length>1||TRADE.b.length>1)) document.getElementById('twhy').hidden=true;
   if(!TRADE.a.length && !TRADE.b.length) say.textContent='Add a trade.';
-  else if(!TRADE.a.length || !TRADE.b.length) say.textContent=`Now add what ${TRADE.a.length?'they':'you'} get.`;
+  else if(!TRADE.a.length || !TRADE.b.length) say.textContent=`Now add ${WHO[TRADE.a.length?'b':'a'].to}.`;
   else {
     const gap=Math.abs(A-B), p=100*gap/Math.max(A,B), w=A>B?'a':'b', l=w==='a'?'b':'a';
-    if(p<5){ say.textContent='Fair trade.'; sub.textContent=fmt(gap)==='0'?'Dead even.':`${A>B?"You're":"They're"} ahead by ${fmt(gap)}, ${p<1?'less than 1':'about '+Math.round(p)}%.`; }
+    if(p<5){ say.textContent='Fair trade.'; sub.textContent=fmt(gap)==='0'?'Dead even.':`${WHO[A>B?'a':'b'].ahead} by ${fmt(gap)}, ${p<1?'less than 1':'about '+Math.round(p)}%.`; }
     else {
-      say.textContent=`${WHO[w]} win by ${fmt(gap)}.`;
+      say.textContent=`${WHO[w].wins} by ${fmt(gap)}.`;
       document.querySelector(`#trade .side[data-side="${w}"]`).classList.add('win');
-      sub.textContent=`${WHO[w]} get ${Math.round(100*gap/Math.min(A,B))}% more.`;
+      sub.textContent=`${WHO[w].gets} ${Math.round(100*gap/Math.min(A,B))}% more.`;
       const ev=evenUps(l, Math.max(A,B));
       if(ev.length){
-        evBox.hidden=false; document.getElementById('tevens-lab').textContent=`To even it up, add one of these to what ${WHO[l].toLowerCase()} get:`;
+        evBox.hidden=false; document.getElementById('tevens-lab').textContent=`To even it up, add one of these to ${WHO[l].to}:`;
         ev.forEach(({a,d})=>{
           const b=document.createElement('button'); b.type='button';
           b.innerHTML=`${tagHTML(a)}<span class="nn"></span><span class="v">${fmt(a.v)}</span>`;
           b.querySelector('.nn').textContent=a.name;
-          b.setAttribute('aria-label',`Add ${a.name} to what ${WHO[l].toLowerCase()} get`);
+          b.setAttribute('aria-label',`Add ${a.name} to ${WHO[l].to}`);
           b.addEventListener('click',()=>{ TRADE[l].push(a.id); drawTrade(); });
           evList.appendChild(b);
         });
@@ -378,12 +396,15 @@ const enc=id=>id.replace('.','_'), dec=id=>id.replace('_','.');
 function saveTrade(){
   const s=['a','b'].map(k=>TRADE[k].map(enc).join('.')).join('~'), u=new URL(location.href);
   if(TRADE.a.length||TRADE.b.length) u.searchParams.set('trade',s); else u.searchParams.delete('trade');
+  try{ if(WHO===MINE) sessionStorage.setItem('mytrade',s); else sessionStorage.removeItem('mytrade'); }catch(e){}   // so a reload still says You
   saveLeague(u);   // the same trade is worth something else in another league
   history.replaceState(null,'',u);
 }
 function loadTrade(){
   const s=new URLSearchParams(location.search).get('trade'); if(!s) return;
   const [a,b]=s.split('~'); TRADE.a=(a||'').split('.').filter(Boolean).map(dec); TRADE.b=(b||'').split('.').filter(Boolean).map(dec);
+  let mine=null; try{ mine=sessionStorage.getItem('mytrade'); }catch(e){}
+  if(mine!==s) speak(SHARED);
 }
 document.querySelectorAll('#trade .side').forEach(sd=>{
   const k=sd.dataset.side, inp=sd.querySelector('input'), ul=sd.querySelector('.opts');
@@ -417,7 +438,12 @@ document.querySelectorAll('#trade .side').forEach(sd=>{
 });
 document.querySelector('#trade .sides').addEventListener('click',e=>{ if(e.target.closest('.why')){ const w=document.getElementById('twhy'); w.hidden=!w.hidden; } });
 document.getElementById('tswap').addEventListener('click',()=>{ [TRADE.a,TRADE.b]=[TRADE.b,TRADE.a]; drawTrade(); });
-document.getElementById('tclear').addEventListener('click',()=>{ TRADE.a=[]; TRADE.b=[]; drawTrade(); });
+document.getElementById('tclear').addEventListener('click',()=>{ TRADE.a=[]; TRADE.b=[]; speak(MINE); drawTrade(); });
+document.getElementById('whose').addEventListener('click',e=>{
+  const s=e.target.dataset.mine; if(!s) return;
+  if(s==='b') [TRADE.a,TRADE.b]=[TRADE.b,TRADE.a];
+  speak(MINE); drawTrade();
+});
 document.getElementById('tcopy').addEventListener('click',e=>{
   const b=e.currentTarget; navigator.clipboard && navigator.clipboard.writeText(location.href).then(()=>{ b.textContent='Link copied'; setTimeout(()=>b.textContent='Copy link to this trade',1500); });
 });

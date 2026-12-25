@@ -101,7 +101,16 @@ def theme_css(t: dict) -> str:
 
 
 CSS = r"""
-:root{--qb:#1d6fd1;--rb:#ec4647;--wr:#008a17;--te:#f2a600}
+:root{color-scheme:light dark;--qb:#1d6fd1;--rb:#ec4647;--wr:#008a17;--te:#f2a600;
+--on-qb:#fff;--on-rb:var(--ink);--on-wr:#fff;--on-te:var(--ink);--on-pick:#fff;--lace:#fff;
+--hover:#ececef;--other:#cfd1d6;--tip:var(--ink);--tip-ink:#fff;--tip-key:#c9ccd2}
+/* dark mode follows the visitor's phone or laptop setting. These are separate colours, not the light ones flipped:
+the four positions were re-checked for colour-blind separation on the dark page, and circles switch to dark lettering */
+@media (prefers-color-scheme:dark){:root{--page:#151515;--ink:#f2f2f3;--muted:#a9abb0;--line:#343437;--soft:#222224;--accent:#ff5cab;--pale:#7b7d84;
+--qb:#4a90e2;--rb:#f0555a;--wr:#12963a;--te:#e5ac2b;
+--on-qb:var(--page);--on-rb:var(--page);--on-wr:var(--page);--on-te:var(--page);--on-pick:var(--page);--lace:var(--page);
+--hover:#2d2d30;--other:#55565c;--tip:#2d2d30;--tip-ink:var(--ink);--tip-key:#b9bbc0}.if-light{display:none}}
+@media not all and (prefers-color-scheme:dark){.if-dark{display:none}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:72px}
 body{margin:0;background:var(--page);color:var(--ink);font:400 17px/1.6 var(--font);-webkit-font-smoothing:antialiased}
@@ -176,9 +185,9 @@ figure{margin:22px 0 0;position:relative}
 .legend i.dash{border-top-style:dashed}
 .legend b{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:7px}
 .legend b.real{border-radius:0;height:12px;background:var(--line);border-top:3px solid var(--ink)}
-.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;font-size:.85rem;line-height:1.5;
+.tip{position:absolute;pointer-events:none;background:var(--tip);color:var(--tip-ink);border-radius:12px;padding:10px 14px;font-size:.85rem;line-height:1.5;
 min-width:150px;max-width:300px;opacity:0;transition:opacity .1s;z-index:10}
-.tip .k{color:#c9ccd2}
+.tip .k{color:var(--tip-key)}
 .tip .d{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
 
 /* figures in a row, no boxes */
@@ -206,7 +215,7 @@ td.pk{font-weight:800;color:var(--ink)}
 #picktable:not(.all) tbody tr.later{display:none}
 #picktable .pk,#picktable th:first-child{position:sticky;left:0;background:var(--page);z-index:1}
 .showall{display:block;width:100%;min-height:52px;margin:14px 0 0;font:700 1rem var(--font);color:var(--ink);background:var(--soft);border:0;border-radius:14px;cursor:pointer}
-.showall:hover{background:#ececef}
+.showall:hover{background:var(--hover)}
 .swipe{display:none;color:var(--muted);font-size:.88rem;margin:10px 0 0}
 .picks tr:first-child td{border-top:0}
 .picks tr.rs td{border-top:2px solid var(--ink)}
@@ -464,7 +473,7 @@ function drawQB(){
   rows.forEach(([lab,k],i)=>{
     const v=q[k].qb_share_of_value, yy=i*rowh+(narrow?20:6);
     el('text',{x:0,y:narrow?yy-6:yy+18,class:k==='yours'?'lab':''},svg).textContent=lab;
-    el('rect',{x:L,y:yy+2,width:Math.max(4,xs(v)-L),height:22,rx:11,fill:k==='yours'?'var(--accent)':'#cfd1d6'},svg);
+    el('rect',{x:L,y:yy+2,width:Math.max(4,xs(v)-L),height:22,rx:11,fill:k==='yours'?'var(--accent)':'var(--other)'},svg);
     el('text',{x:xs(v)+8,y:yy+19,class:'lab'},svg).textContent=Math.round(100*v)+'%';
   });
 }
@@ -474,7 +483,7 @@ function drawTest(){
   const t=DATA.teams[teams].test, svg=document.getElementById('testchart'); svg.innerHTML='';
   const [W,H]=size(svg,320), L=44,R=10,T=12,B=40;
   const rd=a=>[0,1,2,3].map(r=>a.slice(r*teams,(r+1)*teams).reduce((s,v)=>s+v,0)/teams);
-  const real=['What the 2020-2023 picks returned',rd(t.real_adp),'#fff'];
+  const real=['What the 2020-2023 picks returned',rd(t.real_adp)];
   const series=[['This project\'s values',rd(t.charts.model),'var(--accent)'],['KeepTradeCut',rd(t.charts.ktc),'var(--ink)'],['DynastyProcess',rd(t.charts.standard_sf),'var(--pale)']];
   const mx=Math.ceil(Math.max(...[real,...series].flatMap(s=>s[1]))/50)*50;
   const y=v=>T+(H-T-B)*(1-v/mx), gw=(W-L-R)/4, bw=Math.min(34,(gw-24)/3), pad=Math.min(12,(gw-3*bw-4)/2-3);
@@ -597,7 +606,7 @@ players taken there went on to score.</p>
 <div class="read">
 <h2>What each rookie pick is worth</h2>
 <p class="why">A trade chart gives every pick a number so you can compare them. Here every pick's value is shown as a
-percentage of the 1.01, the best pick in the draft. So a pick at 50% is worth half a 1.01, and two of them make one. The pink line is what the players taken at each pick went on to score. The black line is KeepTradeCut's superflex, TE-premium market value for 2027 picks, and the dashed grey line is
+percentage of the 1.01, the best pick in the draft. So a pick at 50% is worth half a 1.01, and two of them make one. The pink line is what the players taken at each pick went on to score. The <span class="if-light">black</span><span class="if-dark">white</span> line is KeepTradeCut's superflex, TE-premium market value for 2027 picks, and the dashed grey line is
 DynastyProcess's superflex chart.</p>
 <p class="note">KeepTradeCut prices picks as early, mid or late in each round, so its line is filled in between those. Its values
 are from 30 November 2026; DynastyProcess's are from 27 November 2026. Hover or tap for any pick.</p>
@@ -808,6 +817,7 @@ KeepTradeCut's superflex, TE-premium values, copied from <a href="https://keeptr
 
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#151515" media="(prefers-color-scheme:dark)">
 <title>Superflex dynasty trades and rookie picks | Hugh O'Donnell</title>
 <meta property="og:title" content="Superflex dynasty trades and rookie picks"><meta property="og:description" content="Superflex dynasty trade calculator, and what every rookie pick has actually returned."><meta property="og:image" content="https://hughod.com/dynasty-superflex-values/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="https://hughod.com/dynasty-superflex-values/"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Superflex dynasty trade calculator, and what every rookie pick has actually returned, tested on drafts it never saw and compared with KeepTradeCut.">

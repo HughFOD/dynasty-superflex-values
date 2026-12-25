@@ -65,8 +65,9 @@ CSS = r"""
 .side.win h3 .tot{color:var(--accent)}
 .find input{width:100%;font-size:1.05rem;font-weight:500;color:var(--ink);border:2px solid transparent;border-radius:14px;padding:12px 16px 12px 46px;min-height:54px;
 background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M9 1.5v15M1.5 9h15' stroke='%23d40c78' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") 16px center no-repeat}
+@media (prefers-color-scheme:dark){.find input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M9 1.5v15M1.5 9h15' stroke='%23ff5cab' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")}}
 .find input::placeholder{color:var(--muted);opacity:1}
-.find input:hover{background-color:#ececef}
+.find input:hover{background-color:var(--hover)}
 .find input:focus{border-color:var(--accent);background-color:var(--page);outline:none}
 .find{position:relative}
 .opts{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;background:var(--page);border-radius:14px;box-shadow:0 0 0 1px var(--line),0 18px 44px rgba(21,22,26,.16);
@@ -78,8 +79,7 @@ max-height:308px;overflow:auto;margin:0;padding:6px;list-style:none;display:none
 .opts li .m{color:var(--muted);font-size:.88rem;font-weight:400;white-space:nowrap}
 .opts .hd{color:var(--muted);font-weight:400;cursor:default}
 .opts .hd:hover{background:none}
-.tag{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:50%;font:800 13px/1 var(--font);letter-spacing:-.01em;color:#fff}
-.tag.dk{color:var(--ink)}
+.tag{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:50%;font:800 13px/1 var(--font);letter-spacing:-.01em}
 .assets{list-style:none;margin:8px 0 0;padding:0}
 .assets li{display:flex;align-items:center;gap:12px;padding:8px 0;min-height:60px}
 .assets li+li{border-top:1px solid var(--line)}
@@ -99,7 +99,7 @@ max-height:308px;overflow:auto;margin:0;padding:6px;list-style:none;display:none
 .evens button{display:flex;align-items:center;gap:10px;font-size:1rem;font-weight:600;color:var(--ink);background:var(--soft);border:0;border-radius:14px;padding:8px 16px 8px 10px;
 cursor:pointer;min-height:52px;text-align:left;line-height:1.2;min-width:0}
 .evens button .nn{min-width:0}
-.evens button:hover{background:#ececef}
+.evens button:hover{background:var(--hover)}
 .evens button .v{margin-left:auto;color:var(--muted);font-weight:500}
 .trade-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:0 28px;margin:18px 0 0}
 .trade-tools button{font-weight:600;font-size:.95rem;color:var(--ink);background:none;border:0;padding:0 4px;cursor:pointer;min-height:44px;
@@ -214,9 +214,9 @@ function search(q){
   hits.sort((x,y)=>(norm(x.name).startsWith(q)?0:1)-(norm(y.name).startsWith(q)?0:1) || y.v-x.v);
   return hits.slice(0,30);
 }
-const DARK={RB:1,TE:1};  // dark lettering on the two lighter position colours
+const ON={QB:'var(--on-qb)', RB:'var(--on-rb)', WR:'var(--on-wr)', TE:'var(--on-te)'};  // lettering that reads on each position colour
 function tagHTML(a){
-  return a.pos ? `<span class="tag${DARK[a.pos]?' dk':''}" style="background:${COL[a.pos]}">${a.pos}</span>` : `<span class="tag" style="background:var(--ink)">PK</span>`;
+  return a.pos ? `<span class="tag" style="background:${COL[a.pos]};color:${ON[a.pos]}">${a.pos}</span>` : `<span class="tag" style="background:var(--ink);color:var(--on-pick)">PK</span>`;
 }
 function fmt(v){ return Math.round(v).toLocaleString('en-US'); }
 // a side's value as a package: three average players don't add up to a star
@@ -247,7 +247,7 @@ function drawBeam(tot){
     const ball=el('g',{transform:`translate(${cx} ${gy-fy-1})`},svg);
     el('path',{d:`M${-fx} 0C${-fx*.55} ${-fy*1.33} ${fx*.55} ${-fy*1.33} ${fx} 0C${fx*.55} ${fy*1.33} ${-fx*.55} ${fy*1.33} ${-fx} 0Z`,fill:'var(--accent)'},ball);
     const w=fx*.36; let d=`M${-w} 0H${w}`; for(const t of [-.8,-.27,.27,.8]) d+=`M${w*t} ${-fy*.24}V${fy*.24}`;
-    el('path',{d,stroke:'#fff','stroke-width':small?1.8:2.2,'stroke-linecap':'round'},ball);
+    el('path',{d,stroke:'var(--lace)','stroke-width':small?1.8:2.2,'stroke-linecap':'round'},ball);
     for(const [t,x] of [['A',9],['B',W-9]]) el('text',{x,y:12,class:'end'},svg).textContent=t;
     ARM=el('g',{class:'arm'},svg); ARM.style.transformOrigin=`${cx}px ${by}px`;
   }
@@ -275,7 +275,7 @@ function drawBeam(tot){
       const r=rs[i], y=by-3-r;
       el('circle',{cx:x+r,cy:y,r,fill:a.pos?COL[a.pos]:'var(--ink)'},ARM);
       const name=ballName(a), nw=name.length*7.6;
-      if(nw<2*r-10) el('text',{x:x+r,y,fill:DARK[a.pos]?'var(--ink)':'#fff'},ARM).textContent=name;
+      if(nw<2*r-10) el('text',{x:x+r,y,fill:a.pos?ON[a.pos]:'var(--on-pick)'},ARM).textContent=name;
       else {
         // too long for its ball: the name goes above it, moved up until it clears the other balls and names
         const tx=Math.min(Math.max(x+r,nw/2+2),W-nw/2-2); let ty=y-r-10;

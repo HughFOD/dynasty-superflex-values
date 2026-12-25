@@ -38,7 +38,8 @@ def add_values(c: pd.DataFrame, curves: dict, repl_avg: dict) -> pd.DataFrame:
     """par3: points above replacement over seasons 1-3 (what the test checks).
     pts3: average fantasy points per season over seasons 1-3.
     value: discounted points above replacement, seasons 1-5 as played plus 6-10 projected from the
-    player's level in seasons 4-5 and the age curve for his position. Empty if 5 seasons aren't in."""
+    player's level in seasons 4-5 and the age curve for his position. A class with only 3 or 4 seasons in
+    is projected from there instead. Empty if 3 seasons aren't in."""
     c = c.copy()
     n3 = settings.SEASONS_TESTED
     c["par3"] = c[[f"par_{t}" for t in range(1, n3 + 1)]].sum(axis=1, min_count=n3)
@@ -46,17 +47,20 @@ def add_values(c: pd.DataFrame, curves: dict, repl_avg: dict) -> pd.DataFrame:
     c.loc[c[f"pts_{n3}"].isna(), "pts3"] = np.nan
     d = settings.DISCOUNT
     n5 = settings.SEASONS_VALUED
-    obs = sum(c[f"par_{t}"] * d ** (t - 1) for t in range(1, n5 + 1))
-    tail = []
+    obs, tail = [], []
     for _, r in c.iterrows():
-        if np.isnan(r[f"pts_{n5}"]) or np.isnan(r["rookie_age"]):
+        k = sum(not np.isnan(r[f"pts_{t}"]) for t in range(1, n5 + 1))     # seasons in so far, 5 at most
+        if k < n3 or np.isnan(r["rookie_age"]):
+            obs.append(np.nan)
             tail.append(np.nan)
             continue
-        level = (r[f"pts_{n5 - 1}"] + r[f"pts_{n5}"]) / 2
-        proj = ages.project(level, r["rookie_age"] + n5 - 1, r["position"], settings.LONG_RUN_TO - n5, curves)
-        tail.append(sum(max(0.0, p - repl_avg[r["position"]]) * d ** (n5 + i) for i, p in enumerate(proj)))
+        level = (r[f"pts_{k - 1}"] + r[f"pts_{k}"]) / 2
+        proj = ages.project(level, r["rookie_age"] + k - 1, r["position"], settings.LONG_RUN_TO - k, curves)
+        later = [max(0.0, p - repl_avg[r["position"]]) * d ** (k + i) for i, p in enumerate(proj)]
+        obs.append(sum(r[f"par_{t}"] * d ** (t - 1) for t in range(1, k + 1)) + sum(later[:n5 - k]))
+        tail.append(sum(later[n5 - k:]))
     c["value_tail"] = tail
-    c["value"] = obs + c["value_tail"]
+    c["value"] = np.array(obs) + c["value_tail"]
     c["hit"] = (c[[f"par_{t}" for t in range(1, n3 + 1)]] > 0).any(axis=1).astype(float)
     c.loc[c[f"par_{n3}"].isna(), "hit"] = np.nan
     return c

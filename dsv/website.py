@@ -494,10 +494,11 @@ def build(theme: str = None) -> str:
          f"{F('fs_real')} times as much as the second. It overprices late picks and underprices early firsts."),
         ("DynastyProcess's shape", "Too steep",
          f"It makes a first worth about {F('fs_std')} seconds. Mid and late picks are worth much more than that."),
-        ("Early firsts", "Too low",
+        ("Early firsts", "Were too low",
          f"The 2020-2023 first-rounders did {F('r1_gap')}% better than this project's values expected. "
          "Rookie receivers now score sooner than they did in the 2010s, and real drafters pick better than the "
-         "rebuilt draft order. Treat 1.01 to 1.05 as worth more than the table says."),
+         "rebuilt draft order. The values now include the 2022 and 2023 drafts, which moves more value to the top few "
+         "picks. They may still be a little low."),
         ("Ranking rookies from NFL draft pick, position and age", "A little worse than real drafters",
          f"Players taken by real rookie drafts scored {F('taken_adp')} points above replacement per pick over three "
          f"years, against {F('taken_board')} for the model's own board. Drafters know things the NFL pick doesn't: "
@@ -587,10 +588,10 @@ counts each player's whole career, with later seasons counting a bit less.</p>
 <h3 style="margin:46px 0 4px">The same picks as positional finishes</h3>
 <div class="read"><p class="note">Points can feel abstract, so here is the same thing as where the players finished at their position
 each season (QB1, RB8, WR24 and so on). A <b>starter finish</b> means top 12 for quarterbacks and tight ends, top 24 for running
-backs and receivers. Players who never played count as unranked. Same 2010-2021 draft classes as everything above.</p></div>
+backs and receivers. Players who never played count as unranked. This table uses the 2010-2021 drafts, so every player has had at least five seasons.</p></div>
 <div class="scroll"><table id="finish" class="grid4"><thead><tr><th>Pick</th><th>% of a 1.01</th><th>Starter finish as a rookie</th><th>Starter finish in years 1-3</th><th>Ever top 12 at his position</th><th>Ever top 5</th><th>Typical best finish at his position</th><th>Starter seasons, first 10 years</th></tr></thead><tbody></tbody></table></div>
 <div class="read" style="margin-top:18px"><p>This tells much the same story as the points values. The biggest drop is inside the first round, and it's gentle after that.
-Neighbouring picks can swap places, because each one rests on only a dozen drafts.</p></div>
+Neighbouring picks can swap places, because each one rests on only 12 drafts.</p></div>
 <h3 style="margin:40px 0 4px">How each position develops</h3>
 <p class="note">Typical (median) finish at the position for first and second-round picks: as a rookie, best season in years 1 to 3,
 and best season ever. Number of players in brackets.</p>
@@ -598,10 +599,10 @@ and best season ever. Number of players in brackets.</p>
 <h3 style="margin:44px 0 6px">Every pick</h3>
 <p class="note">Points a season: average fantasy points per season in years 1 to 3 (all players, busts included).
 Starter season: chance of at least one season above replacement in years 1 to 3. Position bars show who usually goes there.
-The last column shows the best and worst player taken at that pick in 2010-2021 (rebuilt drafts to 2019, real rookie drafts from 2020; see the note at the end).</p>
+The last column shows the best and worst player taken at that pick in 2010-2023 (rebuilt drafts to 2019, real rookie drafts from 2020; see the note at the end).</p>
 <div class="picks scroll"><table id="picktable"><thead><tr><th>Pick</th><th>% of a 1.01</th><th>Points a season</th><th>Starter season</th><th>Usually</th><th class="hide-s">Best and worst taken here</th></tr></thead><tbody></tbody></table></div>
 <h3 style="margin:44px 0 6px">Hit rate by round and position</h3>
-<p class="note">Share of picks with at least one starter-level season in years 1 to 3, 2010-2021 classes. Number of picks in brackets.</p>
+<p class="note">Share of picks with at least one starter-level season in years 1 to 3, 2010-2023 drafts. Number of picks in brackets.</p>
 <div class="scroll"><table id="hits" class="grid4" style="max-width:640px"><thead><tr><th></th><th>QB</th><th>RB</th><th>WR</th><th>TE</th></tr></thead><tbody></tbody></table></div>
 </section>
 <section id="ages">
@@ -701,7 +702,7 @@ QB line and the others on the age chart.</p>
 <p class="kicker">6 · The test</p>
 <h2>Did it hold up?</h2>
 <p class="why">A chart built from old drafts is only useful if it predicts new ones.</p>
-<p>The values above use the 2010-2021 drafts. For this test they were rebuilt from the 2010-2019 drafts only, then checked on
+<p>The values above use the 2010-2023 drafts. For this test they were rebuilt from the 2010-2019 drafts only, then checked on
 the 2020-2023 drafts, which they had never seen, over those players' first three seasons. Each test pick went to the player real rookie drafts took there
 (MyFantasyLeague ADP, thousands of leagues a year). KeepTradeCut's and DynastyProcess's values are scaled to the same total, so
 only their shape is compared: how much a 3rd is worth next to a 1st. One caveat: their values are today's prices, used here
@@ -714,7 +715,7 @@ to judge older classes, and KeepTradeCut adds extra value to the best piece in a
 goes the other way. The 2020-2023 third round returned {F('r3_real')} points above replacement per pick. This project expected
 {F('r3_ours')}, KeepTradeCut's shape gives {F('r3_ktc')} and DynastyProcess's {F('r3_std')}. In the first round KeepTradeCut is
 furthest off: {F('r1_ktc')} per pick against {F('r1_real')} real. These values miss in the other direction at the top. The first round did
-{F('r1_gap')}% better than expected, so early firsts are underpriced here.</p>
+{F('r1_gap')}% better than expected. That's why the values at the top of this page now include the 2022 and 2023 drafts too.</p>
 <p>An early read on the 2024 and 2025 classes points the same way. Their first-rounders were {F('early_r1_real')} points above
 replacement as rookies, against {F('early_r1_exp')} for 2010-2019 first-rounders.</p>
 </div>
@@ -732,7 +733,8 @@ only {F('same_round')}% of the time. It is the weakest part of the project, and 
 <h3>How it's scored</h3>
 <p class="note">Every season is scored as full PPR with 1.5 points a catch for tight ends and 6-point passing TDs, in a superflex
 lineup (QB, 2 RB, 3 WR, TE, 2 flex, superflex). A player's value is points above the best player nobody started, so a bench season
-counts as zero. The pick values use the 2010-2021 drafts, and every draft counts the same. Counting recent drafts more was tried, and
+counts as zero. The pick values use the 2010-2023 drafts, and every draft counts the same. For 2022 and 2023, seasons that haven't
+been played yet are estimated from how similar players aged. Counting recent drafts more was tried, and
 it made the player-by-player test slightly worse. Most findings don't depend on those details: with 4-point passing TDs, quarterbacks' share of value only drops from
 <span data-f="share_yours"></span>% to <span data-f="share_sf4"></span>%. The settings live in one file, so another format means changing that file and re-running.</p>
 </div></section>

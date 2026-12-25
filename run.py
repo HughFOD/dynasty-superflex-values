@@ -111,7 +111,7 @@ def main():
         hit_roll = hit["smooth"]
         top = o[o["slot"] <= n]
         hits_pos = top.groupby(["round", "position"])["hit"].agg(["mean", "size"]).reset_index()
-        fin = picks.finishes(o, ranks, n)
+        fin = picks.finishes(o[o["draft_year"].isin(settings.CAREER_CLASSES)], ranks, n)
 
         test = evaluate.run(c, adp, dp, teams, bw, ktc, settings.RECENCY)
         summary["test"][teams] = {k: v for k, v in test.items() if k not in ("test_rows",)}

@@ -65,7 +65,7 @@ CSS = r"""
 .side.win h3 .tot{color:var(--accent)}
 .find input{width:100%;font-size:1.05rem;font-weight:500;color:var(--ink);border:2px solid transparent;border-radius:14px;padding:12px 16px 12px 46px;min-height:54px;
 background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M9 1.5v15M1.5 9h15' stroke='%23d40c78' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") 16px center no-repeat}
-@media (prefers-color-scheme:dark){.find input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M9 1.5v15M1.5 9h15' stroke='%23ff5cab' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")}}
+[data-theme=dark] .find input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M9 1.5v15M1.5 9h15' stroke='%23ff5cab' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")}
 .find input::placeholder{color:var(--muted);opacity:1}
 .find input:hover{background-color:var(--hover)}
 .find input:focus{border-color:var(--accent);background-color:var(--page);outline:none}

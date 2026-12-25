@@ -101,16 +101,16 @@ def theme_css(t: dict) -> str:
 
 
 CSS = r"""
-:root{color-scheme:light dark;--qb:#1d6fd1;--rb:#ec4647;--wr:#008a17;--te:#f2a600;
+:root{color-scheme:light;--qb:#1d6fd1;--rb:#ec4647;--wr:#008a17;--te:#f2a600;
 --on-qb:#fff;--on-rb:var(--ink);--on-wr:#fff;--on-te:var(--ink);--on-pick:#fff;--lace:#fff;
 --hover:#ececef;--other:#cfd1d6;--tip:var(--ink);--tip-ink:#fff;--tip-key:#c9ccd2}
-/* dark mode follows the visitor's phone or laptop setting. These are separate colours, not the light ones flipped:
+/* dark mode: starts on the visitor's phone or laptop setting, and the button at the top overrides it (THEME_JS). These are separate colours, not the light ones flipped:
 the four positions were re-checked for colour-blind separation on the dark page, and circles switch to dark lettering */
-@media (prefers-color-scheme:dark){:root{--page:#151515;--ink:#f2f2f3;--muted:#a9abb0;--line:#343437;--soft:#222224;--accent:#ff5cab;--pale:#7b7d84;
+:root[data-theme=dark]{color-scheme:dark;--page:#151515;--ink:#f2f2f3;--muted:#a9abb0;--line:#343437;--soft:#222224;--accent:#ff5cab;--pale:#7b7d84;
 --qb:#4a90e2;--rb:#f0555a;--wr:#12963a;--te:#e5ac2b;
 --on-qb:var(--page);--on-rb:var(--page);--on-wr:var(--page);--on-te:var(--page);--on-pick:var(--page);--lace:var(--page);
---hover:#2d2d30;--other:#55565c;--tip:#2d2d30;--tip-ink:var(--ink);--tip-key:#b9bbc0}.if-light{display:none}}
-@media not all and (prefers-color-scheme:dark){.if-dark{display:none}}
+--hover:#2d2d30;--other:#55565c;--tip:#2d2d30;--tip-ink:var(--ink);--tip-key:#b9bbc0}
+[data-theme=dark] .if-light,:root:not([data-theme=dark]) .if-dark{display:none}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:72px}
 body{margin:0;background:var(--page);color:var(--ink);font:400 17px/1.6 var(--font);-webkit-font-smoothing:antialiased}
@@ -135,8 +135,13 @@ h3{font-size:1.25rem;letter-spacing:-.015em;margin:0 0 8px}
 .lede{font-size:1.06rem;line-height:1.5;color:var(--muted);margin:0 0 14px;max-width:46em}
 .why{font-size:1.2rem;line-height:1.5;margin:0 0 18px}
 header.top{display:flex;justify-content:space-between;gap:16px;font-size:.88rem;padding:6px 0 14px}
-header.top a{display:inline-flex;align-items:center;min-height:44px;color:var(--muted);text-decoration:none}
+header.top a{display:inline-flex;align-items:center;white-space:pre;min-height:44px;color:var(--muted);text-decoration:none}
 header.top a:hover{color:var(--ink);text-decoration:underline}
+header.top span.right{display:flex;align-items:center;gap:20px}
+#theme{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;justify-content:center;padding:0 14px;font-size:.88rem;font-weight:600;color:var(--ink);
+background:var(--soft);border:0;border-radius:22px;cursor:pointer;white-space:nowrap}
+#theme:hover{background:var(--hover)}
+#theme svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* league size stays in reach all the way down; the section links share its line on wide screens */
 .bar{position:sticky;top:0;z-index:15;background:var(--page);display:flex;align-items:center;justify-content:space-between;gap:24px;
@@ -246,7 +251,7 @@ footer{max-width:800px;margin:88px auto 56px;color:var(--muted);font-size:.92rem
 @media (max-width:640px){
 .wrap{padding:0 16px}.bar{margin:0 -16px;padding:4px 16px}
 section{padding-top:84px}#trade{padding-top:20px}#picks{padding-top:64px}
-header.top{padding:0 0 2px}
+header.top{padding:4px 0 6px;align-items:center}header.top span.right{gap:10px}#theme{padding:0;width:44px}#theme .txt,header.top .wide{display:none}
 .lede{font-size:1rem;margin-bottom:8px}.why{font-size:1.1rem}
 .bar .switch{width:100%}.bar .switch span{margin-right:auto}.switch button{padding:0 10px}
 .switch.inline{flex-wrap:wrap;margin-left:-10px}.switch.inline span{flex:0 0 100%;margin:0 0 -4px 10px}
@@ -261,6 +266,28 @@ table.tried,table.tried tbody,table.tried tr,table.tried th,table.tried td{displ
 table.tried th{padding-bottom:4px}table.tried td{border-top:0;padding-top:0}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+"""
+
+# Runs in <head>, before anything is drawn, so a dark page never flashes white first.
+THEME_JS = r"""
+(function(){
+  const root=document.documentElement, device=matchMedia('(prefers-color-scheme:dark)');
+  let saved=null; try{ saved=localStorage.getItem('theme'); }catch(e){}
+  const set=t=>{
+    root.dataset.theme=t; document.querySelector('meta[name=theme-color]').content=t==='dark'?'#151515':'#ffffff';
+    const b=document.getElementById('theme'); if(b) b.setAttribute('aria-label',t==='dark'?'Switch to light mode':'Switch to dark mode');
+  };
+  const now=()=>saved==='dark'||saved==='light'?saved:device.matches?'dark':'light';
+  set(now());
+  device.addEventListener('change',()=>set(now()));
+  document.addEventListener('DOMContentLoaded',()=>{
+    set(now());
+    document.getElementById('theme').addEventListener('click',()=>{
+      saved=now()==='dark'?'light':'dark'; try{ localStorage.setItem('theme',saved); }catch(e){}
+      set(saved);
+    });
+  });
+})();
 """
 
 JS = r"""
@@ -584,7 +611,8 @@ def build(theme: str = None) -> str:
 
     body = f"""
 <div class="wrap">
-<header class="top"><span><a href="https://hughod.com/">Hugh O'Donnell</a></span><span><a href="{REPO}">Code and full write-up on GitHub</a></span></header>
+<header class="top"><span><a href="https://hughod.com/">Hugh O'Donnell</a></span><span class="right"><a href="{REPO}">Code <span class="wide">and full write-up&nbsp;</span>on GitHub</a>
+<button type="button" id="theme"><svg class="if-light" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg><svg class="if-dark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="txt"><span class="if-light">Dark mode</span><span class="if-dark">Light mode</span></span></button></span></header>
 <h1>Superflex dynasty trades and rookie picks</h1>
 <p class="lede">Check a trade with the calculator, then see what each rookie pick has actually been worth, based on what the
 players taken there went on to score.</p>
@@ -817,7 +845,8 @@ KeepTradeCut's superflex, TE-premium values, copied from <a href="https://keeptr
 
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#151515" media="(prefers-color-scheme:dark)">
+<meta name="theme-color" content="#ffffff">
+<script>{THEME_JS}</script>
 <title>Superflex dynasty trades and rookie picks | Hugh O'Donnell</title>
 <meta property="og:title" content="Superflex dynasty trades and rookie picks"><meta property="og:description" content="Superflex dynasty trade calculator, and what every rookie pick has actually returned."><meta property="og:image" content="https://hughod.com/dynasty-superflex-values/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="https://hughod.com/dynasty-superflex-values/"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Superflex dynasty trade calculator, and what every rookie pick has actually returned, tested on drafts it never saw and compared with KeepTradeCut.">

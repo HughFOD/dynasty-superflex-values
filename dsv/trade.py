@@ -42,62 +42,92 @@ def market() -> dict:
 
 
 CSS = r"""
-#trade .sides{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:22px 0 0}
-.side{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 16px 12px;min-width:0}
-.side h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 12px}
-.side h3 .tot{font-variant-numeric:tabular-nums;font-stretch:112%;font-size:1.6rem}
-.side.win{border-color:var(--chalk)}
+/* the beam: every piece is a ball on a seesaw that pivots on a football */
+#trade h2{font-size:clamp(1.35rem,2.4vw,1.7rem);text-align:center;margin:0}
+.beam{margin:14px 0 0}
+.beam svg{display:block;width:100%;height:auto;overflow:visible}
+.beam .arm{transition:transform .55s cubic-bezier(.3,1.5,.5,1)}
+.beam .slot{fill:var(--page);stroke:var(--pale);stroke-width:2;stroke-dasharray:5 5}
+.beam .add{cursor:pointer}
+.beam .add:hover .slot{stroke:var(--accent)}
+.beam .plus{stroke:var(--accent);stroke-width:3;stroke-linecap:round}
+.beam text{font:700 13px var(--font);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.verdict-box{text-align:center;min-height:74px;padding:12px 0 0}
+.verdict-box .say{font-size:clamp(1.6rem,3.6vw,2.5rem);font-weight:800;letter-spacing:-.03em;line-height:1.08;margin:0}
+.verdict-box .sub{color:var(--muted);margin:4px 0 0}
+#trade .sides{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:72px;margin:18px 0 0}
+.side{min-width:0}
+.side h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 10px;font-size:1.1rem}
+.side h3 .tot{font-size:1.7rem;font-weight:800;letter-spacing:-.03em;line-height:1}
+.side.win h3 .tot{color:var(--accent)}
+.find input{width:100%;font-size:1.05rem;font-weight:500;color:var(--ink);border:2px solid transparent;border-radius:14px;padding:12px 16px 12px 46px;min-height:54px;
+background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M9 1.5v15M1.5 9h15' stroke='%23d40c78' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") 16px center no-repeat}
+.find input::placeholder{color:var(--muted);opacity:1}
+.find input:hover{background-color:#ececef}
+.find input:focus{border-color:var(--accent);background-color:var(--page);outline:none}
 .find{position:relative}
-.find input{width:100%;font:500 1rem var(--wide);color:var(--chalk);background:#fff;border:1px solid var(--faint);
-border-radius:8px;padding:10px 12px;min-height:44px}
-.find input::placeholder{color:var(--dust)}
-.find input:focus{border-color:var(--dust);outline:none}
-.opts{--turf:var(--card);position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:var(--card);border:1px solid var(--line);
-border-radius:8px;max-height:300px;overflow:auto;margin:0;padding:4px 0;list-style:none;display:none}
+.opts{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;background:var(--page);border-radius:14px;box-shadow:0 0 0 1px var(--line),0 18px 44px rgba(21,22,26,.16);
+max-height:308px;overflow:auto;margin:0;padding:6px;list-style:none;display:none}
 .opts.open{display:block}
-.opts li{display:flex;gap:10px;align-items:baseline;padding:8px 12px;cursor:pointer;font-size:.95rem}
-.opts li[aria-selected=true],.opts li:hover{background:var(--panel)}
-.opts li .v{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700}
-.opts li .m{color:var(--dust);font-size:.82rem;white-space:nowrap}
-.opts .hd{color:var(--faint);font-size:.85rem;cursor:default}
+.opts li{display:flex;gap:12px;align-items:center;min-height:46px;padding:6px 12px;border-radius:9px;cursor:pointer;font-weight:600;line-height:1.3}
+.opts li[aria-selected=true],.opts li:hover{background:var(--soft)}
+.opts li .v{margin-left:auto;font-weight:700}
+.opts li .m{color:var(--muted);font-size:.88rem;font-weight:400;white-space:nowrap}
+.opts .hd{color:var(--muted);font-weight:400;cursor:default}
 .opts .hd:hover{background:none}
-.tag{display:inline-block;min-width:26px;text-align:center;font:700 .72rem var(--wide);border-radius:4px;padding:2px 4px;color:#fff}
-.assets{list-style:none;margin:12px 0 0;padding:0}
-.assets li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.tag{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:50%;font:800 13px/1 var(--font);letter-spacing:-.01em;color:#fff}
+.tag.dk{color:var(--ink)}
+.assets{list-style:none;margin:8px 0 0;padding:0}
+.assets li{display:flex;align-items:center;gap:12px;padding:8px 0;min-height:60px}
+.assets li+li{border-top:1px solid var(--line)}
 .assets li .nm{min-width:0;flex:1}
-.assets li .nm b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.assets li .nm small{color:var(--dust);font-size:.82rem}
-.assets li .v{font-variant-numeric:tabular-nums;font-weight:700;font-stretch:112%}
-.assets li button{background:none;border:0;color:var(--faint);font-size:1.3rem;line-height:1;cursor:pointer;
-min-width:36px;min-height:36px;border-radius:6px}
-.assets li button:hover{color:var(--chalk);background:var(--turf)}
-.assets .empty{color:var(--dust);font-size:.92rem;border-top:0}
-.side .adj{color:var(--dust);font-size:.82rem;margin:8px 0 0;min-height:1.2em;font-variant-numeric:tabular-nums}
-.verdict-box{margin:22px 0 0;padding:18px 16px;background:var(--card);border:1px solid var(--line);border-radius:10px}
-.verdict-box .say{font-size:clamp(1.3rem,2.6vw,1.8rem);font-weight:800;font-stretch:125%;line-height:1.1;margin:0 0 6px}
-.verdict-box .sub{color:var(--dust);margin:0 0 12px}
-.scale{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--panel)}
-.scale span{display:block;height:100%;transition:width .2s}
-.scale .a{background:var(--chalk)}.scale .b{background:var(--dust);opacity:.45}
-.trade-tools{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
-.trade-tools button{font:600 .85rem var(--wide);color:var(--dust);background:transparent;border:1px solid var(--line);border-radius:999px;
-padding:6px 14px;cursor:pointer;min-height:36px}
-.trade-tools button:hover{color:var(--chalk);border-color:var(--dust)}
-.evens{margin:0 0 14px}
-.evens .lab{color:var(--dust);font-size:.9rem;margin:0 0 8px}
-.evens .chips{display:flex;flex-wrap:wrap;gap:8px}
-.evens button{display:flex;align-items:center;gap:8px;font:600 .9rem var(--wide);color:var(--chalk);background:var(--panel);
-border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 8px;cursor:pointer;min-height:44px;text-align:left}
-.evens button:hover{border-color:var(--dust)}
-.evens button .v{color:var(--dust);font-variant-numeric:tabular-nums;font-weight:600}
-@media (max-width:760px){#trade .sides{grid-template-columns:1fr}.evens button{flex:1 1 100%;justify-content:flex-start}.evens button .v{margin-left:auto}}
+.assets li .nm b{display:block;font-weight:700;line-height:1.25}
+.assets li .nm small{color:var(--muted);font-size:.86rem;line-height:1.3;display:block}
+.assets li .v{font-weight:700}
+.assets li button{background:none;border:0;color:var(--muted);font-size:1.5rem;line-height:1;cursor:pointer;width:44px;height:44px;margin-right:-12px;border-radius:12px;flex:none}
+.assets li button:hover{color:var(--accent);background:var(--soft)}
+.assets li.empty{color:var(--muted);font-size:.94rem;line-height:1.4;padding:6px 0 0 2px;min-height:0;display:block}
+.side .adj{color:var(--muted);font-size:.88rem;line-height:1.35;margin:4px 0 0}
+.side .adj:empty{display:none}
+.evens{margin:22px 0 0}
+.evens .lab{font-weight:700;margin:0 0 10px}
+.evens .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.evens button{display:flex;align-items:center;gap:10px;font-size:1rem;font-weight:600;color:var(--ink);background:var(--soft);border:0;border-radius:14px;padding:8px 16px 8px 10px;
+cursor:pointer;min-height:52px;text-align:left;line-height:1.2;min-width:0}
+.evens button .nn{min-width:0}
+.evens button:hover{background:#ececef}
+.evens button .v{margin-left:auto;color:var(--muted);font-weight:500}
+.trade-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:0 28px;margin:18px 0 0}
+.trade-tools button{font-weight:600;font-size:.95rem;color:var(--ink);background:none;border:0;padding:0 4px;cursor:pointer;min-height:44px;
+text-decoration:underline;text-decoration-color:var(--pale);text-decoration-thickness:1px;text-underline-offset:5px}
+.trade-tools button:hover{text-decoration-color:var(--accent);text-decoration-thickness:2px}
+.trade-notes{max-width:800px;margin:26px auto 0}
+.trade-notes details{margin-top:16px}
+@media (max-width:640px){
+#trade .sides{gap:16px;margin-top:20px}
+.beam{margin-top:10px}.verdict-box{min-height:62px;padding-top:8px}
+.side h3{font-size:1rem;margin-bottom:8px}.side h3 .tot{font-size:1.35rem}
+.find{position:static}.opts{top:auto;margin-top:6px}
+.find input{font-size:1rem;padding:10px 6px 10px 36px;min-height:50px;background-position:12px center;background-size:15px}
+.assets li{display:grid;grid-template-columns:28px minmax(0,1fr) 44px;gap:6px 8px;padding:10px 0}
+.assets li .tag{grid-column:1;grid-row:2;width:28px;height:28px}
+.assets li .nm{grid-column:1/3;grid-row:1}
+.assets li .v{grid-column:2;grid-row:2}
+.assets li button{grid-column:3;grid-row:1/3;margin-right:-8px}
+.evens .chips{grid-template-columns:1fr 1fr}
+.evens button{flex-wrap:wrap;gap:0 8px;padding:9px 10px;align-content:center}
+.evens button .tag{grid-row:1/3}
+.evens button{display:grid;grid-template-columns:32px minmax(0,1fr)}
+.evens button .v{margin:0;grid-column:2;font-size:.9rem}
+.trade-tools{gap:0 18px}
+}
 """
 
 
 def html(has_players: bool) -> str:
     mk = market()
     what = "players and rookie picks" if has_players else "rookie picks"
-    ph = "Add a player or pick" if has_players else "Add a pick"
+    ph = "Player or pick" if has_players else "Add a pick"
     side = lambda k, name: f"""<div class="side" data-side="{k}">
 <h3><span>{name}</span><span class="tot num" data-tot="{k}">0</span></h3>
 <div class="find"><input type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="opts{k}"
@@ -107,29 +137,31 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
     players_note = (
         "Players are ranked by an AI review of their role, efficiency, age, health, trade market and scoring in this format "
         "(10 teams, superflex, 6-point passing TDs, 1.5 points a catch for tight ends). It's an opinion, so it can't be tested "
-        "on past seasons. Rankings are from 23 December 2026. Each place on the list gets the price KeepTradeCut's superflex list had at that "
+        "on past seasons. Rankings are from 23 December 2026. " if has_players else "")
+    price_note = (
+        "Each place on the list gets the price KeepTradeCut's superflex list had at that "
         "place on 30 November 2026. " if has_players else "")
     return f"""
-<section id="trade" style="padding-top:48px">
-<div class="read">
-<p class="kicker">1 · Trade calculator</p>
+<section id="trade">
 <h2>Who wins the trade?</h2>
-<p class="why">Add {what} to each side. Type a name, a pick like 1.04, or a future pick like 2028 1st.
-Values run from 0 to about 10,000, where 10,000 is the most valuable player in dynasty.</p>
-</div>
-<div class="sides">{side("a", "Side A gets")}{side("b", "Side B gets")}</div>
+<div class="beam" aria-hidden="true"><svg id="tbeam"></svg></div>
 <div class="verdict-box" aria-live="polite">
 <p class="say" id="tsay">Add something to each side.</p>
 <p class="sub" id="tsub"></p>
-<div class="evens" id="tevens" hidden><p class="lab" id="tevens-lab"></p><div class="chips" id="tevens-list"></div></div>
-<div class="scale" aria-hidden="true"><span class="a" id="tbar-a" style="width:50%"></span><span class="b" id="tbar-b" style="width:50%"></span></div>
-<div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
 </div>
-<div class="read" style="margin-top:22px">
-<p class="note">{players_note}Picks are market prices: what managers pay for them. The next section shows what picks went on to produce,
+<div class="sides">{side("a", "Side A gets")}{side("b", "Side B gets")}</div>
+<div class="evens" id="tevens" hidden><p class="lab" id="tevens-lab"></p><div class="chips" id="tevens-list"></div></div>
+<div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
+<div class="trade-notes">
+<p>Add {what} to each side. Type a name, a pick like 1.04, or a future pick like 2028 1st.
+Values run from 0 to about 10,000, where 10,000 is the most valuable player in dynasty. A gap under 5% is even.</p>
+<p class="note">{players_note}</p>
+<details><summary>Where the values come from</summary><div>
+<p class="note">{price_note}Picks are market prices: what managers pay for them. The next section shows what picks went on to produce,
 which is a different question, so the two won't match.</p>
 <p class="note">Several average players don't add up to a star, so a side with more than one piece counts for less than its plain sum.
-A gap under 5% is even.</p>
+The balls on the beam show this: a bigger ball is a more valuable piece.</p>
+</div></details>
 </div>
 </section>"""
 
@@ -174,8 +206,9 @@ function search(q){
   hits.sort((x,y)=>(norm(x.name).startsWith(q)?0:1)-(norm(y.name).startsWith(q)?0:1) || y.v-x.v);
   return hits.slice(0,30);
 }
+const DARK={RB:1,TE:1};  // dark lettering on the two lighter position colours
 function tagHTML(a){
-  return a.pos ? `<span class="tag" style="background:${COL[a.pos]}">${a.pos}</span>` : `<span class="tag" style="background:var(--dust)">PK</span>`;
+  return a.pos ? `<span class="tag${DARK[a.pos]?' dk':''}" style="background:${COL[a.pos]}">${a.pos}</span>` : `<span class="tag" style="background:var(--ink)">PK</span>`;
 }
 function fmt(v){ return Math.round(v).toLocaleString('en-US'); }
 // a side's value as a package: three average players don't add up to a star
@@ -188,6 +221,52 @@ function evenUps(short, target){
     .filter(x=>x.d<=0.10).sort((x,y)=>Math.abs(x.d)-Math.abs(y.d));
   const players=fits.filter(x=>x.a.kind==='player').slice(0,4), picks=fits.filter(x=>x.a.kind==='pick').slice(0,2);
   return [...players,...picks].sort((x,y)=>Math.abs(x.d)-Math.abs(y.d));
+}
+// Ball radius goes with value, so ball area goes with value squared. A side's package value is the root of its summed
+// squares, so whichever side has more ball on the beam is the side that wins.
+let ARM=null, ARMW=0;
+function drawBeam(tot){
+  const svg=document.getElementById('tbeam'), W=Math.max(280,svg.parentNode.clientWidth), small=W<640;
+  const rmax=small?48:70, fx=small?26:34, fy=small?14:19, H=2*rmax+fy*2+9, gy=H-3, cx=W/2, by=gy-2*fy-3, half=W/2-3;
+  if(!ARM||ARMW!==W){
+    svg.innerHTML=''; svg.setAttribute('viewBox',`0 0 ${W} ${H}`); ARMW=W;
+    el('line',{x1:cx-half*.36,x2:cx+half*.36,y1:gy,y2:gy,stroke:'var(--line)','stroke-width':3,'stroke-linecap':'round'},svg);
+    const ball=el('g',{transform:`translate(${cx} ${gy-fy-1})`},svg);
+    el('path',{d:`M${-fx} 0C${-fx*.55} ${-fy*1.33} ${fx*.55} ${-fy*1.33} ${fx} 0C${fx*.55} ${fy*1.33} ${-fx*.55} ${fy*1.33} ${-fx} 0Z`,fill:'var(--accent)'},ball);
+    const w=fx*.36; let d=`M${-w} 0H${w}`; for(const t of [-.8,-.27,.27,.8]) d+=`M${w*t} ${-fy*.24}V${fy*.24}`;
+    el('path',{d,stroke:'#fff','stroke-width':small?1.8:2.2,'stroke-linecap':'round'},ball);
+    ARM=el('g',{class:'arm'},svg); ARM.style.transformOrigin=`${cx}px ${by}px`;
+  }
+  ARM.innerHTML='';
+  el('line',{x1:cx-half,x2:cx+half,y1:by,y2:by,stroke:'var(--ink)','stroke-width':6,'stroke-linecap':'round'},ARM);
+  const gap=small?3:5, room=half-(small?14:40), items={};
+  let k=1;
+  for(const s of ['a','b']){
+    items[s]=TRADE[s].map(id=>ASSETS[id]).sort((x,y)=>s==='a'?y.v-x.v:x.v-y.v);
+    const need=items[s].reduce((n,a)=>n+2*rmax*a.v/10000,0), free=room-gap*Math.max(0,items[s].length-1);
+    if(need>free) k=Math.min(k,free/need);
+  }
+  for(const s of ['a','b']){
+    const mid=cx+(s==='a'?-1:1)*half*.54;
+    if(!items[s].length){
+      const r=small?32:44, g=el('g',{class:'add'},ARM), y=by-4-r;
+      el('circle',{cx:mid,cy:y,r,class:'slot'},g); el('path',{d:`M${mid-8} ${y}H${mid+8}M${mid} ${y-8}V${y+8}`,class:'plus'},g);
+      g.addEventListener('click',()=>document.querySelector(`.side[data-side="${s}"] input`).focus()); continue;
+    }
+    const rs=items[s].map(a=>Math.max(2.5,rmax*k*a.v/10000)), w=rs.reduce((n,r)=>n+2*r,0)+gap*(rs.length-1);
+    let x=Math.min(Math.max(mid-w/2, s==='a'?cx-half:cx+half-room), (s==='a'?cx-half+room:cx+half)-w);
+    items[s].forEach((a,i)=>{
+      const r=rs[i], y=by-3-r;
+      el('circle',{cx:x+r,cy:y,r,fill:a.pos?COL[a.pos]:'var(--ink)'},ARM);
+      const last=a.kind==='pick'?(a.name.split(' ').length===2?a.name.split(' ')[1]:a.name.split(' ')[0]):a.name.replace(/ (Jr\.?|Sr\.?|I{2,3}|IV)$/,'').replace(/ (St\.) /,' $1\u00a0').split(' ').pop();
+      const lab=last.length*7.6<2*r-10?last:(r>=11.5?(a.pos||'PK'):'');
+      if(lab) el('text',{x:x+r,y,fill:DARK[a.pos]?'var(--ink)':'#fff'},ARM).textContent=lab;
+      x+=2*r+gap;
+    });
+  }
+  // the heavy end stops just short of the ground
+  const m=Math.max(tot.a,tot.b), lean=m?(tot.b-tot.a)/m:0, most=Math.asin((2*fy-3)/half)*180/Math.PI;
+  ARM.style.transform=`rotate(${(lean*most).toFixed(2)}deg)`;
 }
 function drawTrade(){
   rebuildAssets();
@@ -208,9 +287,8 @@ function drawTrade(){
     sd.querySelector('[data-tot]').textContent=fmt(tot[k]);
     sd.querySelector('[data-adj]').textContent = items.length>1 ? `Sum ${fmt(raw[k])}, as a package ${fmt(tot[k])}` : '';
   });
-  const A=tot.a, B=tot.b, say=document.getElementById('tsay'), sub=document.getElementById('tsub'), sum=A+B;
-  document.getElementById('tbar-a').style.width=(sum?100*A/sum:50)+'%';
-  document.getElementById('tbar-b').style.width=(sum?100*B/sum:50)+'%';
+  const A=tot.a, B=tot.b, say=document.getElementById('tsay'), sub=document.getElementById('tsub');
+  drawBeam(tot);
   document.querySelectorAll('#trade .side').forEach(sd=>sd.classList.remove('win'));
   sub.textContent='';
   const evBox=document.getElementById('tevens'), evList=document.getElementById('tevens-list'); evBox.hidden=true; evList.innerHTML='';

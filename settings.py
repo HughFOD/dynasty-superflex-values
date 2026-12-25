@@ -37,6 +37,7 @@ STANDARD_SCORING = {**SCORING, "pass_td": 4, "rec_te": 1.0}
 SEASONS_TESTED = 3     # seasons 1-3: what the honest test checks
 SEASONS_VALUED = 5     # seasons 1-5 for the pick values themselves (observed for the older classes)
 LONG_RUN_TO = 10       # seasons 6-10 projected from the age curves
+RECENCY = 1.0          # 1.0 = every draft class counts the same. Below 1, older classes count less (tried: backtest/ found it didn't help)
 DISCOUNT = 0.85        # a season n years out counts 0.85^n as much (later seasons are less certain)
 
 # Honest test: everything is chosen on the older classes; the newer ones are only used to check.
@@ -48,7 +49,8 @@ EARLY_CLASSES = [2024, 2025]              # too new for a full test; shown as an
 # test above still uses TRAIN_CLASSES only. A backtest (backtest/pick_value_backtest.md) found the shape
 # holds when the newer classes are added; it adds a class each year as one reaches five seasons.
 FIRST_SEASON, LAST_FULL_SEASON = 2010, 2025
-CHART_CLASSES = list(range(2010, LAST_FULL_SEASON - SEASONS_VALUED + 2))   # 2010-2021
+CHART_CLASSES = list(range(2010, LAST_FULL_SEASON - SEASONS_TESTED + 2))   # 2010-2023
+CAREER_CLASSES = list(range(2010, LAST_FULL_SEASON - SEASONS_VALUED + 2))  # 2010-2021: old enough for "best finish ever"
 ADP_FROM = 2020                           # first class with usable rookie ADP
 
 # Player values (players already in the NFL): what similar players went on to score over the next

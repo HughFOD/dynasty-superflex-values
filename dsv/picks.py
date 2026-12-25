@@ -38,7 +38,8 @@ def add_values(c: pd.DataFrame, curves: dict, repl_avg: dict) -> pd.DataFrame:
     """par3: points above replacement over seasons 1-3 (what the test checks).
     pts3: average fantasy points per season over seasons 1-3.
     value: discounted points above replacement, seasons 1-5 as played plus 6-10 projected from the
-    player's level in seasons 4-5 and the age curve for his position. Empty if 5 seasons aren't in."""
+    player's level in seasons 4-5 and the age curve for his position. A class with only 3 or 4 seasons in
+    is projected from there instead. Empty if 3 seasons aren't in."""
     c = c.copy()
     n3 = settings.SEASONS_TESTED
     c["par3"] = c[[f"par_{t}" for t in range(1, n3 + 1)]].sum(axis=1, min_count=n3)
@@ -46,20 +47,31 @@ def add_values(c: pd.DataFrame, curves: dict, repl_avg: dict) -> pd.DataFrame:
     c.loc[c[f"pts_{n3}"].isna(), "pts3"] = np.nan
     d = settings.DISCOUNT
     n5 = settings.SEASONS_VALUED
-    obs = sum(c[f"par_{t}"] * d ** (t - 1) for t in range(1, n5 + 1))
-    tail = []
+    obs, tail = [], []
     for _, r in c.iterrows():
-        if np.isnan(r[f"pts_{n5}"]) or np.isnan(r["rookie_age"]):
+        k = sum(not np.isnan(r[f"pts_{t}"]) for t in range(1, n5 + 1))     # seasons in so far, 5 at most
+        if k < n3 or np.isnan(r["rookie_age"]):
+            obs.append(np.nan)
             tail.append(np.nan)
             continue
-        level = (r[f"pts_{n5 - 1}"] + r[f"pts_{n5}"]) / 2
-        proj = ages.project(level, r["rookie_age"] + n5 - 1, r["position"], settings.LONG_RUN_TO - n5, curves)
-        tail.append(sum(max(0.0, p - repl_avg[r["position"]]) * d ** (n5 + i) for i, p in enumerate(proj)))
+        level = (r[f"pts_{k - 1}"] + r[f"pts_{k}"]) / 2
+        proj = ages.project(level, r["rookie_age"] + k - 1, r["position"], settings.LONG_RUN_TO - k, curves)
+        later = [max(0.0, p - repl_avg[r["position"]]) * d ** (k + i) for i, p in enumerate(proj)]
+        obs.append(sum(r[f"par_{t}"] * d ** (t - 1) for t in range(1, k + 1)) + sum(later[:n5 - k]))
+        tail.append(sum(later[n5 - k:]))
     c["value_tail"] = tail
-    c["value"] = obs + c["value_tail"]
+    c["value"] = np.array(obs) + c["value_tail"]
     c["hit"] = (c[[f"par_{t}" for t in range(1, n3 + 1)]] > 0).any(axis=1).astype(float)
     c.loc[c[f"par_{n3}"].isna(), "hit"] = np.nan
     return c
+
+
+def class_weights(years, recency: float = 1.0) -> np.ndarray:
+    """Recent draft classes count more: each year back from the newest class multiplies a player's
+    weight by `recency` (1.0 = every class counts the same). Rookies score sooner than they did ten
+    years ago, so the newest classes say the most about the next one."""
+    y = np.asarray(years, dtype=float)
+    return recency ** (np.nanmax(y) - y) if len(y) else y
 
 
 class Board:
@@ -68,8 +80,8 @@ class Board:
     near the same pick and at a similar age most. `bw_pick` is in log-pick units (0.35 is roughly
     'within 40% of the same pick number'), `bw_age` in years."""
 
-    def __init__(self, bw_pick: float = 0.35, bw_age: float = 1.0, target: str = "value"):
-        self.bw_pick, self.bw_age, self.target = bw_pick, bw_age, target
+    def __init__(self, bw_pick: float = 0.35, bw_age: float = 1.0, target: str = "value", recency: float = 1.0):
+        self.bw_pick, self.bw_age, self.target, self.recency = bw_pick, bw_age, target, recency
 
     def fit(self, c: pd.DataFrame):
         self.train = c.dropna(subset=[self.target, "rookie_age"])
@@ -86,6 +98,7 @@ class Board:
             age = c.loc[m, "rookie_age"].fillna(tr["rookie_age"].median()).to_numpy()[:, None]
             w = np.exp(-0.5 * ((lp - np.log(tr["nfl_pick"].to_numpy())) / self.bw_pick) ** 2
                        - 0.5 * ((age - tr["rookie_age"].to_numpy()) / self.bw_age) ** 2)
+            w = w * class_weights(tr["draft_year"], self.recency)[None, :]
             out[m] = (w * tr[self.target].to_numpy()).sum(1) / np.maximum(w.sum(1), 1e-12)
         return out
 
@@ -148,16 +161,56 @@ def curve_fit(raw: np.ndarray) -> np.ndarray:
     return best[1]
 
 
-def chart(ordered: pd.DataFrame, teams: int, col: str = "value") -> pd.DataFrame:
+def chart(ordered: pd.DataFrame, teams: int, col: str = "value", recency: float = 1.0) -> pd.DataFrame:
     """Average of `col` at each slot over the classes ("raw"), and a smooth falling curve through them
     ("smooth"). With ~10 classes single picks are noisy: one star at 2.07 shouldn't make 2.07 worth more
     than 2.01."""
     n = teams * settings.ROOKIE_ROUNDS
     o = ordered[ordered["slot"] <= n]
-    raw = o.groupby("slot")[col].mean().reindex(range(1, n + 1)).to_numpy()
+    o = o[o[col].notna()].assign(_w=class_weights(o.loc[o[col].notna(), "draft_year"], recency))
+    raw = ((o[col] * o["_w"]).groupby(o["slot"]).sum() / o.groupby("slot")["_w"].sum()).reindex(range(1, n + 1)).to_numpy()
     return pd.DataFrame({"slot": range(1, n + 1), "raw": raw, "smooth": curve_fit(raw)})
 
 
 def label(slot: int, teams: int) -> str:
     r, k = divmod(slot - 1, teams)
     return f"{r + 1}.{k + 1:02d}"
+
+
+STARTER_RANK = {"QB": 12, "RB": 24, "WR": 24, "TE": 12}   # "a starter season": QB1/TE1, top-24 RB/WR
+KEY_PICKS = [1, 3, 5, "last1", "first2", "mid2", "first3", "first4"]
+
+
+def finishes(o: pd.DataFrame, ranks: pd.Series, n: int, last_full: int = settings.LAST_FULL_SEASON) -> dict:
+    """The same board described by where players finished at their position each season, not points.
+
+    ranks: finish at the position (1 = best), indexed by (player_id, season). A season he didn't play
+    counts as unranked. For each pick (smoothed over the 5 picks around it, like the position shares):
+    share who were a starter as a rookie, share with a starter season in years 1-3, share who ever
+    finished top 12 / top 5 at the position, the typical (median) best finish, and starter seasons so far.
+    Also, by round and position: median rookie finish, best finish in years 1-3, and best finish ever."""
+    o = o[o["slot"] <= n].copy()
+    for t in range(1, settings.LONG_RUN_TO + 1):
+        yr = o["draft_year"] + t - 1
+        o[f"rk_{t}"] = [ranks.get((g, y), 999.0) if y <= last_full else np.nan for g, y in zip(o["gsis_id"], yr)]
+    allr = o[[f"rk_{t}" for t in range(1, settings.LONG_RUN_TO + 1)]]
+    o["rookie"] = o["rk_1"]
+    o["best3"] = o[["rk_1", "rk_2", "rk_3"]].min(axis=1)
+    o["best"] = allr.min(axis=1)
+    cut = o["position"].map(STARTER_RANK)
+    o["start_rookie"] = (o["rookie"] <= cut).astype(float)
+    o["start_3"] = (o["best3"] <= cut).astype(float)
+    o["top12"] = (o["best"] <= 12).astype(float)
+    o["top5"] = (o["best"] <= 5).astype(float)
+    o["start_seasons"] = allr.le(cut, axis=0).sum(axis=1)
+    g = o.groupby("slot")
+    roll = lambda x: x.reindex(range(1, n + 1)).rolling(5, center=True, min_periods=1).mean().round(3).tolist()
+    per_pick = {k: roll(g[k].mean()) for k in ("start_rookie", "start_3", "top12", "top5", "start_seasons")}
+    per_pick["best_median"] = roll(g["best"].median())
+    o["round"] = (o["slot"] - 1) // (n // settings.ROOKIE_ROUNDS) + 1
+    by_pos = (o.groupby(["round", "position"])
+               .agg(n=("slot", "size"), rookie=("rookie", "median"), best3=("best3", "median"),
+                    best=("best", "median"), start_rookie=("start_rookie", "mean"), start_3=("start_3", "mean"),
+                    top5=("top5", "mean"))
+               .reset_index().round(3).to_dict("records"))
+    return {"per_pick": per_pick, "by_pos": by_pos}

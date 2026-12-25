@@ -43,16 +43,16 @@ def market() -> dict:
 
 CSS = r"""
 #trade .sides{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:22px 0 0}
-.side{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 16px 12px;min-width:0}
+.side{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 16px 12px;min-width:0}
 .side h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 12px}
 .side h3 .tot{font-variant-numeric:tabular-nums;font-stretch:112%;font-size:1.6rem}
 .side.win{border-color:var(--chalk)}
 .find{position:relative}
-.find input{width:100%;font:500 1rem var(--wide);color:var(--chalk);background:var(--turf);border:1px solid var(--line);
+.find input{width:100%;font:500 1rem var(--wide);color:var(--chalk);background:#fff;border:1px solid var(--faint);
 border-radius:8px;padding:10px 12px;min-height:44px}
-.find input::placeholder{color:var(--faint)}
+.find input::placeholder{color:var(--dust)}
 .find input:focus{border-color:var(--dust);outline:none}
-.opts{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:#0f1113;border:1px solid var(--line);
+.opts{--turf:var(--card);position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;background:var(--card);border:1px solid var(--line);
 border-radius:8px;max-height:300px;overflow:auto;margin:0;padding:4px 0;list-style:none;display:none}
 .opts.open{display:block}
 .opts li{display:flex;gap:10px;align-items:baseline;padding:8px 12px;cursor:pointer;font-size:.95rem}
@@ -61,7 +61,7 @@ border-radius:8px;max-height:300px;overflow:auto;margin:0;padding:4px 0;list-sty
 .opts li .m{color:var(--dust);font-size:.82rem;white-space:nowrap}
 .opts .hd{color:var(--faint);font-size:.85rem;cursor:default}
 .opts .hd:hover{background:none}
-.tag{display:inline-block;min-width:26px;text-align:center;font:700 .72rem var(--wide);border-radius:4px;padding:2px 4px;color:var(--turf)}
+.tag{display:inline-block;min-width:26px;text-align:center;font:700 .72rem var(--wide);border-radius:4px;padding:2px 4px;color:#fff}
 .assets{list-style:none;margin:12px 0 0;padding:0}
 .assets li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .assets li .nm{min-width:0;flex:1}
@@ -71,9 +71,9 @@ border-radius:8px;max-height:300px;overflow:auto;margin:0;padding:4px 0;list-sty
 .assets li button{background:none;border:0;color:var(--faint);font-size:1.3rem;line-height:1;cursor:pointer;
 min-width:36px;min-height:36px;border-radius:6px}
 .assets li button:hover{color:var(--chalk);background:var(--turf)}
-.assets .empty{color:var(--faint);font-size:.92rem;border-top:0}
+.assets .empty{color:var(--dust);font-size:.92rem;border-top:0}
 .side .adj{color:var(--dust);font-size:.82rem;margin:8px 0 0;min-height:1.2em;font-variant-numeric:tabular-nums}
-.verdict-box{margin:22px 0 0;padding:18px 0 0;border-top:1px solid var(--line)}
+.verdict-box{margin:22px 0 0;padding:18px 16px;background:var(--card);border:1px solid var(--line);border-radius:10px}
 .verdict-box .say{font-size:clamp(1.3rem,2.6vw,1.8rem);font-weight:800;font-stretch:125%;line-height:1.1;margin:0 0 6px}
 .verdict-box .sub{color:var(--dust);margin:0 0 12px}
 .scale{display:flex;height:14px;border-radius:4px;overflow:hidden;background:var(--panel)}
@@ -104,20 +104,18 @@ def html(has_players: bool) -> str:
 autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add a player or pick">
 <ul class="opts" id="opts{k}" role="listbox"></ul></div>
 <ul class="assets"></ul><p class="adj" data-adj="{k}"></p></div>"""
-    src = (f'<a href="https://github.com/dynastyprocess/data">DynastyProcess</a> superflex values'
-           f'{" from " + mk["date"] if mk.get("date") else ""}')
     players_note = (
-        "Players are in the order of an expert-panel ranking made for this league (10 teams, superflex, 6-point passing "
-        "TDs, tight ends 1.5 a catch), built from underlying stats: role, efficiency, age and health, the trade market "
-        "and this scoring. Each player gets the value held by that place on KeepTradeCut's superflex scale (saved "
-        "2026-11-30), so values fall off the way KTC's do. The market-based version is kept in "
-        "output/league_players_market.csv. " if has_players else "")
+        "Players are ranked by an AI review of their role, efficiency, age, health, trade market and scoring in this format "
+        "(10 teams, superflex, 6-point passing TDs, 1.5 points a catch for tight ends). It's an opinion, so it can't be tested "
+        "on past seasons. Rankings are from 23 December 2026. Each place on the list gets the price KeepTradeCut's superflex list had at that "
+        "place on 30 November 2026. " if has_players else "")
     return f"""
-<section id="trade">
+<section id="trade" style="padding-top:48px">
 <div class="read">
-<h2>Trade calculator</h2>
-<p>Put {what} on each side. Values are on a 0-10,000 market scale like KeepTradeCut's. Type a name,
-a pick like 1.04, or a future pick like 2028 1st.</p>
+<p class="kicker">1 · Trade calculator</p>
+<h2>Who wins the trade?</h2>
+<p class="why">Add {what} to each side. Type a name, a pick like 1.04, or a future pick like 2028 1st.
+Values run from 0 to about 10,000, where 10,000 is the most valuable player in dynasty.</p>
 </div>
 <div class="sides">{side("a", "Side A gets")}{side("b", "Side B gets")}</div>
 <div class="verdict-box" aria-live="polite">
@@ -128,11 +126,10 @@ a pick like 1.04, or a future pick like 2028 1st.</p>
 <div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
 </div>
 <div class="read" style="margin-top:22px">
-<p class="note">{players_note}Picks are market prices too: early, mid and late in each round, with each 2027 slot
-read off a smooth line through those. (The pick values higher up this page come out much flatter, because they
-measure what players taken there went on to score. The calculator follows the market, since that's who you're
-trading with.) When a trade is uneven, the calculator lists players and picks that would even it; tap one to add it. A side is valued as a package, so two average players don't add up to a star (the "package" line on
-each side). Treat a gap under 5% as even.</p>
+<p class="note">{players_note}Picks are market prices: what managers pay for them. The next section shows what picks went on to produce,
+which is a different question, so the two won't match.</p>
+<p class="note">Several average players don't add up to a star, so a side with more than one piece counts for less than its plain sum.
+A gap under 5% is even.</p>
 </div>
 </section>"""
 
@@ -225,7 +222,7 @@ function drawTrade(){
     else {
       say.textContent=`Side ${w.toUpperCase()} wins by ${fmt(gap)}.`;
       document.querySelector(`#trade .side[data-side="${w}"]`).classList.add('win');
-      sub.textContent=`Side ${w.toUpperCase()} gets ${Math.round(p)}% more.`;
+      sub.textContent=`Side ${w.toUpperCase()} gets ${Math.round(100*gap/Math.min(A,B))}% more.`;
       const ev=evenUps(l, Math.max(A,B));
       if(ev.length){
         evBox.hidden=false; document.getElementById('tevens-lab').textContent=`To even it up, add one of these to Side ${l.toUpperCase()}:`;

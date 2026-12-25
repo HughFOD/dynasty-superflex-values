@@ -16,7 +16,13 @@ The project answers three questions for one league format:
 
 ## Trade calculator
 
-The page has a trade calculator. Put players and rookie picks on each side and it shows which side gets more, on the pick scale (1.01 = 100). 2027 picks use their exact slot. 2028 and 2029 picks are early, mid or late averages of their round, discounted 85% a year. Players come from `output/league_players.csv` (my league's rostered players without their fantasy teams, made by the `league/` scripts, valued for 10 teams). Without that file the calculator works with picks only. The code is in [`dsv/trade.py`](dsv/trade.py). A trade is saved in the page link, so it can be shared.
+The page opens with a trade calculator. Put players and rookie picks on each side and it shows which side gets more, on a 0-10,000 scale. When a trade is uneven it lists players and picks that would even it.
+
+- **Players** are in the order of an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026). It's a judgment, so it can't be tested on past seasons. Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026.
+- **Picks** are market prices. They won't match the pick values below, which measure what players taken there went on to score.
+- **Packages:** a side counts as the square root of the sum of squared values, so several average players don't add up to a star.
+
+The player list is `output/league_players.csv` (names only, no fantasy teams); a version ranked by the market is in `output/league_players_market.csv`. The code is in [`dsv/trade.py`](dsv/trade.py). A trade is saved in the page link, so it can be shared.
 
 ## League settings
 
@@ -35,7 +41,9 @@ All free:
 - **[MyFantasyLeague](https://api.myfantasyleague.com/2024/export?TYPE=adp&IS_KEEPER=R&JSON=1):** rookie-only draft ADP, 2020-2025, about 3,400-3,900 real drafts a year ([`data/mfl_rookie_adp.csv`](data/mfl_rookie_adp.csv)). Before 2020 MFL has 25 or fewer rookie drafts a year, too few to use. It doesn't split superflex from 1QB leagues, so it's a mix of both.
 - **[DynastyProcess](https://github.com/dynastyprocess/data):** an ID table linking MFL players to NFL IDs, and their current trade value for every 2026 rookie pick, 1QB and superflex ([`data/dp_pick_values_2026-11-27.csv`](data/dp_pick_values_2026-11-27.csv)). This is the "standard chart".
 
-I looked at FantasyFootballCalculator's rookie ADP (about 14 drafts a year, 1QB only) and KeepTradeCut (crowd votes, not results). Neither is used.
+- **KeepTradeCut:** superflex, tight end premium prices for 2027 picks, copied by hand on 30 November 2026 ([`data/ktc_pick_values_2026-11-30.csv`](data/ktc_pick_values_2026-11-30.csv)). Used as a market comparison, and for the calculator's price scale.
+
+I looked at FantasyFootballCalculator's rookie ADP (about 14 drafts a year, 1QB only). It isn't used.
 
 ## How it works
 
@@ -102,6 +110,12 @@ At 12 and 14 teams: 17.0 against 38.8, and 17.9 against 48.6.
 ### Current players
 
 Fitted on seasons up to 2015 and checked on 2016-2019 against the next six seasons: rank agreement 0.66 against 0.56 for current scoring alone (0.58 against 0.45 among weekly starters). Misses: the top three at each position did 18% better than expected and fringe players 26% worse; players 24 and under beat it by 42%, players 29 and over fell 25% short. QBs 33 and over came in at 100% of expected (26 seasons), so there's no extra cut for old QBs.
+
+### Against the market
+
+KeepTradeCut's pick prices, scored on the same 2020-2023 classes and scaled to the same total, were off by 23 points per pick, against 16 for this project and 28 for DynastyProcess. They're too flat: early firsts too low, thirds and fourths too high. These are today's prices judged on older classes, and KeepTradeCut only prices picks as early, mid or late. Judged player by player on average miss, the DynastyProcess chart does slightly better than this project, because most late picks score nothing ([backtest](backtest/pick_value_backtest.md)).
+
+Counting recent drafts more was tried too (`RECENCY` in `settings.py`). It made the player-by-player test slightly worse, so every draft counts the same.
 
 ## Run it yourself
 

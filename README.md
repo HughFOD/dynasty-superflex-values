@@ -6,7 +6,7 @@
 
 ![Rookie pick values, 10 teams, against a standard chart](docs/img/pick_values_10_teams.png)
 
-*Trade value by pick with 1.01 = 100. White: this league, from what the players taken at each pick went on to score. Dashed: DynastyProcess's current superflex pick values (their 1QB version is almost the same shape).*
+*Trade value by pick with 1.01 = 100. Pink: this league, from what the players taken at each pick went on to score. Black: KeepTradeCut. Dashed: DynastyProcess's current superflex pick values (their 1QB version is almost the same shape).*
 
 The project answers three questions for one league format:
 

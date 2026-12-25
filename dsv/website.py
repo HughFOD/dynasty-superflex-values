@@ -26,6 +26,9 @@ def facts(t: dict, teams: int) -> dict:
     va, vb = te["vs_adp"], te["vs_board"]
     er = te["early_read"]
     idx = t["index"]
+    # round averages straight from the pick values, so the text and the test chart round the same way
+    ch = te["charts"]
+    avg = lambda a, r: round(sum(a[(r - 1) * n:r * n]) / n)
     return {
         "teams": teams,
         "picks": 4 * teams,
@@ -60,16 +63,16 @@ def facts(t: dict, teams: int) -> dict:
         "qb_r1_adp": round(100 * te["board_vs_adp"]["qbs_round1_adp"]),
         "mae_ours": round(va["model"]["pick_mae"]), "mae_std": round(va["standard_sf"]["pick_mae"]),
         "mae_std1": round(va["standard_1qb"]["pick_mae"]),
-        "mae_ktc": round(va["ktc"]["pick_mae"]), "r1_ktc": round(va["ktc"]["round_pred"][0]),
-        "r3_ktc": round(va["ktc"]["round_pred"][2]), "fs_ktc": round(va["ktc"]["first_vs_second_pred"], 1),
+        "mae_ktc": round(va["ktc"]["pick_mae"]), "r1_ktc": avg(ch["ktc"], 1),
+        "r3_ktc": avg(ch["ktc"], 3), "fs_ktc": round(va["ktc"]["first_vs_second_pred"], 1),
         "k201": round(t["ktc"][n]), "k301": round(t["ktc"][2 * n]),
         "maeb_ours": round(vb["model"]["pick_mae"]), "maeb_std": round(vb["standard_sf"]["pick_mae"]),
         "fs_real": round(va["model"]["first_vs_second_real"], 1), "fs_ours": round(va["model"]["first_vs_second_pred"], 1),
         "fs_std": round(va["standard_sf"]["first_vs_second_pred"], 1),
-        "r1_real": round(va["model"]["round_real"][0]), "r1_ours": round(va["model"]["round_pred"][0]),
+        "r1_real": avg(te["real_adp"], 1), "r1_ours": avg(ch["model"], 1),
         "r1_gap": round(100 * (va["model"]["round_real"][0] / va["model"]["round_pred"][0] - 1)),
-        "r3_real": round(va["model"]["round_real"][2]), "r3_ours": round(va["model"]["round_pred"][2]),
-        "r3_std": round(va["standard_sf"]["round_pred"][2]),
+        "r3_real": avg(te["real_adp"], 3), "r3_ours": avg(ch["model"], 3),
+        "r3_std": avg(ch["standard_sf"], 3),
         "hit_r1_train": round(100 * te["hit_rate_by_round"]["train"][0]),
         "hit_r1_test": round(100 * te["hit_rate_by_round"]["test_adp"][0]),
         "corr_chart": f"{te['players']['rank_corr_chart']:.2f}", "corr_model": f"{te['players']['rank_corr_model']:.2f}",
@@ -200,8 +203,11 @@ thead th{font-weight:500;color:var(--muted);font-size:.86rem;line-height:1.35;bo
 td{color:var(--muted)}
 td.n{color:var(--ink);white-space:nowrap}
 td.pk{font-weight:800;color:var(--ink)}
-.picks{max-height:600px;overflow:auto}
-.picks thead th{position:sticky;top:0;background:var(--page);z-index:1;box-shadow:0 1px 0 var(--line)}
+#picktable:not(.all) tbody tr.later{display:none}
+#picktable .pk,#picktable th:first-child{position:sticky;left:0;background:var(--page);z-index:1}
+.showall{display:block;width:100%;min-height:52px;margin:14px 0 0;font:700 1rem var(--font);color:var(--ink);background:var(--soft);border:0;border-radius:14px;cursor:pointer}
+.showall:hover{background:#ececef}
+.swipe{display:none;color:var(--muted);font-size:.88rem;margin:10px 0 0}
 .picks tr:first-child td{border-top:0}
 .picks tr.rs td{border-top:2px solid var(--ink)}
 .posbar{display:flex;height:10px;width:130px;border-radius:5px;overflow:hidden;background:var(--soft);margin-top:6px}
@@ -240,7 +246,7 @@ header.top{padding:0 0 2px}
 .eq{grid-template-columns:1fr;gap:10px}
 .facts{grid-template-columns:1fr;gap:32px}
 .ages{grid-template-columns:1fr 1fr;gap:20px 24px}
-td,th{padding-right:12px}.posbar{width:92px}.hide-s{display:none}
+td,th{padding-right:12px}.posbar{width:92px}.swipe{display:block}#picktable{width:auto;min-width:660px}
 #finish th{min-width:84px}#finish th:first-child{min-width:48px}
 table.tried,table.tried tbody,table.tried tr,table.tried th,table.tried td{display:block;width:100%}
 table.tried th{padding-bottom:4px}table.tried td{border-top:0;padding-top:0}
@@ -320,15 +326,21 @@ function drawTable(){
   t.labels.forEach((lab,k)=>{
     const ex=t.examples[k+1]||[];
     const best=ex[0], worst=ex[ex.length-1];
-    const tr=document.createElement('tr'); if(k && k%teams===0) tr.className='rs';
+    const tr=document.createElement('tr'); tr.className=(k&&k%teams===0?'rs ':'')+(k>=teams?'later':'');
     tr.innerHTML=`<td class="pk">${lab}</td><td class="n">${t.index[k].toFixed(0)}</td>
       <td class="n">${t.pts3[k].toFixed(0)}</td><td class="n">${Math.round(100*t.hit[k])}%</td>
       <td><span class="who">${topPos(t,k)}</span></td>
-      <td class="who hide-s">${best?`${best.name} (${best.year})`:''}${worst&&worst!==best?` · ${worst.name} (${worst.year})`:''}</td>`;
+      <td class="who">${best?`${best.name} (${best.year})`:''}${worst&&worst!==best?` · ${worst.name} (${worst.year})`:''}</td>`;
     tr.children[4].appendChild(posbar(t,k));
     body.appendChild(tr);
   });
+  showAll();
 }
+function showAll(){
+  const all=document.getElementById('picktable').classList.contains('all'), b=document.getElementById('showall');
+  b.textContent=all?'Show the first round only':`Show all ${DATA.teams[teams].labels.length} picks`; b.setAttribute('aria-expanded',all);
+}
+document.getElementById('showall').addEventListener('click',()=>{ document.getElementById('picktable').classList.toggle('all'); showAll(); });
 function drawHits(){
   const t=DATA.teams[teams], body=document.querySelector('#hits tbody'); body.innerHTML='';
   for(let r=1;r<=4;r++){
@@ -629,7 +641,9 @@ counts each player's whole career, with later seasons counting a bit less.</p>
 <p class="note">Points a season: average fantasy points per season in years 1 to 3 (all players, busts included).
 Starter season: chance of at least one season above replacement in years 1 to 3. Position bars show who usually goes there.
 The last column shows the best and worst player taken at that pick in 2010-2023 (rebuilt drafts to 2019, real rookie drafts from 2020; see the note at the end).</p>
-<div class="picks scroll"><table id="picktable"><thead><tr><th>Pick</th><th>% of a 1.01</th><th>Points a season</th><th>Starter season</th><th>Usually</th><th class="hide-s">Best and worst taken here</th></tr></thead><tbody></tbody></table></div>
+<p class="swipe">Swipe the table sideways for more columns.</p>
+<div class="picks scroll"><table id="picktable"><thead><tr><th>Pick</th><th>% of a 1.01</th><th>Points a season</th><th>Starter season</th><th>Usually</th><th>Best and worst taken here</th></tr></thead><tbody></tbody></table></div>
+<button type="button" class="showall" id="showall" aria-controls="picktable" aria-expanded="false"></button>
 <div class="more">
 <details><summary>The same picks as positional finishes</summary><div>
 <div class="read"><p class="note">Points can feel abstract, so here is the same thing as where the players finished at their position

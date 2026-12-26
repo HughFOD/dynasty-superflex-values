@@ -193,13 +193,40 @@ def test_every_format_prices_every_player_and_pick(fmt):
 
 
 # ---- the daily refresh ----
-def test_review_is_unchanged_until_the_experts_move():
-    k = list("abcd")
-    review, was = pd.Series([1.0, 2, 3, 4], k), pd.Series([4.0, 1, 2, 3], k)
-    assert prices.our_places(review, was, was).tolist() == [1, 2, 3, 4]
-    now = pd.Series([4.0, 3, 1, 2], k)                                       # they drop b and lift c and d
-    new = prices.our_places(review, was, now)
-    assert new["b"] == 4 and new["c"] < new["b"] and new["a"] <= 2           # so does this page, from its own places
+def test_our_prices_follow_the_experts_but_wait_when_they_come_toward_us():
+    k = list("abcde")
+    review, was = pd.Series([9000.0, 7000, 5000, 3000, 2000], k), pd.Series([9000.0, 5000, 7000, 3000, 2000], k)
+    still = pd.Series(0.0, k)
+    assert prices.our_places(review, was, still).tolist() == [1, 2, 3, 4, 5]
+    agree = still.copy(); agree["c"] = np.log(5000 / 7000)                   # they drop c to exactly our price
+    assert prices.our_places(review, was, agree).tolist() == [1, 2, 3, 4, 5]
+    past = still.copy(); past["c"] = np.log(2500 / 7000)                     # they go past it, so ours follows
+    assert prices.our_places(review, was, past)["c"] == 4
+    away = still.copy(); away["b"] = np.log(3000 / 5000)                     # they move further from our price
+    assert prices.our_places(review, was, away)["b"] == 3
+
+
+def test_a_tiny_change_in_average_rank_is_a_tiny_move():
+    then = pd.Series([1.0, 3, 5, 7, 9, 11, 12.4, 12.5, 12.6, 12.7, 15, 17, 19, 21, 23], list("abcdefghijklmno"))
+    now = then.copy(); now["j"] = 12.4                                       # three places up the list, but only 0.3 of a rank
+    step = prices.steps(then, now, prices.ladder())
+    assert 0 < step["j"] < 0.03 and (step.drop("j") == 0).all()
+
+
+def test_a_day_with_bad_data_is_refused():
+    old = json.loads(prices.PRICES.read_text())
+    then = prices.experts(prices.REVIEW_EXPERTS)
+    prices.check(old, old, then, then)
+    late, bare, mixed = (json.loads(json.dumps(old)) for _ in range(3))
+    late["listed"] = "2026-11-01"
+    for r in bare["players"]:
+        r[5] = ""
+    mixed["formats"][settings.format_key(*settings.DEFAULT_FORMAT)]["e"].reverse()
+    for bad in (late, bare, mixed):
+        with pytest.raises(ValueError):
+            prices.check(bad, old, then, then)
+    with pytest.raises(ValueError):
+        prices.check(old, old, then[then["ecr_2qb"].rank() > 30], then)
 
 
 def test_calls_count_which_way_the_experts_moved():

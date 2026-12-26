@@ -2,8 +2,8 @@
 
 Every player has two prices for each scoring format, on the same scale:
 
-* ours: the AI review's order (data/review/<date>.csv). Between reviews a player moves by as much as the experts have
-  moved him since the review, so our opinion of him stays the same but news still gets in.
+* ours: the AI review's order (data/review/<date>.csv). Between reviews a player's price moves by the same percentage as
+  the experts have moved him since, so news still gets in. If the experts move toward our price, ours waits for them.
 * experts: FantasyPros's superflex ranking, collected by DynastyProcess every Friday, adjusted for 6-point passing TDs
   and the tight end premium.
 
@@ -35,7 +35,8 @@ SLEEPER = "https://api.sleeper.app/v1/players/nfl"
 POS = formats.POS
 FORMATS = [(p, b) for p in settings.PPR_OPTIONS for b in settings.TE_BONUS_OPTIONS]
 SEASON = data.LAST_STATS
-MOVED = 0.05             # a price has moved when it changes by more than this
+MOVED = 0.10             # the experts have moved when their price changes by more than this. One place can be 7%
+CHECK_ON = "2027-09-03"   # the one date the disagreements are judged on, fixed in advance: the last list before the season
 CALL_GAP, CALL_MIN = 0.15, 2500   # a disagreement worth recording: 15% apart, and a price that matters
 EXTRA_TO = 330.0         # players the review doesn't cover are added down to this expert rank
 
@@ -119,14 +120,39 @@ def expert_places(rank: pd.Series, position: pd.Series, inp: dict, rungs: np.nda
     return pd.Series(price, index=rank.index).rank(ascending=False, method="first")
 
 
-def our_places(review_place: pd.Series, then: pd.Series, now: pd.Series) -> pd.Series:
-    """Our order today: the review's place, moved by the same proportion the experts have moved the player since."""
-    score = np.log(review_place) + np.log(now) - np.log(then)
-    return pd.DataFrame({"s": score, "r": review_place}).sort_values(["s", "r"]).assign(
-        place=lambda d: np.arange(1, len(d) + 1))["place"].reindex(review_place.index)
+def steps(then: pd.Series, now: pd.Series, rungs: np.ndarray) -> pd.Series:
+    """How far the experts moved each player, as a change in log price. Uses their average rank, not the place on the
+    list, because a tenth of a rank can be worth three places."""
+    known = pd.Series(np.sort(then.to_numpy())).rolling(9, center=True, min_periods=1).mean().to_numpy()   # evens out bunched ranks
+    price = lambda e: price_at(np.interp(e, known, np.arange(1, len(known) + 1)), rungs)
+    return pd.Series(np.log(price(now)) - np.log(price(then)), index=then.index)
 
 
-def pool(now: pd.DataFrame, then: pd.DataFrame, ids: dict, inp: dict) -> pd.DataFrame:
+def our_places(review: pd.Series, was: pd.Series, step: pd.Series) -> pd.Series:
+    """Our order today. `review` and `was` are our price and the experts' at the review, `step` how far they've moved.
+
+    A player moves by the same percentage they moved him. The exception is when they come toward our price: ours stays
+    until they reach it and only moves by what they go past it, or we would run away from people who now agree."""
+    gap = np.log(review) - np.log(was)
+    toward = np.sign(gap) == np.sign(step)
+    move = np.where(toward, np.sign(step) * np.maximum(step.abs() - gap.abs(), 0), step)
+    return pd.DataFrame({"s": -(np.log(review) + move), "r": np.arange(len(review))}).sort_values(["s", "r"]).assign(
+        place=lambda d: np.arange(1, len(d) + 1))["place"].reindex(review.index)
+
+
+def believable(o: pd.DataFrame, then: pd.DataFrame, now: pd.DataFrame, playing: set) -> pd.Series:
+    """The experts' rank for each reviewed player today, or the old one where today's can't be trusted: a big move that
+    their own ranking inside his position contradicts, or a player missing from the list who is still on a team."""
+    last = now["ecr_2qb"].max() + 50
+    e, was = o.index.to_series().map(now["ecr_2qb"]), o.index.to_series().map(then["ecr_2qb"]).fillna(last)
+    inside = np.log(o.index.to_series().map(now["ecr_pos"])) - np.log(o.index.to_series().map(then["ecr_pos"]))
+    jump = np.log(e) - np.log(was)
+    clash = (jump.abs() > 0.25) & (jump * inside <= 0)
+    lost = e.isna() & (o.index.to_series() + "|" + o["position"]).isin(playing)
+    return e.where(~(clash | lost), was).fillna(last)
+
+
+def pool(now: pd.DataFrame, then: pd.DataFrame, ids: dict, inp: dict, playing: set) -> pd.DataFrame:
     """Every priced player with his place on our list and the experts'. Players the review doesn't cover get the
     experts' place on both and don't move anyone else's price."""
     rungs = ladder()
@@ -135,11 +161,11 @@ def pool(now: pd.DataFrame, then: pd.DataFrame, ids: dict, inp: dict) -> pd.Data
     o["k"] = o["name"].map(formats.norm).map(lambda n: formats.ALIAS.get(n, n))
     o = o.set_index("k")
     last = now["ecr_2qb"].max() + 50
-    e_now = o.index.to_series().map(now["ecr_2qb"]).fillna(last)
+    e_now = believable(o, then, now, playing)
     e_then = o.index.to_series().map(then["ecr_2qb"]).fillna(last)
     places = lambda e: expert_places(e + np.arange(len(e)) * 1e-6, o["position"], inp, rungs)
     o["experts"], was = places(e_now), places(e_then)
-    o["ours"] = our_places(pd.Series(np.arange(1.0, len(o) + 1), index=o.index), was, o["experts"])
+    o["ours"] = our_places(o["value"], pd.Series(price_at(was, rungs), index=o.index), steps(e_then, e_now, rungs))
     o["rated"] = 1
 
     more = now[~now.index.isin(o.index) & (now["ecr_2qb"] <= EXTRA_TO)]
@@ -237,7 +263,8 @@ def refresh(today: str = None) -> dict:
         if x.get("position") in POS and x.get("full_name"):
             by_name.setdefault(formats.norm(x["full_name"]) + "|" + x["position"], []).append((not x.get("active"), sid))
 
-    p = pool(now, then, ids, inp)
+    playing = {k for k, found in by_name.items() if any(not off and sleeper[sid].get("team") for off, sid in found)}
+    p = pool(now, then, ids, inp, playing)
     keys = [f"{k}|{pos}" for k, pos in zip(p.index, p["position"])]
     p["id"] = [a if isinstance(a, str) else (min(by_name[k])[1] if k in by_name else None) for a, k in zip(p["id"], keys)]
     p, keys = p[p["id"].notna().to_numpy()], [k for k, ok in zip(keys, p["id"].notna()) if ok]
@@ -261,11 +288,32 @@ def refresh(today: str = None) -> dict:
                                       "picks": picks_in(f, base_picks, mine, inp)}
     out = {"checked": today, "listed": listed, "review": REVIEW.stem, "players": rows, "formats": v}
     main = v[settings.format_key(*settings.DEFAULT_FORMAT)]
+    if PRICES.exists():
+        check(out, json.loads(PRICES.read_text()), now, then)
     keep_history(listed, rows, main)
     out["before"] = week_before(listed)
     out["calls"] = score_calls(listed, rows, main)
     PRICES.write_text(json.dumps(out, separators=(",", ":"), allow_nan=False))
     return out
+
+
+def check(new: dict, old: dict, now: pd.DataFrame, then: pd.DataFrame):
+    """Stop before anything is saved if today's files look wrong. A person can look at it, and yesterday's page stays up."""
+    if new["listed"] < old["listed"]:
+        raise ValueError(f"the expert list is from {new['listed']}, older than the last one ({old['listed']})")
+    top = then["ecr_2qb"].nsmallest(50).index
+    if (gone := [k for k in top if k not in now.index]) and len(gone) > 2:
+        raise ValueError(f"{len(gone)} of the top 50 players are missing from the expert list")
+    key = settings.format_key(*settings.DEFAULT_FORMAT)
+    for k, who in (("o", "this page's"), ("e", "the experts'")):
+        was = {r[0]: x for r, x in zip(old["players"], old["formats"][key][k])}
+        pairs = [(x, was[r[0]]) for r, x in zip(new["players"], new["formats"][key][k]) if was.get(r[0], 0) >= CALL_MIN]
+        far = sum(abs(x / y - 1) > 0.25 for x, y in pairs)
+        if far > 0.1 * len(pairs):
+            raise ValueError(f"{far} of {len(pairs)} of {who} main prices moved more than 25%")
+    none = sum(not r[5] for r in new["players"])
+    if none > 0.25 * len(new["players"]):
+        raise ValueError(f"{none} of {len(new['players'])} players have no team")
 
 
 # ---- the record ----
@@ -294,10 +342,10 @@ def score_calls(listed: str, rows: list, v: dict) -> dict:
     if not CALLS.exists():
         c = {r[0]: [a, b] for r, a, b in zip(rows, v["o"], v["e"])
              if r[7] and max(a, b) >= CALL_MIN and abs(a - b) / max(a, b) >= CALL_GAP}
-        CALLS.write_text(json.dumps({"date": listed, "players": c}, indent=0))
+        CALLS.write_text(json.dumps({"date": listed, "check": CHECK_ON, "players": c}, indent=0))
     calls = json.loads(CALLS.read_text())
     now = {r[0]: e for r, e in zip(rows, v["e"])}
-    return {"date": calls["date"], "n": len(calls["players"]), **verdicts(calls["players"], now)}
+    return {"date": calls["date"], "check": calls["check"], "n": len(calls["players"]), **verdicts(calls["players"], now)}
 
 
 def verdicts(calls: dict, now: dict) -> dict:

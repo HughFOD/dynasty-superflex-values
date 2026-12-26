@@ -670,7 +670,8 @@ __TRADE_JS__
 const HOME = __FORMAT__, SETS = ['teams','ppr','tep'], PICK = {}, LOADED = {};
 SETS.forEach(k=>{ PICK[k]=document.getElementById('set-'+k); });
 LOADED[HOME.ppr+'|'+HOME.tep] = {data:DATA, facts:FACTS};
-let shown = {...HOME}, asked = 0;
+if(CALC) usePrices(HOME.ppr,HOME.tep);   // so there are prices even if another scoring fails to load
+let shown = {...HOME}, asked = 0, READY;   // READY: the page's first drawing, which a returning league waits for
 function saveLeague(u){
   for(const k of SETS) if(shown[k]!==HOME[k]) u.searchParams.set(k,shown[k]); else u.searchParams.delete(k);
 }
@@ -692,12 +693,12 @@ async function useLeague(want){
   SETS.forEach(k=>{ PICK[k].value=shown[k]; });
   if(!CALC){ const u=new URL(location.href); saveLeague(u); history.replaceState(null,'',u); }
   // the two pages keep the same settings
-PAGES.forEach(a=>{ const u=new URL(a.href); saveLeague(u); a.href=u; });
+  PAGES.forEach(a=>{ const u=new URL(a.href); saveLeague(u); a.href=u; });
   render();
 }
 SETS.forEach(k=>PICK[k].addEventListener('change',()=>useLeague(Object.fromEntries(SETS.map(j=>[j,PICK[j].value])))));
 { const q=new URLSearchParams(location.search), ok=k=>[...PICK[k].options].some(o=>o.value===q.get(k));
-  useLeague(Object.fromEntries(SETS.map(k=>[k, ok(k)?q.get(k):HOME[k]]))); if(CALC) lgReturn(); }
+  READY=useLeague(Object.fromEntries(SETS.map(k=>[k, ok(k)?q.get(k):HOME[k]]))); if(CALC) lgReturn(); }
 /* folded sections: a chart can only be sized once its section is open, and a link to a section opens it */
 document.querySelectorAll('.sec').forEach(d=>d.addEventListener('toggle',()=>{ if(d.open) render(); }));
 function openAt(hash){
@@ -787,8 +788,8 @@ def build(theme: str = None) -> str:
     menu = lambda items: ('<details id="menu"><summary aria-label="Sections"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">'
         '<path d="M1 3.5h16M1 9h16M1 14.5h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span class="wide">Sections</span></summary>'
         f'<nav aria-label="Sections">{link(items)}</nav></details>')
-    main_nav = [("#gaps", "Disagreements"), ("#picks", "Picks"), ("#ages", "Ages"), ("#players", "Stars"), ("#qb", "Quarterbacks"), ("testing.html", "Testing")]
-    test_nav = [("./", "Calculator"), ("#test", "Picks test"), ("#players-test", "Ageing test"), ("#method", "Scoring")]
+    main_nav = [("#picks", "Picks"), ("#gaps", "Disagreements"), ("#ages", "Ages"), ("#players", "Stars"), ("#qb", "Quarterbacks"), ("testing.html", "Testing")]
+    test_nav = [("./", "Calculator"), ("#test", "Picks test"), ("#players-test", "Ageing test"), ("#score", "Keeping score"), ("#method", "Scoring")]
     header = f"""<div class="wrap">
 <header class="top"><div class="home"><h1>Superflex dynasty trades and rookie picks</h1><a class="by" href="https://hughod.com/">by Hugh O'Donnell</a></div><span class="right"><a class="code" href="{REPO}">code on GitHub</a>
 <button type="button" id="theme"><svg class="if-light" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg><svg class="if-dark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="txt"><span class="if-light">Dark</span><span class="if-dark">Light</span><span class="wide"> mode</span></span></button></span></header>
@@ -813,8 +814,6 @@ KeepTradeCut's superflex, TE-premium values, copied from <a href="https://keeptr
 <button type="button" id="mini" hidden></button></div>
 
 {trade.html()}
-{gaps.html()}
-
 <section id="picks">
 <div class="read">
 <h2>What each rookie pick is worth</h2>
@@ -841,7 +840,7 @@ grown into their roles. Value falls off more gently, so a pile of second and thi
 <figure><svg id="pickchart" class="chart" viewBox="0 0 720 360" role="img" aria-label="Rookie pick value by pick: this project, KeepTradeCut and DynastyProcess"></svg><div class="tip" aria-live="polite"></div>
 <div class="legend small"><span><i style="border-color:var(--accent)"></i>This project</span><span><i style="border-color:var(--ktc)"></i>KeepTradeCut (market)</span><span><i class="dash" style="border-color:var(--dp)"></i>DynastyProcess chart</span></div></figure>
 <h3 style="margin:38px 0 0">The same values as trades</h3>
-<p class="note" style="margin:4px 0 0">Each seesaw is roughly an even swap on past results. They use the calculator's rule that extra pieces count for less. The calculator itself goes by expert prices, so it can land a pick or two away.</p>
+<p class="note" style="margin:4px 0 0">Each seesaw is roughly an even swap on past results. They use the calculator's rule that extra pieces count for less. The calculator itself goes by expert prices, so it can land several picks away, mostly in the later rounds.</p>
 <div class="eq" id="eq"></div>
 <h3 style="margin:44px 0 6px">Every pick</h3>
 <p class="note"><b>Points</b> are the average per season in years 1 to 3, busts included. <b>Starter season</b> is the chance of at least one
@@ -883,6 +882,7 @@ and best season ever. Number of players in brackets.</p>
 </div></details>
 </div>
 </section>
+{gaps.html()}
 {fold("ages", "When positions peak, and when to sell", f"Sell running backs by {F('sell_rb')}, receivers by {F('sell_wr')}, tight ends by {F('sell_te')} and quarterbacks by {F('sell_qb')}.")}
 <div class="read">
 <p>Each line shows how a player's scoring changes with age, compared with his own best. It's built from every
@@ -967,7 +967,7 @@ QB line and the others on the age chart.</p>
     testing = f"""{header}<p class="lede">How the values were tested, and what didn't work.</p>
 {bar}<nav class="jump" aria-label="Sections">{link(test_nav)}</nav>
 {menu(test_nav)}</div>
-<section id="test" class="plain"><h2>Did the pick values hold up?</h2><p class="why">On drafts it had never seen, it was off by {F('mae_ours')} points a pick, against {F('mae_ktc')} for KeepTradeCut. Early firsts came out too low.</p>
+<section id="test" class="plain"><h2>Did the pick values hold up?</h2><p class="why">On drafts it had never seen, the pick values missed by {F('mae_ours')} points a pick on average over three seasons. KeepTradeCut missed by {F('mae_ktc')}. Early firsts came out too low.</p>
 <div class="read">
 <p>The pick values use the 2010-2023 drafts. For this test they were rebuilt from the 2010-2019 drafts only, then checked on
 the 2020-2023 drafts, which they had never seen, over those players' first three seasons. Each test pick went to the player real rookie drafts took there
@@ -1007,6 +1007,7 @@ expected, and the fringe players {F('miss_fringe')}% worse. Players aged 24 and 
 2010-2015, so lean younger than these numbers. Quarterbacks aged 33 and over came in {F('old_qb_off')}
 what it expected ({page['players']['test']['n_old_qb']} seasons), so the history doesn't support marking old quarterbacks down further.</p>
 </div></section>
+{gaps.score()}
 <section id="method" class="plain"><h2>How it's scored</h2><p class="why">The scoring rules behind every number here.</p>
 <div class="read">
 <p>Every season is scored with the settings at the top of the page (now {F('scoring')}) and 6-point passing TDs, in a superflex

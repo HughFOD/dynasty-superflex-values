@@ -86,6 +86,7 @@ max-height:288px;overflow:auto;margin:0;padding:6px;list-style:none;display:none
 .adj b{color:var(--ink)}
 .adj button{font:inherit;font-weight:700;color:var(--ink);background:none;border:0;padding:6px 4px;margin:-6px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .twhy{background:var(--soft);border-radius:14px;padding:16px 20px;margin:16px 0 0;line-height:1.5}
+.assets li .nm small.off{font-weight:700;color:var(--ink)}.assets li .nm small.off:empty{display:none}
 .evens{margin:22px 0 0}
 .evens .lab{font-weight:700;margin:0}.evens .note{margin:2px 0 10px}.evens .note:empty{display:none}
 .evens .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -114,7 +115,7 @@ text-decoration:underline;text-decoration-color:var(--pale);text-decoration-thic
 .assets li .nm small{grid-area:2/2}
 .assets li .v{grid-area:2/3}
 .assets li .nm small.ex{grid-area:3/1/4/4;font-size:.84rem}
-.assets li .nm small.ex:empty{display:none}
+.assets li .nm small.ex:empty{display:none}.assets li .nm small.off{grid-area:4/1/5/4}
 .evens .chips{grid-template-columns:1fr 1fr}
 .evens button{flex-wrap:wrap;gap:0 8px;padding:9px 10px;align-content:center}
 .evens button .tag{grid-row:1/3}
@@ -154,15 +155,14 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 <div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
 {myleague.TABLE}
 <div class="trade-notes">
-<p>A gap under 5% is even. Player prices follow an AI review from {day(P["review"])}, so treat them as an opinion. They move when the experts' rankings move.
-The latest expert list is from {day(P["listed"])}. Teams and injuries were checked on {day(P["checked"])}.</p>
-<p><b>Why pick numbers differ.</b> The calculator goes by where experts rank each pick. That puts the <span data-f="last1_label"></span> at <b id="px-expert"></b> of a 1.01.
-KeepTradeCut, where fantasy managers vote on prices, puts it at <b id="px-ktc"></b>. Past results, meaning what players taken there went on to score, say <b id="px-past"></b>.</p>
+<p>A gap under 5% is even. Player prices are an opinion: an AI review from {day(P["review"])}, updated with the experts' {day(P["listed"])} list. Teams and injuries were checked on {day(P["checked"])}.</p>
+<details><summary>Why pick numbers differ</summary><div><p>The calculator goes by where experts rank each pick. That puts the <span data-f="last1_label"></span> at <b id="px-expert"></b> of a 1.01.
+KeepTradeCut, where fantasy managers vote on prices, puts it at <b id="px-ktc"></b>. Past results, meaning what players taken there went on to score, say <b id="px-past"></b>.</p></div></details>
 <details><summary>Where the values come from</summary><div>
 <p class="note">Values run from 0 to about 10,000. An AI review ranked the players on role, efficiency, age, health, trade market and scoring, for a 10-team
 superflex league with full PPR, +0.5 for tight ends and 6-point passing TDs. It's an opinion, so it can't be tested on past seasons.</p>
-<p class="note">The review isn't redone every week. In between, each player moves by as much as the experts have moved him since. So news about injuries and jobs gets in, but this page's
-opinion of him stays the same. The experts are FantasyPros's superflex rankings, which DynastyProcess collects every Friday. About {sum(not p[7] for p in P["players"])} lesser-known players
+<p class="note">The review isn't redone every week. In between, each player's price moves by about the same percentage as the experts have moved him, so news about injuries and jobs gets in.
+If the experts come toward this page's price, it stays where it is until they reach it. The experts' list this starts from is five days older than the review, so some news may be counted twice. The experts are FantasyPros's superflex rankings, which DynastyProcess collects every Friday. About {sum(not p[7] for p in P["players"])} lesser-known players
 weren't in the review, so they simply get the experts' place.</p>
 <p class="note">Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026. Picks sit on the same price scale, at the place experts rank them among the players.
 League size doesn't change player values.</p>
@@ -218,7 +218,7 @@ function pickAssets(){
   const top=slotValue(PICKMKT[y0][1],0.5/teams);
   for(let r=1;r<=4;r++) for(let s=1;s<=teams;s++){
     const lab=r+'.'+String(s).padStart(2,'0');
-    const v=slotValue(PICKMKT[y0][r],(s-0.5)/teams), k=(r-1)*teams+s-1;
+    const v=Math.min(slotValue(PICKMKT[y0][r],(s-0.5)/teams), out.length?out[out.length-1].v:Infinity), k=(r-1)*teams+s-1;
     out.push({id:'p'+y0+'-'+lab, kind:'pick', name:y0+' '+lab, meta:'Round '+r, pos:null, v, round:r, year:+y0,
       more:k?`Experts: ${Math.round(100*v/top)}% of a 1.01. Past results: ${Math.round(DATA.teams[teams].index[k])}%.`:''});
   }
@@ -272,11 +272,22 @@ function tagHTML(a){
 function fmt(v){ return Math.round(v).toLocaleString('en-US'); }
 // a side's value as a package: three average players don't add up to a star
 function pkg(vals){ return vals.length ? Math.pow(vals.reduce((s,v)=>s+Math.pow(v,POW),0),1/POW) : 0; }
+// which piece of its team each piece in the trade is. Two of a team's picks can look the same, so FROM keeps whose was chosen
+const FROM={};
+function owned(s){
+  const team=rosterFor(s); if(!team) return null;
+  const free=[...team.have], want={}, take=f=>{ const i=free.findIndex(f); return i<0?null:free.splice(i,1)[0]; };
+  for(const id in FROM[s]||{}) want[id]=[...FROM[s][id]];
+  const got=TRADE[s].map(id=>{ const f=want[id]&&want[id].shift(); return f?take(h=>h.id===id&&h.from===f):null; });
+  TRADE[s].forEach((id,i)=>{ got[i]=got[i]||take(h=>h.id===id); });
+  return {got, free};
+}
+function put(s,a){ TRADE[s].push(a.id); if(a.from){ FROM[s]=FROM[s]||{}; (FROM[s][a.id]=FROM[s][a.id]||[]).push(a.from); } }
 function evenUps(short, target){
   // players and picks that make it a fair trade when added to the short side (counted as a package, like the totals).
   // With a league loaded, only what that team has. Otherwise mostly players and a couple of picks.
   const base=TRADE[short].map(id=>ASSETS[id].v), theirs=rosterFor(short);
-  const pool=theirs?left(theirs):Object.values(ASSETS).filter(a=>!a.hide&&!taken(a.id));
+  const pool=theirs?left(short):Object.values(ASSETS).filter(a=>!a.hide&&!taken(a.id));
   const fits=pool.map(a=>({a, d:(pkg([...base,a.v])-target)/target})).filter(x=>Math.abs(x.d)<0.05).sort((x,y)=>Math.abs(x.d)-Math.abs(y.d));
   const players=fits.filter(x=>x.a.kind==='player').slice(0,4), picks=fits.filter(x=>x.a.kind==='pick').slice(0,2);
   return [...players,...picks].sort((x,y)=>Math.abs(x.d)-Math.abs(y.d));
@@ -355,15 +366,18 @@ function drawTrade(){
   const tot={}, raw={};
   document.querySelectorAll('#trade .side').forEach(sd=>{
     const k=sd.dataset.side, ul=sd.querySelector('.assets'); ul.innerHTML='';
-    const items=TRADE[k].map(id=>ASSETS[id]);
+    const items=TRADE[k].map(id=>ASSETS[id]), own=owned(k);
     raw[k]=items.reduce((s,a)=>s+a.v,0); tot[k]=pkg(items.map(a=>a.v));
     if(!items.length){ const li=document.createElement('li'); li.className='empty'; li.textContent='Nothing yet.'; ul.appendChild(li); }
     items.forEach((a,at)=>{
       const li=document.createElement('li');
-      li.innerHTML=`${tagHTML(a)}<span class="nm"><b></b><small></small><small class="ex"></small></span><span class="v">${fmt(a.v)}</span><button type="button">×</button>`;
+      li.innerHTML=`${tagHTML(a)}<span class="nm"><b></b><small></small><small class="ex"></small><small class="off"></small></span><span class="v">${fmt(a.v)}</span><button type="button">×</button>`;
       li.querySelector('button').setAttribute('aria-label',`Remove ${a.name}`);
-      li.querySelector('b').textContent=a.name; li.querySelector('small').textContent=a.meta; li.querySelector('.ex').textContent=a.more;
-      li.querySelector('button').addEventListener('click',()=>{ TRADE[k].splice(at,1); drawTrade(); });
+      li.querySelector('b').textContent=a.name; li.querySelector('small').textContent=a.meta; li.querySelector('.ex').textContent=own&&own.got[at]&&own.got[at].from?own.got[at].from[0].toUpperCase()+own.got[at].from.slice(1):a.more;
+      if(own&&!own.got[at]) li.querySelector('.off').textContent='Not on this team';
+      li.querySelector('button').addEventListener('click',()=>{
+        TRADE[k].splice(at,1); const f=FROM[k]&&FROM[k][a.id]; if(f&&own&&own.got[at]&&f.includes(own.got[at].from)) f.splice(f.indexOf(own.got[at].from),1);
+        drawTrade(); (sd.querySelectorAll('.assets button')[Math.min(at,items.length-2)]||sd.querySelector('input')).focus({preventScroll:true}); });
       ul.appendChild(li);
     });
     sd.querySelector('[data-tot]').textContent=fmt(tot[k]);
@@ -383,7 +397,7 @@ function drawTrade(){
     else {
       say.textContent=`${WHO[w].wins} by ${Math.round(100*gap/Math.min(A,B))}%.`;
       document.querySelector(`#trade .side[data-side="${w}"]`).classList.add('win');
-      sub.textContent=`${fmt(Math.max(A,B))} against ${fmt(Math.min(A,B))}.`;
+      sub.textContent=`${WHO.a.gets} ${fmt(A)} of value. ${WHO.b.gets} ${fmt(B)}.`;
       const ev=evenUps(l, Math.max(A,B));
       const lab=document.getElementById('tevens-lab'), note=document.getElementById('tevens-note'), own=rosterFor(l);
       evBox.hidden=false; note.textContent='';
@@ -394,9 +408,10 @@ function drawTrade(){
         ev.forEach(({a,d})=>{
           const b=document.createElement('button'); b.type='button';
           b.innerHTML=`${tagHTML(a)}<span class="nn"></span><span class="v">${fmt(a.v)}</span>`;
-          b.querySelector('.nn').textContent=a.name;
-          b.setAttribute('aria-label',`Add ${a.name} to ${WHO[l].to}`);
-          b.addEventListener('click',()=>{ TRADE[l].push(a.id); drawTrade(); });
+          const nm=a.name+(a.from?` (${a.from})`:'');
+          b.querySelector('.nn').textContent=nm;
+          b.setAttribute('aria-label',`Add ${nm} to ${WHO[l].to}`);
+          b.addEventListener('click',()=>{ put(l,a); drawTrade(); document.getElementById('tcopy').focus({preventScroll:true}); });
           evList.appendChild(b);
         });
       }
@@ -427,8 +442,9 @@ document.querySelectorAll('#trade .side').forEach(sd=>{
   const k=sd.dataset.side, inp=sd.querySelector('input'), ul=sd.querySelector('.opts');
   let res=[], sel=-1, hd='';
   const close=()=>{ ul.classList.remove('open'); inp.setAttribute('aria-expanded','false'); sel=-1; };
-  const add=a=>{ TRADE[k].push(a.id); inp.value=''; res=[]; close(); drawTrade(); inp.focus({preventScroll:true}); };
+  const add=a=>{ put(k,a); inp.value=''; res=[]; close(); drawTrade(); inp.focus({preventScroll:true}); };
   const paint=()=>{
+    document.getElementById('lg-live').textContent=hd;
     ul.innerHTML='';
     if(hd){ const li=document.createElement('li'); li.className='hd'; li.textContent=hd; ul.appendChild(li); }
     res.forEach((a,i)=>{
@@ -445,11 +461,13 @@ document.querySelectorAll('#trade .side').forEach(sd=>{
   // with a league loaded, an empty box lists that team, and its players come first in a search
   const look=()=>{
     const q=inp.value.trim(), team=rosterFor(k); hd='';
-    if(!q){ res=team?left(team):[]; sel=-1; if(team&&!res.length) hd='Nothing left on this team'; }
+    if(!q){ res=team?left(k):[]; sel=-1; if(team&&!res.length) hd='Nothing left on this team'; }
     else {
       res=search(q);
-      if(team){ const own=left(team).filter(a=>res.some(r=>r.id===a.id)||norm(q).split(' ').every(t=>hay(a).includes(t))), ids=new Set(own.map(a=>a.id)); res=[...own,...res.filter(a=>!ids.has(a.id))]; }
-      if(!res.length){ res=nearly(q); hd=res.length?'Did you mean':`No match. The list has the top ${Math.floor(PLAYERS.length/50)*50} or so players.`; }
+      if(team){ const own=left(k).filter(a=>res.some(r=>r.id===a.id)||norm(q).split(' ').every(t=>hay(a).includes(t))), ids=new Set(own.map(a=>a.id)); res=[...own,...res.filter(a=>!ids.has(a.id))]; }
+      const there=!res.length&&[...TRADE.a,...TRADE.b].map(id=>ASSETS[id]).find(a=>norm(q).split(' ').every(t=>hay(a).includes(t)));
+      if(there) hd=`${there.name} is already in this trade.`;
+      else if(!res.length){ res=nearly(q); hd=res.length?'Did you mean':`No match. The list has the top ${Math.floor(PLAYERS.length/50)*50} or so players.`; }
       sel=res.length?0:-1;
     }
     paint();
@@ -463,6 +481,7 @@ document.querySelectorAll('#trade .side').forEach(sd=>{
   });
   // on a phone, bring the search box to the top so the keyboard doesn't cover the list
   inp.addEventListener('focus',()=>{ if(innerWidth<=640) sd.scrollIntoView({block:'start'}); if(rosterFor(k)) look(); });
+  inp.addEventListener('click',()=>{ if(rosterFor(k)&&!ul.classList.contains('open')) look(); });
   inp.addEventListener('blur',()=>setTimeout(close,120));
 });
 document.querySelector('#trade .sides').addEventListener('click',e=>{ if(e.target.closest('.why')){ const w=document.getElementById('twhy'); w.hidden=!w.hidden; } });
@@ -471,7 +490,7 @@ document.getElementById('tclear').addEventListener('click',()=>{ TRADE.a=[]; TRA
 document.getElementById('whose').addEventListener('click',e=>{
   const s=e.target.dataset.mine; if(!s) return;
   if(s==='b') [TRADE.a,TRADE.b]=[TRADE.b,TRADE.a];
-  speak(MINE); drawTrade();
+  speak(MINE); lgPartner(); drawTrade();
 });
 document.getElementById('tcopy').addEventListener('click',e=>{
   const b=e.currentTarget; navigator.clipboard && navigator.clipboard.writeText(location.href).then(()=>{ b.textContent='Link copied'; setTimeout(()=>b.textContent='Copy link to this trade',1500); });
@@ -481,9 +500,14 @@ __LEAGUE_JS__
 """
 
 
+def embed(data) -> str:
+    """JSON that is safe inside a <script>: text from outside can't close the tag."""
+    return json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
+
+
 def js() -> str:
     return (JS.replace("__LEAGUE_JS__", myleague.JS)
-              .replace("__PRICES__", json.dumps(prices(), separators=(",", ":")))
+              .replace("__PRICES__", embed(prices()))
               .replace("__OLD_IDS__", json.dumps(json.loads(OLD_LINKS.read_text()), separators=(",", ":")))
               .replace("__YEARS__", json.dumps(list(settings.PICK_YEARS)))
               .replace("__POW__", str(PACKAGE_POWER)))

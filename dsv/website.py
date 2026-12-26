@@ -788,7 +788,7 @@ def build(theme: str = None) -> str:
     menu = lambda items: ('<details id="menu"><summary aria-label="Sections"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">'
         '<path d="M1 3.5h16M1 9h16M1 14.5h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span class="wide">Sections</span></summary>'
         f'<nav aria-label="Sections">{link(items)}</nav></details>')
-    main_nav = [("#picks", "Picks"), ("#gaps", "Disagreements"), ("#ages", "Ages"), ("#players", "Stars"), ("#qb", "Quarterbacks"), ("testing.html", "Testing")]
+    main_nav = [("#picks", "Picks"), ("#gaps", "KeepTradeCut"), ("#ages", "Ages"), ("#players", "Stars"), ("#qb", "Quarterbacks"), ("testing.html", "Testing")]
     test_nav = [("./", "Calculator"), ("#test", "Picks test"), ("#players-test", "Ageing test"), ("#score", "Keeping score"), ("#method", "Scoring")]
     header = f"""<div class="wrap">
 <header class="top"><div class="home"><h1>Superflex dynasty trades and rookie picks</h1><a class="by" href="https://hughod.com/">by Hugh O'Donnell</a></div><span class="right"><a class="code" href="{REPO}">code on GitHub</a>
@@ -823,7 +823,7 @@ Next to that, KeepTradeCut looks too flat: late picks cost too much and early fi
 is this project's value, built from what the players taken at each pick went on to score. The <span class="if-light">black</span><span class="if-dark">light</span>
 line is KeepTradeCut's market value for 2027 picks, and the dashed grey line is DynastyProcess's chart. Both are for superflex.</p>
 <p class="note">KeepTradeCut prices picks as early, mid or late in each round, so its line is filled in between those. Its values
-are from 30 November 2026; DynastyProcess's are from 27 November 2026. Neither changes with the PPR and TE premium settings above, and neither is the calculator's price, which follows expert rankings. Hover, tap or use the arrow keys for any pick.</p>
+are from 30 November 2026; DynastyProcess's are from 27 November 2026. Neither changes with the PPR and TE premium settings above, and neither is the calculator's price, which follows FantasyPros's rankings. Hover, tap or use the arrow keys for any pick.</p>
 </div>
 <div class="switch inline" id="mode" role="group" aria-label="Whose point of view"><span>View as</span>
 <button type="button" data-mode="index" aria-pressed="true">Whole career</button>
@@ -840,7 +840,7 @@ grown into their roles. Value falls off more gently, so a pile of second and thi
 <figure><svg id="pickchart" class="chart" viewBox="0 0 720 360" role="img" aria-label="Rookie pick value by pick: this project, KeepTradeCut and DynastyProcess"></svg><div class="tip" aria-live="polite"></div>
 <div class="legend small"><span><i style="border-color:var(--accent)"></i>This project</span><span><i style="border-color:var(--ktc)"></i>KeepTradeCut (market)</span><span><i class="dash" style="border-color:var(--dp)"></i>DynastyProcess chart</span></div></figure>
 <h3 style="margin:38px 0 0">The same values as trades</h3>
-<p class="note" style="margin:4px 0 0">Each seesaw is roughly an even swap on past results. They use the calculator's rule that extra pieces count for less. The calculator itself goes by expert prices, so it can land several picks away, mostly in the later rounds.</p>
+<p class="note" style="margin:4px 0 0">Each seesaw is roughly an even swap on past results. They use the calculator's rule that extra pieces count for less. The calculator itself goes by FantasyPros's rankings, so it can land several picks away, mostly in the later rounds.</p>
 <div class="eq" id="eq"></div>
 <h3 style="margin:44px 0 6px">Every pick</h3>
 <p class="note"><b>Points</b> are the average per season in years 1 to 3, busts included. <b>Starter season</b> is the chance of at least one
@@ -1052,7 +1052,7 @@ it made the player-by-player test slightly worse. Most findings don't depend on 
 <script>{script}</script></body></html>""")
 
     DOCS.mkdir(exist_ok=True)
-    write("index.html", main, js(trade.js() + gaps.JS), "Superflex dynasty trades and rookie picks",
+    write("index.html", main, js(trade.js() + gaps.js()), "Superflex dynasty trades and rookie picks",
           "Superflex dynasty trade calculator. Load your Sleeper league, and see what every rookie pick has actually returned.")
     write("testing.html", testing, js(""), "How the dynasty values were tested",
           "How the rookie pick values and age curves were tested on seasons they never saw, and what didn't work.")

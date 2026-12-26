@@ -18,19 +18,19 @@ The project answers three questions for one league format:
 
 The page opens with a trade calculator. Put players and rookie picks on each side and it shows which side gets more, on a 0-10,000 scale. When a trade is uneven it lists players and picks that would even it.
 
-- **Players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Between reviews each player's price moves by about the same percentage as the experts (FantasyPros superflex ranks, collected by DynastyProcess every Friday) have moved him. If they come toward this page's price, it waits until they reach it. Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026.
-- **Picks** go by where the experts rank them, priced on the same scale. They won't match KeepTradeCut's own pick prices, which hold up better late in the first round, or the pick values below, which measure what players taken there went on to score.
+- **Players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Between reviews each player's price moves by about the same percentage as FantasyPros's superflex ranks (collected by DynastyProcess every Friday) have moved him. If FantasyPros comes toward this page's price, it waits until they meet. Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026.
+- **Picks** go by where FantasyPros ranks them, priced on the same scale. They won't match KeepTradeCut's own pick prices, which hold up better late in the first round, or the pick values below, which measure what players taken there went on to score.
 - **Packages:** a side counts as the square root of the sum of squared values, so several average players don't add up to a star.
 
 **Your own league:** type a Sleeper username or league ID and the calculator lists each team's players and picks. The visitor's browser reads it straight from Sleeper's public API ([`dsv/myleague.py`](dsv/myleague.py)); nothing is stored except the league's ID, on that device.
 
-**Disagreements:** the page lists the players it prices furthest from the experts. On 25 December 2026 the 31 biggest were written to `output/calls.json`, which isn't edited, and each new expert list counts how many have moved toward this page or away from it.
+**Disagreements:** the page lists 16 players it prices very differently from KeepTradeCut, cited from a 30 November 2026 copy. KeepTradeCut forbids scraping and reusing its full list, so only those are stored. Separately, on 25 December 2026 the 29 biggest differences from FantasyPros were written to `output/calls.json`, which isn't edited, and each new FantasyPros list counts how many have moved toward this page or away from it.
 
 A trade is saved in the page link, with players by Sleeper ID. The code is in [`dsv/trade.py`](dsv/trade.py) and [`dsv/prices.py`](dsv/prices.py).
 
 ## Daily refresh
 
-`python refresh.py` downloads today's expert ranks, NFL teams, injuries and points a game, and rebuilds the page in under a minute. It runs when started by hand, here or [on GitHub](.github/workflows/refresh.yml). Teams and injuries can change daily; the expert list changes on Fridays. If a download or a test fails, the last version stays up.
+`python refresh.py` downloads today's FantasyPros ranks, NFL teams, injuries and points a game, and rebuilds the page in under a minute. It runs when started by hand, here or [on GitHub](.github/workflows/refresh.yml). Teams and injuries can change daily; the FantasyPros list changes on Fridays. If a download or a test fails, the last version stays up.
 
 ## Scoring switches
 

@@ -22,6 +22,12 @@ def prices() -> dict:
     return json.loads(PRICES_JSON.read_text())
 
 
+def on_page() -> dict:
+    """The prices the calculator uses. FantasyPros's own prices are only needed to build the page."""
+    P = prices()
+    return {**P, "formats": {k: {"o": f["o"], "picks": f["picks"]} for k, f in P["formats"].items()}}
+
+
 def day(iso: str) -> str:
     d = dt.date.fromisoformat(iso)
     return f"{d.day} {d:%B %Y}"
@@ -155,16 +161,17 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 <div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
 {myleague.TABLE}
 <div class="trade-notes">
-<p>A gap under 5% is even. Player prices are an opinion: an AI review from {day(P["review"])}, updated with the experts' {day(P["listed"])} list. Teams and injuries were checked on {day(P["checked"])}.</p>
-<details><summary>Why pick numbers differ</summary><div><p>The calculator goes by where experts rank each pick. That puts the <span data-f="last1_label"></span> at <b id="px-expert"></b> of a 1.01.
+<p>A gap under 5% is even. Player prices are an opinion: an AI review from {day(P["review"])}, updated with FantasyPros's {day(P["listed"])} rankings. Teams and injuries were checked on {day(P["checked"])}.</p>
+<details><summary>Why pick numbers differ</summary><div><p>The calculator goes by where FantasyPros's superflex rankings put each pick. That puts the <span data-f="last1_label"></span> at <b id="px-fp"></b> of a 1.01.
 KeepTradeCut, where fantasy managers vote on prices, puts it at <b id="px-ktc"></b>. Past results, meaning what players taken there went on to score, say <b id="px-past"></b>.</p></div></details>
 <details><summary>Where the values come from</summary><div>
 <p class="note">Values run from 0 to about 10,000. An AI review ranked the players on role, efficiency, age, health, trade market and scoring, for a 10-team
 superflex league with full PPR, +0.5 for tight ends and 6-point passing TDs. It's an opinion, so it can't be tested on past seasons.</p>
-<p class="note">The review isn't redone every week. When this page is updated in between, each player's price moves by about the same percentage as the experts have moved him, so news about injuries and jobs gets in.
-If the experts come toward this page's price, it stays where it is until they reach it. The experts' list this starts from is five days older than the review, so some news may be counted twice. The experts are FantasyPros's superflex rankings, which DynastyProcess collects every Friday. About {sum(not p[7] for p in P["players"])} lesser-known players
-weren't in the review, so they simply get the experts' place.</p>
-<p class="note">Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026. Picks sit on the same price scale, at the place experts rank them among the players.
+<p class="note">The review isn't redone every week. When this page is updated in between, each player's price moves by about the same percentage as FantasyPros's superflex rankings have moved him, so news about injuries and jobs gets in.
+If FantasyPros comes toward this page's price, it stays where it is until they meet. The FantasyPros list this starts from is five days older than the review, so some news may be counted twice.
+FantasyPros averages the rankings of many fantasy football writers, and DynastyProcess collects that average every Friday. About {sum(not p[7] for p in P["players"])} lesser-known players
+weren't in the review, so they simply get FantasyPros's place.</p>
+<p class="note">Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026. Picks sit on the same price scale, at the place FantasyPros ranks them among the players.
 League size doesn't change player values.</p>
 <p class="note">When you change the scoring, each player moves by what his own catches over the last two seasons gain or lose, compared with a free player at his position.
 Picks move by how much the pick values further down change. In past seasons this was closer to what happened than ignoring the scoring, but most of the gain came from the player's position.
@@ -183,7 +190,7 @@ let PLAYERS = [], PICKMKT = {};   // for the scoring on show
 function usePrices(ppr,tep){
   const f=PRICES.formats[`ppr${ppr}-tep${tep}`]; PICKMKT=f.picks;
   PLAYERS=PRICES.players.map((p,i)=>({id:'s'+p[0], name:p[1], pos:p[2], age:ageOf(p), team:p[5], hurt:HURT[p[6]]||'', rated:p[7],
-    ppg:p[8][0]+p[8][1]*(+ppr+(p[2]==='TE'?+tep:0)), games:p[8][2], v:f.o[i], experts:f.e[i]}));
+    ppg:p[8][0]+p[8][1]*(+ppr+(p[2]==='TE'?+tep:0)), games:p[8][2], v:f.o[i]}));
 }
 // "Out this week" is only true for about a week after the teams and injuries were checked
 const HURT = Date.now()-Date.parse(PRICES.checked)>8*864e5 ? {} : {IR:'On injured reserve', Out:'Out this week', Doubtful:'Doubtful this week', Questionable:'Questionable this week', PUP:"Can't play yet (PUP list)", Sus:'Suspended', DNR:'Out for the season'};
@@ -221,7 +228,7 @@ function pickAssets(){
     const lab=r+'.'+String(s).padStart(2,'0');
     const v=Math.min(slotValue(PICKMKT[y0][r],(s-0.5)/teams), out.length?out[out.length-1].v:Infinity), k=(r-1)*teams+s-1;
     out.push({id:'p'+y0+'-'+lab, kind:'pick', name:y0+' '+lab, meta:'Round '+r, pos:null, v, round:r, year:+y0,
-      more:k?`Experts: ${Math.round(100*v/top)}% of a 1.01. Past results: ${Math.round(DATA.teams[teams].index[k])}%.`:''});
+      more:k?`FantasyPros: ${Math.round(100*v/top)}% of a 1.01. Past results: ${Math.round(DATA.teams[teams].index[k])}%.`:''});
   }
   // next year's picks are listed by slot, so its early, mid and late ones only show up in a loaded league
   YEARS.forEach((yr,i)=>{ const m=PICKMKT[String(yr)]; if(!m) return;
@@ -362,7 +369,7 @@ function drawBeam(tot){
 function drawTrade(){
   rebuildAssets();
   { const t=DATA.teams[teams], y=YEARS[0], at=s=>ASSETS[`p${y}-1.${String(s).padStart(2,'0')}`].v, put=(id,v)=>{document.getElementById(id).textContent=Math.round(v)+'%';};
-    put('px-expert',100*at(teams)/at(1)); put('px-ktc',t.ktc[teams-1]); put('px-past',t.index[teams-1]); }
+    put('px-fp',100*at(teams)/at(1)); put('px-ktc',t.ktc[teams-1]); put('px-past',t.index[teams-1]); }
   for(const k of ['a','b']) TRADE[k]=TRADE[k].filter(id=>ASSETS[id]);
   const tot={}, raw={};
   document.querySelectorAll('#trade .side').forEach(sd=>{
@@ -508,7 +515,7 @@ def embed(data) -> str:
 
 def js() -> str:
     return (JS.replace("__LEAGUE_JS__", myleague.JS)
-              .replace("__PRICES__", embed(prices()))
+              .replace("__PRICES__", embed(on_page()))
               .replace("__OLD_IDS__", json.dumps(json.loads(OLD_LINKS.read_text()), separators=(",", ":")))
               .replace("__YEARS__", json.dumps(list(settings.PICK_YEARS)))
               .replace("__POW__", str(PACKAGE_POWER)))

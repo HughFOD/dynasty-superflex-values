@@ -1,25 +1,33 @@
-"""The section on where this page's player prices differ from the experts', what moved, and the record so far."""
+"""The section on where this page's player prices differ most from KeepTradeCut's, what moved, and the record against
+FantasyPros's rankings.
+
+KeepTradeCut's terms forbid scraping and reusing its full list, but its FAQ encourages citing individual values with
+credit. So only the players shown are stored, copied by hand, with the date and a link."""
+import csv
 import html as html_
 import json
 
 import settings
-from . import prices, trade
+from . import data, prices, trade
+
+KTC_DATE = "2026-11-30"
+KTC = data.ROOT / "data" / f"ktc_differences_{KTC_DATE}.csv"
 
 
 def html() -> str:
     P = trade.prices()
     before = P["before"].get("date")
     moves = f"""<details id="moves"><summary>Biggest moves since the list before</summary><div>
-<p class="note">What the experts' {trade.day(P["listed"])} list did to this page's prices, compared with their {trade.day(before)} one. In the default scoring.</p>
+<p class="note">How this page's prices changed when FantasyPros's rankings went from their {trade.day(before)} list to the {trade.day(P["listed"])} one.</p>
 <div class="gaps"><div><h3>Up</h3><ul id="mv-up"></ul></div><div><h3>Down</h3><ul id="mv-down"></ul></div></div></div></details>""" if before else ""
     return f"""
 <section id="gaps">
-<div class="read"><h2>Where this page disagrees with the experts</h2>
-<p class="why">This page and the experts price these players most differently. Either could be wrong, so check a player's news before you trade.</p>
-<p class="note">The experts are FantasyPros's superflex rankings from {trade.day(P["listed"])}, adjusted for your scoring and put on the same price scale. The first number is this page's price.
-<span id="gap-same"></span> <a href="testing.html#score">How these are being checked</a>.</p></div>
+<div class="read"><h2>Where this page differs most from KeepTradeCut</h2>
+<p class="why">KeepTradeCut's prices come from fantasy managers voting. These are players it prices very differently from this page. Either could be wrong, so check a player's news before you trade.</p>
+<p class="note">The first number is this page's price, with full PPR and +0.5 for tight ends. The second is <a href="https://keeptradecut.com/dynasty-rankings">KeepTradeCut's</a> superflex value on {trade.day(KTC_DATE)}, so news since then can explain part of a gap.
+<span id="gap-same"></span></p></div>
 <div class="gaps" id="gap-lists"><div><h3>Worth more here</h3><ul id="gap-up"></ul></div><div><h3>Worth less here</h3><ul id="gap-down"></ul></div></div>
-<button type="button" class="showall" id="gap-all" aria-controls="gap-lists" aria-expanded="false">Show more disagreements</button>
+<button type="button" class="showall" id="gap-all" aria-controls="gap-lists" aria-expanded="false">Show more players</button>
 <div class="more">{moves}</div>
 </section>"""
 
@@ -31,15 +39,16 @@ def score() -> str:
     now = dict(zip((r[0] for r in P["players"]), P["formats"][settings.format_key(*settings.DEFAULT_FORMAT)]["e"]))
     name = {r[0]: r[1] for r in P["players"]}
     so_far = ("No newer list has been checked yet." if c["date"] == P["listed"] else
-              f"As of {trade.day(P['listed'])} they've moved toward this page on {c['toward']}, away from it on {c['away']}, and not much either way on {c['flat']}.")
+              f"As of {trade.day(P['listed'])} FantasyPros has moved toward this page on {c['toward']}, away from it on {c['away']}, and not much either way on {c['flat']}.")
     rows = "".join(f'<tr><th scope="row">{html_.escape(name.get(i, "No longer listed"))}</th><td class="n">{ours:,}</td><td class="n">{was:,}</td>'
                    f'<td class="n">{f"{now[i]:,}" if i in now else "none"}</td></tr>' for i, (ours, was) in calls.items())
-    return f"""<section id="score" class="plain"><h2>Keeping score against the experts</h2><div class="read">
-<p>On {trade.day(c["date"])} this page wrote down its {c["n"]} biggest disagreements with the experts: at least 15% apart, for players worth 2,500 or more. That list won't be edited.
-It will be judged once, on the experts' {trade.day(c["check"])} list, just before the season. A move counts if it's more than 10%. {so_far}</p>
+    return f"""<section id="score" class="plain"><h2>Keeping score against FantasyPros</h2><div class="read">
+<p>FantasyPros averages the rankings of many fantasy football writers. For this check its superflex list is adjusted for the default scoring and put on this page's price scale.
+On {trade.day(c["date"])} this page wrote down its {c["n"]} biggest disagreements with that list: at least 15% apart, for players worth 2,500 or more. That list won't be edited.
+It will be judged once, on FantasyPros's {trade.day(c["check"])} list, just before the season. A move counts if it's more than 10%. {so_far}</p>
 <p>Luck alone would move about as many toward this page as away, so it needs clearly more than half to mean anything. Most of the players it likes more are young and most it likes less are older, so this is closer to one big bet than {c["n"]} small ones.
-Experts changing their minds doesn't prove this page was right either. What the players go on to score is the real test, and that takes a season.</p>
-</div><div class="more"><details><summary>The {c["n"]} disagreements</summary><div><div class="scroll"><table><thead><tr><th>Player</th><th class="n">This page then</th><th class="n">Experts then</th><th class="n">Experts now</th></tr></thead><tbody>{rows}</tbody></table></div></div></details></div></section>"""
+FantasyPros changing doesn't prove this page was right either. What the players go on to score is the real test, and that takes a season.</p>
+</div><div class="more"><details><summary>The {c["n"]} disagreements</summary><div><div class="scroll"><table><thead><tr><th>Player</th><th class="n">This page then</th><th class="n">FantasyPros then</th><th class="n">FantasyPros now</th></tr></thead><tbody>{rows}</tbody></table></div></div></details></div></section>"""
 
 CSS = r"""
 #gaps{padding:72px 0 0}
@@ -53,25 +62,32 @@ CSS = r"""
 """
 
 JS = r"""
-/* where the two price lists differ, and what moved between expert lists */
+const KTC = __KTC__;   // the KeepTradeCut values shown on the board
+/* where the two price lists differ, and what moved between FantasyPros lists */
 function drawGaps(){
   const row=(ul,p,big,small)=>{ const li=document.createElement('li');
     li.innerHTML=`${tagHTML(p)}<span class="nm"><b></b><small></small></span><span class="px"><b class="num">${big}</b><small>${small}</small></span>`;
     li.querySelector('.nm b').textContent=p.name; li.querySelector('.nm small').textContent=about(p)+(p.games>2?`, ${p.ppg.toFixed(1)} points a game`:'')+(p.hurt?`. ${p.hurt}`:''); ul.appendChild(li); };
   const fill=(id,list,f)=>{ const ul=document.getElementById(id); if(!ul) return; ul.innerHTML=''; list.forEach(p=>row(ul,p,...f(p))); };
-  const known=PLAYERS.filter(p=>p.rated&&Math.max(p.v,p.experts)>=2500).sort((a,b)=>(b.v-b.experts)-(a.v-a.experts));
-  const vs=p=>[fmt(p.v),`experts ${fmt(p.experts)}`];
-  const all=document.getElementById('gap-all'), n=all.getAttribute('aria-expanded')==='true'?8:4, up=known.filter(p=>p.v>p.experts).slice(0,8), down=known.filter(p=>p.v<p.experts).reverse().slice(0,8);
+  const usual=PRICES.formats['ppr'+HOME.ppr+'-tep'+HOME.tep].o, own=Object.fromEntries(PRICES.players.map((p,i)=>['s'+p[0],usual[i]]));
+  const known=PLAYERS.filter(p=>KTC[p.id]).map(p=>({...p,v:own[p.id],ktc:KTC[p.id]})).sort((a,b)=>(b.v-b.ktc)-(a.v-a.ktc));
+  const vs=p=>[fmt(p.v),`KeepTradeCut ${fmt(p.ktc)}`];
+  const all=document.getElementById('gap-all'), n=all.getAttribute('aria-expanded')==='true'?8:4, up=known.filter(p=>p.v>p.ktc), down=known.filter(p=>p.v<p.ktc).reverse();
   fill('gap-up',up.slice(0,n),vs); fill('gap-down',down.slice(0,n),vs);
   // several players at one position is one opinion, not several, so say so
-  const NAMES={QB:'quarterbacks',RB:'running backs',WR:'receivers',TE:'tight ends'}, say=[[up,'more'],[down,'less']].map(([l,w])=>{ const c={}; l.forEach(p=>{ c[p.pos]=(c[p.pos]||0)+1; }); const [pos,k]=Object.entries(c).sort((a,b)=>b[1]-a[1])[0]||[]; return k>=5?`Of the 8 it prices furthest ${w==='more'?'above':'below'} them, ${k} are ${NAMES[pos]}, so treat that as one opinion, not ${k}.`:''; });
+  const NAMES={QB:'quarterbacks',RB:'running backs',WR:'receivers',TE:'tight ends'}, say=[[up,'more'],[down,'less']].map(([l,w])=>{ const c={}; l.forEach(p=>{ c[p.pos]=(c[p.pos]||0)+1; }); const [pos,k]=Object.entries(c).sort((a,b)=>b[1]-a[1])[0]||[]; return k>=5?`Of the ${l.length} worth ${w} here, ${k} are ${NAMES[pos]}, so treat that as one opinion, not ${k}.`:''; });
   document.getElementById('gap-same').textContent=say.filter(Boolean).join(' ');
   if(!PRICES.before.date) return;
-  const at=Object.fromEntries(PRICES.players.map((p,i)=>['s'+p[0],[PRICES.before.prices[p[0]],PRICES.formats['ppr'+HOME.ppr+'-tep'+HOME.tep].o[i]]]));
+  const at=Object.fromEntries(PRICES.players.map((p,i)=>['s'+p[0],[PRICES.before.prices[p[0]],usual[i]]]));
   const moved=PLAYERS.filter(p=>at[p.id][0]&&Math.max(at[p.id][0][0],at[p.id][1])>=2500).map(p=>({...p,was:at[p.id][0][0],now:at[p.id][1]})).sort((a,b)=>(b.now-b.was)-(a.now-a.was));
   const mv=p=>[fmt(p.now),`was ${fmt(p.was)}`];
   fill('mv-up',moved.filter(p=>p.now>p.was).slice(0,6),mv); fill('mv-down',moved.filter(p=>p.now<p.was).reverse().slice(0,6),mv);
 }
 const GAPALL=document.getElementById('gap-all');
-if(GAPALL) GAPALL.addEventListener('click',()=>{ const on=GAPALL.getAttribute('aria-expanded')!=='true'; GAPALL.setAttribute('aria-expanded',on); GAPALL.textContent=on?'Show fewer':'Show more disagreements'; drawGaps(); });
+if(GAPALL) GAPALL.addEventListener('click',()=>{ const on=GAPALL.getAttribute('aria-expanded')!=='true'; GAPALL.setAttribute('aria-expanded',on); GAPALL.textContent=on?'Show fewer':'Show more players'; drawGaps(); });
 """
+
+
+def js() -> str:
+    with KTC.open() as f:
+        return JS.replace("__KTC__", json.dumps({f"s{r['sleeper_id']}": int(r["ktc_superflex"]) for r in csv.DictReader(f)}))

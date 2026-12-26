@@ -90,3 +90,8 @@ def setup(s: pd.DataFrame, dr: pd.DataFrame, others: dict):
 
 def rungs() -> np.ndarray:
     return np.array(json.loads(SCALE.read_text())["price"])
+
+
+def points() -> np.ndarray:
+    """The expected points each rung stands for."""
+    return np.array(json.loads(SCALE.read_text())["points"])

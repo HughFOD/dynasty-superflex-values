@@ -1,7 +1,7 @@
 """The trade calculator section of the project page.
 
 Prices are on our own 0-10,000 scale (dsv/scale.py). They come from output/prices.json (dsv/prices.py): our own
-order of the players, the experts' order, and rookie picks, for every scoring format.
+order of the players, the experts' order, and our own price for each rookie pick, for every scoring format.
 
 A side is scored as a package, not a plain sum, so three average players don't add up to a star: the package value is
 (sum of value^2)^(1/2). A price is the square root of the points it stands for, so this is the same as adding up points.
@@ -13,6 +13,7 @@ import json
 import settings
 from . import myleague, scale
 from .data import ROOT
+from .prices import INPUTS
 
 PRICES_JSON = ROOT / "output" / "prices.json"
 OLD_LINKS = ROOT / "data" / "review" / "old_link_ids.json"
@@ -155,6 +156,8 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 <ul class="assets"></ul></div>"""
     sc = json.loads(scale.SCALE.read_text())
     at = lambda place: f"{round(sc['price'][place - 1], -2):,.0f}"
+    first = json.loads(INPUTS.read_text())["formats"][settings.format_key(*settings.DEFAULT_FORMAT)]["first"]
+    low, high = (f"{round(float(scale.TOP * (x / sc['points'][0]) ** 0.5), -2):,.0f}" for x in first)
     two = int(round((2 * 5000 ** PACKAGE_POWER) ** (1 / PACKAGE_POWER), -1))
     return f"""
 <section id="trade">
@@ -174,7 +177,9 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 {myleague.TABLE}
 <div class="trade-notes">
 <p>A gap under 5% is even. Player prices are an opinion: an AI review from {day(P["review"])}, updated with FantasyPros's {day(P["listed"])} rankings. Teams and injuries were checked on {day(P["checked"])}.</p>
-<details><summary>Why pick numbers differ</summary><div><p>The calculator goes by where FantasyPros's superflex rankings put each pick. In points, that puts the <span data-f="last1_label"></span> at <b id="px-fp"></b> of a 1.01. Past results, meaning what players taken there went on to score, say <b id="px-past"></b>.</p></div></details>
+<details><summary>How picks are priced</summary><div><p>Pick prices are this page's own. They come from what the rookies taken at each pick in the 14 drafts from 2010 to 2023 went on to score over their first six seasons, so they can be compared with players. Seasons the newer rookies haven't played yet are estimated, and so is the draft order before 2020.</p>
+<p>A 2028 pick is expected to bring 85% of the points of the same 2027 pick, and a 2029 pick 85% of that, because you wait longer. In price, that's about 8% less each year.</p>
+<p>They assume a normal class. They don't know if 2027 or 2028 looks strong or weak, so adjust if you have a view. And 14 drafts can't settle it: with this page's usual scoring, the 1.01 could fairly be anywhere from about {low} to {high}.</p></div></details>
 <details><summary>Where the values come from</summary><div>
 <p class="note">Values run from 0 to about 10,000. An AI review ranked the players on role, efficiency, age, health, trade market and scoring, for a 10-team
 superflex league with full PPR, +0.5 for tight ends and 6-point passing TDs. It's an opinion, so it can't be tested on past seasons.</p>
@@ -184,10 +189,10 @@ FantasyPros averages the rankings of many fantasy football writers, and DynastyP
 weren't in the review, so they simply get FantasyPros's place.</p>
 {by_hand(P)}
 <p class="note">The price scale is this page's own. After each season from {sc["seasons"][0]} to {sc["seasons"][1]}, players were ranked by what similar players had gone on to score. Then we looked at what the player at each place did over his next six seasons.
-The first place is 10,000 and the rest follow a smooth curve through those results: the 24th is about {at(24)}, the 50th {at(50)} and the 100th {at(100)}. Until 26 December 2026 the scale came from KeepTradeCut. Picks sit on the same price scale, at the place FantasyPros ranks them among the players.
+The first place is 10,000 and the rest follow a smooth curve through those results: the 24th is about {at(24)}, the 50th {at(50)} and the 100th {at(100)}. Until 26 December 2026 the scale came from KeepTradeCut. Picks sit on the same price scale, at the points their rookies are expected to bring.
 League size doesn't change player values.</p>
 <p class="note">When you change the scoring, each player moves by what his own catches over the last two seasons gain or lose, compared with a free player at his position.
-Picks move by how much the pick values further down change. In past seasons this was closer to what happened than ignoring the scoring, but most of the gain came from the player's position.
+Picks move by what the scoring would have done to the rookies taken there. In past seasons this was closer to what happened than ignoring the scoring, but most of the gain came from the player's position.
 It hasn't been checked against real trades in those formats.</p>
 <p class="note">A side with several pieces counts as the square root of its squared values added together. The balls on the beam show this: a bigger ball is a more valuable piece in that trade.</p>
 </div></details>
@@ -197,11 +202,12 @@ It hasn't been checked against real trades in those formats.</p>
 
 JS = r"""
 /* trade calculator */
+const LATER = __LATER__;           // points next year count this much of points this year
 const PRICES = __PRICES__, OLD_IDS = __OLD_IDS__, YEARS = __YEARS__, POW = __POW__;
-let PLAYERS = [], PICKMKT = {};   // for the scoring on show
+let PLAYERS = [], ROOKIES = [];   // for the scoring on show. ROOKIES: what the 1st, 2nd, 3rd ... rookie of a draft costs
 // a player: [Sleeper ID, name, position, birth date, age if that's unknown, team, injury, in the review, [points a game without catches, catches a game, games]]
 function usePrices(ppr,tep){
-  const f=PRICES.formats[`ppr${ppr}-tep${tep}`]; PICKMKT=f.picks;
+  const f=PRICES.formats[`ppr${ppr}-tep${tep}`]; ROOKIES=f.picks;
   PLAYERS=PRICES.players.map((p,i)=>({id:'s'+p[0], name:p[1], pos:p[2], age:ageOf(p), team:p[5], hurt:HURT[p[6]]||'', rated:p[7],
     ppg:p[8][0]+p[8][1]*(+ppr+(p[2]==='TE'?+tep:0)), games:p[8][2], v:f.o[i]}));
 }
@@ -227,25 +233,20 @@ function speak(who){
     sd.querySelector('h3 span').textContent=w.gets; sd.querySelector('input').setAttribute('aria-label',`${w.gets}: add a player or pick`); });
 }
 const ROUND_NAME = ['1st','2nd','3rd','4th'];
-function slotValue(tiers, f){
-  // early, mid and late prices sit at the middle of each third of the round; log-linear between and beyond them
-  const xs=[1/6,1/2,5/6], ys=tiers.map(Math.log);
-  const seg = f<=xs[1] ? 0 : 1, t=(f-xs[seg])/(xs[seg+1]-xs[seg]);
-  return Math.exp(ys[seg]+t*(ys[seg+1]-ys[seg]));
-}
 function pickAssets(){
-  const out=[], y0=String(YEARS[0]);
-  if(!PICKMKT[y0]) return out;
-  const top=slotValue(PICKMKT[y0][1],0.5/teams);
+  const out=[], pts=k=>ROOKIES[k]**2, cut=[0,1,2,3].map(j=>Math.round(teams*j/3));    // points go up with the square of the price
   for(let r=1;r<=4;r++) for(let s=1;s<=teams;s++){
-    const lab=r+'.'+String(s).padStart(2,'0');
-    const v=Math.min(slotValue(PICKMKT[y0][r],(s-0.5)/teams), out.length?out[out.length-1].v:Infinity), k=(r-1)*teams+s-1;
-    out.push({id:'p'+y0+'-'+lab, kind:'pick', name:y0+' '+lab, meta:'Round '+r, pos:null, v, round:r, year:+y0,
-      more:k?`Points next to a 1.01: ${Math.round(100*(v/top)**2)}% going by FantasyPros, ${Math.round(DATA.teams[teams].index[k])}% by past results`:''});
+    const lab=r+'.'+String(s).padStart(2,'0'), k=(r-1)*teams+s-1;
+    out.push({id:'p'+YEARS[0]+'-'+lab, kind:'pick', name:YEARS[0]+' '+lab, meta:'Round '+r, pos:null, v:ROOKIES[k], round:r, year:YEARS[0],
+      more:k?`${Math.round(100*pts(k)/pts(0))}% of the points of a 1.01`:''});
   }
-  // next year's picks are listed by slot, so its early, mid and late ones only show up in a loaded league
-  YEARS.forEach((yr,i)=>{ const m=PICKMKT[String(yr)]; if(!m) return;
-    for(let r=1;r<=4;r++) ['early','mid','late'].forEach((nm,j)=>out.push({id:'f'+yr+'-'+r+nm[0], kind:'pick', hide:!i, name:`${yr} ${nm} ${ROUND_NAME[r-1]}`, meta:'Round '+r, more:'Slot not known yet', pos:null, v:m[r][j], round:r, year:yr}));
+  // an early, mid or late pick is the average of its third of the round, in points. Next year's picks are listed by slot,
+  // so its early, mid and late ones only show up in a loaded league
+  YEARS.forEach((yr,i)=>{
+    for(let r=1;r<=4;r++) ['early','mid','late'].forEach((nm,j)=>{
+      let sum=0; for(let s=cut[j];s<cut[j+1];s++) sum+=pts((r-1)*teams+s);
+      const v=Math.round(Math.sqrt(sum/(cut[j+1]-cut[j])*LATER**i));
+      out.push({id:'f'+yr+'-'+r+nm[0], kind:'pick', hide:!i, name:`${yr} ${nm} ${ROUND_NAME[r-1]}`, meta:'Round '+r, more:'Slot not known yet', pos:null, v, round:r, year:yr}); });
   });
   return out;
 }
@@ -381,8 +382,6 @@ function drawBeam(tot){
 }
 function drawTrade(){
   rebuildAssets();
-  { const t=DATA.teams[teams], y=YEARS[0], at=s=>ASSETS[`p${y}-1.${String(s).padStart(2,'0')}`].v, put=(id,v)=>{document.getElementById(id).textContent=Math.round(v)+'%';};
-    put('px-fp',100*(at(teams)/at(1))**2); put('px-past',t.index[teams-1]); }
   for(const k of ['a','b']) TRADE[k]=TRADE[k].filter(id=>ASSETS[id]);
   const tot={}, raw={};
   document.querySelectorAll('#trade .side').forEach(sd=>{
@@ -530,5 +529,5 @@ def js() -> str:
     return (JS.replace("__LEAGUE_JS__", myleague.JS)
               .replace("__PRICES__", embed(on_page()))
               .replace("__OLD_IDS__", json.dumps(json.loads(OLD_LINKS.read_text()), separators=(",", ":")))
-              .replace("__YEARS__", json.dumps(list(settings.PICK_YEARS)))
+              .replace("__LATER__", str(settings.DISCOUNT)).replace("__YEARS__", json.dumps(list(settings.PICK_YEARS)))
               .replace("__POW__", str(PACKAGE_POWER)))

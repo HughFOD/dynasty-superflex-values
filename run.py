@@ -104,7 +104,14 @@ def analyse(fmt: tuple, board: dict = None) -> dict:
         bw = {**bw, "recency": settings.RECENCY}     # board settings chosen as before; then newer classes count more
         summary["tuning"][teams] = {"chosen": bw, "grid": [{"score": round(a, 1), **b} for a, b in scores]}
 
+        if teams == settings.DEFAULT_TEAMS:          # what the calculator prices picks by, in every league size
+            sv17 = picks.on_17_games(sv)
+            repl17 = sv17[sv17["season"] <= max(settings.TRAIN_CLASSES)].groupby("position")["repl"].mean().to_dict()
+            c["value_ahead"] = picks.ahead(picks.career(dr, sv17), curves_train, repl17)
         o = picks.chart_order(c, adp, settings.CHART_CLASSES, **bw)
+        if teams == settings.DEFAULT_TEAMS:
+            summary["rookie_points"] = picks.chart(o, max(settings.TEAM_SIZES), "value_ahead")["smooth"].round(2).tolist()
+            summary["first_pick_points"] = np.percentile(picks.redraw(o, max(settings.TEAM_SIZES), "value_ahead")[:, 0], [10, 90]).round(2).tolist()
         o["round"] = (o["slot"] - 1) // teams + 1
         o["value_now"] = o["par_1"] + settings.DISCOUNT * o["par_2"]       # contender: the next two seasons
         o["value_later"] = o["value"] - o["value_now"]                       # rebuilder: year 3 on

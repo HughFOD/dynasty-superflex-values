@@ -87,15 +87,6 @@ def both(s: pd.DataFrame, fmt: tuple) -> tuple:
     return tuple(league.add_value(s, settings.DEFAULT_TEAMS, rules(*x)) for x in (settings.DEFAULT_FORMAT, fmt))
 
 
-def pick_ratio(pick_default: list, pick_new: list) -> dict:
-    """{round: [early, mid, late]}: how much more a pick is worth in the new format, in the default league size."""
-    n = settings.DEFAULT_TEAMS
-    cut = [round(n * k / 3) for k in range(4)]
-    third = lambda v, r, j: sum(v[r * n + cut[j]:r * n + cut[j + 1]])
-    return {str(r + 1): [round(third(pick_new, r, j) / third(pick_default, r, j), 4) for j in range(3)]
-            for r in range(settings.ROOKIE_ROUNDS)}
-
-
 def test(s: pd.DataFrame, fmt: tuple, seasons=range(2019, settings.LAST_FULL_SEASON)) -> dict:
     """From one season's ranks and catches, predict how many points above a free player the format change adds or
     removes the season after. HALF was chosen on earlier seasons. Typical miss in points (root mean square), against

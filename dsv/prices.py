@@ -7,6 +7,9 @@ Every player has two prices for each scoring format, on the same scale:
 * experts: FantasyPros's superflex ranking, collected by DynastyProcess every Friday, adjusted for 6-point passing TDs
   and the tight end premium.
 
+* picks: our own, from what the rookies taken at each pick went on to score (dsv/picks.py `ahead`), on the same scale.
+  Until 26 December 2026 they went by where FantasyPros ranked them.
+
 Both orders use the same ladder of prices, built from what players at each place have gone on to score (dsv/scale.py).
 So the two prices only differ when the two lists disagree about a player's place.
 
@@ -75,16 +78,16 @@ def setup():
     regular = last[last["games"] >= 8].groupby("position")
     average = (regular["receptions"].sum() / regular["games"].sum()).round(3).to_dict()
 
-    n = str(settings.DEFAULT_TEAMS)
-    base = json.loads((data.ROOT / "output" / "page_data.json").read_text())["teams"][n]["value"]
     fm = {}
     for f in FORMATS:
-        key, new = settings.format_key(*f), base
+        key, file = settings.format_key(*f), "summary.json"
         market = {"free": dict.fromkeys(POS, 0.0), "share": dict.fromkeys(POS, 1.0)}
         if f != settings.DEFAULT_FORMAT:
-            new = json.loads((data.ROOT / "output" / "formats" / f"{key}.json").read_text())["page"]["teams"][n]["value"]
+            file = f"formats/{key}.json"
             market = formats.position_change(*formats.both(recent, f))
-        fm[key] = {"market": market, "picks": formats.pick_ratio(base, new)}
+        j = json.loads((data.ROOT / "output" / file).read_text())
+        j = j.get("summary", j)
+        fm[key] = {"market": market, "rookies": j["rookie_points"], "first": j["first_pick_points"]}
     INPUTS.write_text(json.dumps({"ratio": ratio, "overall": overall.round(2).tolist(), "average": average, "formats": fm,
                                   "catches": dict(zip(who, per_game.round(2).tolist()))}))
 
@@ -223,37 +226,19 @@ def in_format(place: np.ndarray, rated: np.ndarray, per_game: np.ndarray, positi
     return price_at(spot, rungs), mine
 
 
-def picks_default(path, ranks: np.ndarray) -> dict:
-    """{year: {round: [early, mid, late]}} from the experts' rank for each pick, on the same ladder."""
-    d = pd.read_csv(path).set_index("player")["ecr_2qb"]
-    rungs, known = ladder(), np.sort(ranks)
-    n = len(known)
-    at = lambda e: float(np.interp(e, known, np.arange(1, n + 1), right=n + (e - known[-1]) * n / known[-1]))
-    price = lambda name: float(price_at(at(d[name]), rungs))
-    r = ["1st", "2nd", "3rd", "4th"]
-    y0, y1, y2 = map(str, settings.PICK_YEARS)
-    first = {str(i + 1): [price(f"{y0} {t} {r[i]}") for t in ("Early", "Mid", "Late")] for i in range(4)}
-    second = {k: [x * price(f"{y1} {r[int(k) - 1]}") / v[1] for x in v] for k, v in first.items()}
-    # the experts don't rank picks three years out: one more year costs what the last one did
-    step = price(f"{y1} 1st") / price(f"{y0} Mid 1st")
-    third = {k: [x * step for x in v] for k, v in second.items()}
-    return {y: in_order(t) for y, t in ((y0, first), (y1, second), (y2, third))}
-
-
-def in_order(rounds: dict) -> dict:
-    """Whole numbers, and an earlier pick never costs less than a later one (the last rounds are nearly level)."""
-    v = np.minimum.accumulate([x for t in rounds.values() for x in t])
-    return {k: [round(float(x)) for x in v[3 * i:3 * i + 3]] for i, k in enumerate(rounds)}
-
-
-def picks_in(fmt: tuple, base: dict, mine, inp: dict) -> dict:
-    if mine is None:
-        return base
-    rungs, ratio = ladder(), inp["formats"][settings.format_key(*fmt)]["picks"]
-    n = np.arange(1, len(rungs) + 1)
-    return {y: in_order({r: [float(np.interp(formats.expected(np.interp(v, rungs[::-1], n[::-1])) * ratio[r][j], mine[::-1],
-                                             rungs[:len(mine)][::-1])) for j, v in enumerate(t)] for r, t in rounds.items()})
-            for y, rounds in base.items()}
+def pick_prices(fmt: tuple, mine, inp: dict) -> list:
+    """What the 1st, 2nd, 3rd ... rookie of the next draft costs: the points he's expected to bring, on the scale the
+    players are priced on. A rookie costs the same in any league size, like a player. In other scoring he moves with what
+    that scoring does to rookies taken there, against the players around him."""
+    f = inp["formats"]
+    base = np.array(f[settings.format_key(*settings.DEFAULT_FORMAT)]["rookies"])
+    v = scale.TOP * np.sqrt(base / scale.points()[0])
+    if mine is not None:
+        rungs = ladder()
+        place = np.interp(-v, -rungs, np.arange(1, len(rungs) + 1))
+        change = np.array(f[settings.format_key(*fmt)]["rookies"]) / base
+        v = np.interp(formats.expected(place) * change, mine[::-1], rungs[:len(mine)][::-1])
+    return [round(float(x)) for x in np.minimum.accumulate(v)]
 
 
 def this_season(ids: dict) -> dict:
@@ -272,7 +257,6 @@ def download():
     """Today's small files. Raises if one is missing, so a bad day keeps yesterday's prices."""
     get = lambda url, name: data._get(url, FRESH / name, refresh=True)
     get(f"{data.DP}/values-players.csv", "experts.csv")
-    get(f"{data.DP}/values-picks.csv", "picks.csv")
     get(f"{data.DP}/db_playerids.csv", "ids.csv")
     get(f"{data.NFLVERSE}/stats_player/stats_player_reg_{SEASON}.csv", "season.csv")
     req = urllib.request.Request(SLEEPER, headers={"User-Agent": "dynasty-superflex-values"})
@@ -313,7 +297,6 @@ def refresh(today: str = None) -> dict:
         rows.append([r.id, r.name, r.position, born or None, round(float(r.age), 1) if pd.notna(r.age) else None,
                      s.get("team") or "", s.get("injury_status") or "", int(r.rated), season.get(k, [0, 0, 0])])
 
-    base_picks = picks_default(FRESH / "picks.csv", now["ecr_2qb"].reindex(p.index[p["rated"] == 1]).dropna().to_numpy())
     rated, pos = (p["rated"] == 1).to_numpy(), p["position"].tolist()
     v = {}
     for f in FORMATS:
@@ -323,7 +306,7 @@ def refresh(today: str = None) -> dict:
             o[at] *= x / float(price_at(p["ours"].iloc[at], ladder()))
         e, _ = in_format(p["experts"].to_numpy(float), rated, per_game, pos, f, inp)
         v[settings.format_key(*f)] = {"o": [round(x) for x in o], "e": [round(x) for x in e],
-                                      "picks": picks_in(f, base_picks, mine, inp)}
+                                      "picks": pick_prices(f, mine, inp)}
     out = {"scale": "own", "checked": today, "listed": listed, "review": REVIEW.stem, "by_hand": list(by_hand), "players": rows, "formats": v}
     main = v[settings.format_key(*settings.DEFAULT_FORMAT)]
     if PRICES.exists():

@@ -19,7 +19,7 @@ The project answers three questions for one league format:
 The page opens with a trade calculator. Put players and rookie picks on each side and it shows which side gets more, on a 0-10,000 scale. When a trade is uneven it lists players and picks that would even it.
 
 - **Players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Between reviews each player's price moves by about the same percentage as FantasyPros's superflex ranks (collected by DynastyProcess every Friday) have moved him. If FantasyPros comes toward this page's price, it waits until they meet. The order has moved this way since 25 December 2026 ([`2026-12-25_order.csv`](data/review/2026-12-25_order.csv)). Each place on the list has a price from the price scale below. Players without a team that the review never looked at one by one are priced by hand, with the reasons, in [`data/review/set_by_hand.csv`](data/review/set_by_hand.csv).
-- **Picks** go by where FantasyPros ranks them, priced on the same scale. They won't match the pick values below, which measure what players taken there went on to score.
+- **Picks** have our own prices since 26 December 2026: what the rookies taken at each pick in the 2010-2023 drafts brought over their first six seasons, on the same scale as the players ([`dsv/picks.py`](dsv/picks.py), `ahead`). Seasons not played yet are projected. The 15th rookie costs the same in any league size, like a player. A pick a year later is worth 85% of the points, the same rate as for players' later seasons, so about 8% less in price. They assume a normal class. The pick values below come from the same drafts but count a whole career, so they differ a little. [How they tested](#pick-prices-against-players).
 - **Packages:** a side counts as the square root of the sum of squared values, so several average players don't add up to a star. A price is the square root of the points it stands for, so this is the same as adding up points.
 - **Price scale** ([`dsv/scale.py`](dsv/scale.py)): our own since 26 December 2026. After each season from 2011 to 2019, every player is ranked by what similar players had gone on to score, never using that season itself. What the player at each place really scored over his next six seasons is averaged, a smooth curve goes through it, and the first place is set to 10,000. Before that date the scale was the price KeepTradeCut's list had at each place. It's kept only to read old saved prices and to judge `output/calls.json` on the scale it was written in.
 
@@ -37,7 +37,7 @@ A trade is saved in the page link, with players by Sleeper ID. The code is in [`
 
 The page has switches for league size (10, 12, 14), points per catch (none, half, full) and the extra a tight end gets per catch (none, +0.5, +1). The whole analysis is run for all nine scoring combinations (`output/formats/`). The default one is built into the page; the others are in `docs/data/` and load when picked. How wide "similar" is when rebuilding the old drafts is tuned on the default scoring only and then kept, so differences between formats come from the scoring.
 
-Player values in the calculator are ranked for the default scoring. For another format ([`dsv/formats.py`](dsv/formats.py)) each player gains or loses points for his own catches over the last two seasons, minus what a free player at his position gains or loses. The lower he is on the list, the more he's moved by his position's average instead. Then the list is sorted again and each place keeps its price. Picks move by how much the pick values change.
+Player values in the calculator are ranked for the default scoring. For another format ([`dsv/formats.py`](dsv/formats.py)) each player gains or loses points for his own catches over the last two seasons, minus what a free player at his position gains or loses. The lower he is on the list, the more he's moved by his position's average instead. Then the list is sorted again and each place keeps its price. Picks move by what the format does to the rookies taken there.
 
 I checked this on 2019-2024, predicting how much each format change was worth the season after (typical miss in points, root mean square, 1,620 player-seasons):
 
@@ -154,6 +154,21 @@ Earlier checks were mixed. Checked on 2019-2022 only, DynastyProcess did as well
 ### The pick curve
 
 The old curve had a minimum that kept late picks too high. The new one falls all the way, like the price scale. It was chosen because it fitted the 2010-2019 drafts better when each was left out in turn. In the final check on the 2024 and 2025 drafts it missed by 22.2 and 13.7 points a pick, against 23.0 and 14.5 for the old curve and 20.4 and 13.1 for KeepTradeCut. So it improved, but didn't meet the mark of matching KeepTradeCut. Using the few real rookie drafts MyFantasyLeague has from before 2020 didn't help.
+
+### Pick prices against players
+
+[`backtest/pick_prices.py`](backtest/pick_prices.py) compares the calculator's pick prices with the FantasyPros-based ones it used until 26 December 2026 and with KeepTradeCut's. Each draft is left out in turn. Points are above a free player, over a rookie's first three seasons.
+
+| | This project | FantasyPros | KeepTradeCut | What really happened |
+|---|---|---|---|---|
+| Picks next to each other: average miss, 14 drafts | 23.9 | 26.6 | 23.9 | |
+| Picks next to players: average miss, 12 drafts | 26.1 | 25.9 | 26.5 | |
+| Round 1, points per pick | 105 | 103 | 127 | 106 |
+| Round 2 | 45 | 25 | 44 | 52 |
+| Round 3 | 25 | 10 | 15 | 24 |
+| Round 4 | 15 | 7 | 8 | 12 |
+
+By round, the FantasyPros prices undersold round 2 by 27 points a pick (give or take 7) and round 3 by 14 (give or take 5). Ours are within the luck in every round. But pick by pick the three miss by about the same, and next to each other we only tie KeepTradeCut. These drafts also helped choose the curve, and the 2024 and 2025 drafts were already used for the check above, so there's no untouched draft left to test on. The next one is 2027.
 
 ### Against the market
 

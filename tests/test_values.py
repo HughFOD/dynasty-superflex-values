@@ -186,10 +186,22 @@ def test_every_format_prices_every_player_and_pick(fmt):
     for v in (f["o"], f["e"]):
         assert len(v) == len(P["players"]) and min(v) > 0
         assert sorted(x for x, ok in zip(v, rated) if ok)[-50:] == sorted(round(x) for x in prices.ladder())[-50:]   # same prices, new order
-    assert set(f["picks"]) == {str(y) for y in settings.PICK_YEARS}
-    for rounds in f["picks"].values():
-        flat = [v for r in rounds.values() for v in r]
-        assert flat == sorted(flat, reverse=True)                            # an earlier pick is never worth less
+    assert len(f["picks"]) == max(settings.TEAM_SIZES) * settings.ROOKIE_ROUNDS
+    assert f["picks"] == sorted(f["picks"], reverse=True) and 0 < f["picks"][-1] < f["picks"][0] < scale.TOP
+
+
+def test_a_pick_is_priced_by_the_points_its_rookies_bring():
+    inp = json.loads(prices.INPUTS.read_text())
+    points = np.array(inp["formats"][settings.format_key(*settings.DEFAULT_FORMAT)]["rookies"])
+    price = np.array(prices.pick_prices(settings.DEFAULT_FORMAT, None, inp))
+    assert np.allclose((price / scale.TOP) ** 2 * scale.points()[0], points, rtol=0.005)       # the same points as a player at that price
+
+
+def test_points_ahead_counts_later_seasons_less_and_projects_only_what_is_missing():
+    c = pd.DataFrame({"position": "WR", "rookie_age": 22.0, **{f"par_{t}": [100.0] for t in range(1, 7)}, **{f"pts_{t}": [250.0] for t in range(1, 7)}})
+    assert picks.ahead(c, None, None).iloc[0] == pytest.approx(sum(100 * settings.DISCOUNT ** t for t in range(6)))
+    c[["pts_3", "par_3", "pts_4", "par_4", "pts_5", "par_5", "pts_6", "par_6"]] = np.nan
+    assert np.isnan(picks.ahead(c, None, None).iloc[0])                      # two seasons aren't enough
 
 
 # ---- the daily refresh ----

@@ -746,6 +746,8 @@ def build(theme: str = None) -> str:
                 f'<dt>Drops 5%+ a year from</dt><dd data-f="decline_{k}"></dd>'
                 f'<dt>Sell by</dt><dd data-f="sell_{k}"></dd></dl></div>')
 
+    pp = json.loads((ROOT / "backtest" / "pick_prices.json").read_text())
+    rd = lambda who: round(pp["level"]["rounds"][who][1])
     tried = [
         ("Pick values built from actual results", "Worked",
          f"Off by {F('mae_ours')} points above replacement (over three seasons) per pick, on average, against what the 2020-2023 picks returned, against "
@@ -755,6 +757,10 @@ def build(theme: str = None) -> str:
          f"An earlier version of this page took its prices at face value, where it misses by {F('mae_ktc_plain')}, and called it too flat. That wasn't a fair reading."),
         ("A price scale built from past seasons", "Worked",
          f"On seasons it had never been tested on, it missed by less than KeepTradeCut's scale and DynastyProcess's values."),
+        ("Our own pick prices in the calculator", "Better, not settled",
+         f"The calculator used to price picks by where FantasyPros ranks them. Over the 2012-2023 drafts that undersold second-rounders: they brought {rd('real')} points above a free player "
+         f"over three seasons, and players at the same price brought {rd('fantasypros')}. Our own prices came to {rd('ours')}. Pick by pick, though, these two and KeepTradeCut all miss by about {pp["level"]["ours"]["miss"]:.0f} points, "
+         "because a single pick is mostly luck. These drafts also helped build our prices, so it isn't a fresh test."),
         ("A minimum value for late picks", "Dropped",
          "The old curve levelled off, which made late picks look better than they were. The new one keeps falling. It fitted the older drafts better, and then the 2024 and 2025 drafts too."),
         ("Real rookie drafts from before 2020", "Didn't help",
@@ -838,7 +844,7 @@ are only shown for comparison. They were copied by hand from <a href="https://ke
 <p>The 1.01 is the best pick in the draft, so every other pick is shown as a percentage of it. The pink line
 is this project's value, built from what the players taken at each pick went on to score. The shaded band is the likely range. It's wide because it rests on only 14 drafts, and one or two stars can move a pick a lot.</p>
 <p class="note">For the band, the 14 drafts were drawn again at random 200 times. The band covers the middle 80% of the results. It can't cover the game itself changing.
-These are points, not the calculator's prices, which still follow FantasyPros's rankings for picks. Hover, tap or use the arrow keys for any pick.</p>
+The calculator prices picks from the same drafts, but over six seasons instead of a whole career, so the two can differ a little. Hover, tap or use the arrow keys for any pick.</p>
 </div>
 <div class="switch inline" id="mode" role="group" aria-label="Whose point of view"><span>View as</span>
 <button type="button" data-mode="index" aria-pressed="true">Whole career</button>
@@ -855,7 +861,7 @@ grown into their roles. Value falls off more gently, so a pile of second and thi
 <figure><svg id="pickchart" class="chart" viewBox="0 0 720 360" role="img" aria-label="Rookie pick value by pick as a share of a 1.01, with the likely range"></svg><div class="tip" aria-live="polite"></div>
 <div class="legend small"><span><i style="border-color:var(--accent)"></i>Pick value</span><span><i style="border-color:var(--accent);border-width:12px;opacity:.2"></i>Likely range</span></div></figure>
 <h3 style="margin:38px 0 0">The same values as trades</h3>
-<p class="note" style="margin:4px 0 0">Each seesaw is roughly an even swap on past results. Points add up here, the same way the calculator adds up its prices. The calculator itself goes by FantasyPros's rankings, so it can land several picks away.</p>
+<p class="note" style="margin:4px 0 0">Each seesaw is roughly an even swap on past results. Points add up here, the same way the calculator adds up its prices. The calculator can land a pick or two away, because it counts six seasons, not whole careers.</p>
 <div class="eq" id="eq"></div>
 <h3 style="margin:44px 0 6px">Every pick</h3>
 <p class="note"><b>Points</b> are the average per season in years 1 to 3, busts included. <b>Starter season</b> is the chance of at least one

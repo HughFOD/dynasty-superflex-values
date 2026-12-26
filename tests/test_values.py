@@ -215,7 +215,7 @@ def test_a_tiny_change_in_average_rank_is_a_tiny_move():
 
 def test_a_day_with_bad_data_is_refused():
     old = json.loads(prices.PRICES.read_text())
-    then = prices.experts(prices.REVIEW_EXPERTS)
+    then = prices.experts(prices.ORDER_EXPERTS)
     prices.check(old, old, then, then)
     late, bare, mixed = (json.loads(json.dumps(old)) for _ in range(3))
     late["listed"] = "2026-11-01"
@@ -246,3 +246,53 @@ def test_player_ids_are_unique_and_old_links_still_work():
     old = json.loads((prices.REVIEW.parent / "old_link_ids.json").read_text())
     name = {r[0]: r[1] for r in P["players"]}
     assert name[old[6]] == "Bijan Robinson"                                  # x6 in links made before 26 December 2026
+
+
+# ---- our own price scale ----
+from dsv import scale  # noqa: E402
+
+
+def test_scale_always_falls_from_10000():
+    v = scale.rungs()
+    assert v[0] == 10000 and (np.diff(v) < 0).all() and v[-1] > 0
+
+
+def test_curve_finds_the_shape_behind_noisy_results():
+    true = 400 * np.exp(-(np.arange(scale.PLACES) / 40) ** 0.8)
+    got = scale.curve(true + np.random.default_rng(0).normal(0, 20, scale.PLACES))
+    assert np.abs(got - true).max() < 25
+
+
+def test_adding_prices_up_is_adding_points_up():
+    j = json.loads(scale.SCALE.read_text())
+    p, v = np.array(j["points"]), np.array(j["price"])
+    assert (v[10] ** 2 + v[30] ** 2) / v[5] ** 2 == pytest.approx((p[10] + p[30]) / p[5], rel=0.01)
+
+
+def test_new_scale_kept_the_order_and_the_prices_set_by_hand():
+    """Changing the scale on 26 December 2026 changed prices, not places."""
+    o = pd.read_csv(prices.ORDER)
+    then = prices.experts(prices.ORDER_EXPERTS)
+    e = o["name"].map(formats.norm).map(lambda n: formats.ALIAS.get(n, n)).map(then["ecr_2qb"]).fillna(600)
+    review = pd.Series(prices.price_at(o["place"], prices.ladder()))
+    assert prices.our_places(review, review * 0.8, prices.steps(e, e, prices.ladder())).tolist() == o["place"].tolist()
+    assert prices.set_by_hand({}) == {"3321": 893, "6768": 1128, "7049": 1321}
+
+
+def test_old_prices_convert_to_the_same_place():
+    at = [1, 30, 150, 272]
+    assert np.allclose(prices.rescale(prices.old_ladder()[[i - 1 for i in at]]), prices.price_at(at, prices.ladder()), rtol=0.02)
+
+
+def test_disagreements_are_judged_on_the_scale_they_were_written_in():
+    P = json.loads(prices.PRICES.read_text())
+    calls = json.loads(prices.CALLS.read_text())["players"]
+    if P["listed"] == P["calls"]["date"]:
+        assert all(P["calls"]["now"][i] == was for i, (_, was) in calls.items())
+
+
+def test_likely_range_holds_the_pick_values():
+    t = json.loads((prices.data.ROOT / "output" / "page_data.json").read_text())["teams"]["10"]
+    low, high = np.array(t["range"]["index"])
+    v = np.array(t["index"])
+    assert ((low <= v + 1) & (v <= high + 1)).all()

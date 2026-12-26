@@ -82,7 +82,9 @@ def run(c: pd.DataFrame, adp: pd.DataFrame, dp: pd.DataFrame, teams: int, bw: di
               "standard_1qb": scale_to(dp_shape(dp, n, "value_1qb"), total),
               "standard_sf": scale_to(dp_shape(dp, n, "value_2qb"), total)}
     if ktc is not None:
-        charts["ktc"] = scale_to(ktc_shape(ktc, n, teams), total)
+        plain = ktc_shape(ktc, n, teams)
+        charts["ktc"] = scale_to(plain ** 2, total)     # read like the calculator's own prices: the square root of points
+        charts["ktc_plain"] = scale_to(plain, total)    # at face value, though its prices aren't meant to be added up
     res = {"charts": {k: v.round(1).tolist() for k, v in charts.items()},
            "real_board": real_board["smooth"].round(1).tolist(), "real_adp": real_adp["smooth"].round(1).tolist(),
            "real_adp_raw": real_adp["raw"].round(1).tolist(),

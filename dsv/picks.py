@@ -144,21 +144,25 @@ def leave_class_out(c: pd.DataFrame, years, **kw) -> np.ndarray:
     return out
 
 
-def curve_fit(raw: np.ndarray) -> np.ndarray:
-    """Fits value = a * exp(-b * (pick - 1)) + c to the per-pick averages: a smooth line that always
+def curve_fits(raws: np.ndarray) -> np.ndarray:
+    """Fits value = a * exp(-b * (pick - 1)) + c to each row of per-pick averages: a smooth line that always
     falls, quickly at the top of the draft and slowly later, with a floor. b is searched on a grid,
-    a and c by least squares; a and c are kept at or above zero."""
-    k = np.arange(len(raw), dtype=float)
-    ok = ~np.isnan(raw)
-    best = None
+    a and c by least squares; a and c are kept at or above zero. Picks nobody has are skipped (the same ones in every row)."""
+    raws = np.atleast_2d(raws)
+    k = np.arange(raws.shape[1], dtype=float)
+    ok = ~np.isnan(raws[0])
+    err, out = np.full(len(raws), np.inf), np.empty_like(raws)
     for b in np.linspace(0.005, 0.5, 200):
         X = np.c_[np.exp(-b * k), np.ones_like(k)]
-        coef, *_ = np.linalg.lstsq(X[ok], raw[ok], rcond=None)
-        coef = np.maximum(coef, 0)
-        err = float(((X[ok] @ coef - raw[ok]) ** 2).sum())
-        if best is None or err < best[0]:
-            best = (err, X @ coef)
-    return best[1]
+        fit = np.maximum(raws[:, ok] @ np.linalg.pinv(X[ok]).T, 0) @ X.T
+        e = ((fit[:, ok] - raws[:, ok]) ** 2).sum(axis=1)
+        better = e < err
+        err[better], out[better] = e[better], fit[better]
+    return out
+
+
+def curve_fit(raw: np.ndarray) -> np.ndarray:
+    return curve_fits(raw)[0]
 
 
 def chart(ordered: pd.DataFrame, teams: int, col: str = "value", recency: float = 1.0) -> pd.DataFrame:
@@ -170,6 +174,16 @@ def chart(ordered: pd.DataFrame, teams: int, col: str = "value", recency: float 
     o = o[o[col].notna()].assign(_w=class_weights(o.loc[o[col].notna(), "draft_year"], recency))
     raw = ((o[col] * o["_w"]).groupby(o["slot"]).sum() / o.groupby("slot")["_w"].sum()).reindex(range(1, n + 1)).to_numpy()
     return pd.DataFrame({"slot": range(1, n + 1), "raw": raw, "smooth": curve_fit(raw)})
+
+
+def likely(ordered: pd.DataFrame, teams: int, col: str, draws: int = 200) -> list:
+    """How sure each pick's share of a 1.01 is: [low, high], the middle 80% when the draft classes are drawn again at
+    random and the whole curve is refitted. It covers luck in which classes we happen to have, not a change in the game."""
+    n = teams * settings.ROOKIE_ROUNDS
+    m = ordered[ordered["slot"] <= n].pivot_table(index="draft_year", columns="slot", values=col).reindex(columns=range(1, n + 1)).to_numpy()
+    rng = np.random.default_rng(0)
+    v = curve_fits(np.array([np.nanmean(m[rng.integers(0, len(m), len(m))], axis=0) for _ in range(draws)]))
+    return np.percentile(100 * v / v[:, :1], [10, 90], axis=0).round(1).tolist()
 
 
 def label(slot: int, teams: int) -> str:

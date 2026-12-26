@@ -2,11 +2,11 @@
 
 **Website: https://hughod.com/dynasty-superflex-values/** (switch between 10, 12 and 14 teams)
 
-**Result:** in a 10-team superflex league (full PPR, tight ends 1.5 a catch, 6-point passing TDs), rookie picks lose value much more slowly than standard dynasty charts say. Measured on what the players taken actually scored, 2.01 is worth 37 and 3.01 is worth 18, with 1.01 at 100. A standard superflex chart has them at 13.5 and 2.6. I chose everything on the 2010-2019 draft classes and then tested it on 2020-2023, which the model never saw. These values were off by 16 points per pick (points above replacement over three seasons), against 28 for the standard chart's shape. They got the gap between the first and second round about right (2.6 times, against a real 2.7, where the standard chart says 6.7). What didn't work: the test values were too low on early firsts. The 2020-2023 first round did 38% better than expected, so the published values now include those drafts. Quarterbacks are 28% of all the value in this format, against 9% in a normal 1QB, 4-point league. Most of that comes from the second QB slot, not the 6-point TDs.
+**Result:** in a 10-team superflex league (full PPR, tight ends 1.5 a catch, 6-point passing TDs), rookie picks lose value much more slowly than standard dynasty charts say. Measured on what the players taken actually scored, 2.01 is worth 37 and 3.01 is worth 18, with 1.01 at 100. A standard superflex chart has them at 13.5 and 2.6. I chose everything on the 2010-2019 draft classes and then tested it on 2020-2023, which the model never saw. These values were off by 16 points per pick (points above replacement over three seasons), against 28 for the standard chart's shape. KeepTradeCut's pick prices, read fairly, did better: 12. They got the gap between the first and second round about right (2.6 times, against a real 2.7, where the standard chart says 6.7). What didn't work: the test values were too low on early firsts. The 2020-2023 first round did 38% better than expected, so the published values now include those drafts. Quarterbacks are 28% of all the value in this format, against 9% in a normal 1QB, 4-point league. Most of that comes from the second QB slot, not the 6-point TDs.
 
-![Rookie pick values, 10 teams, against a standard chart](docs/img/pick_values_10_teams.png)
+![Rookie pick values, 10 teams, with the likely range](docs/img/pick_values_10_teams.png)
 
-*Trade value by pick with 1.01 = 100. Pink: this league, from what the players taken at each pick went on to score. Black: KeepTradeCut. Dashed: DynastyProcess's current superflex pick values (their 1QB version is almost the same shape).*
+*Trade value by pick with 1.01 = 100, from what the players taken at each pick went on to score. The band is the middle 80% when the 14 draft classes are drawn again at random.*
 
 The project answers three questions for one league format:
 
@@ -18,13 +18,14 @@ The project answers three questions for one league format:
 
 The page opens with a trade calculator. Put players and rookie picks on each side and it shows which side gets more, on a 0-10,000 scale. When a trade is uneven it lists players and picks that would even it.
 
-- **Players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Between reviews each player's price moves by about the same percentage as FantasyPros's superflex ranks (collected by DynastyProcess every Friday) have moved him. If FantasyPros comes toward this page's price, it waits until they meet. Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026. Players without a team that the review never looked at one by one are priced by hand, with the reasons, in [`data/review/set_by_hand.csv`](data/review/set_by_hand.csv).
-- **Picks** go by where FantasyPros ranks them, priced on the same scale. They won't match KeepTradeCut's own pick prices, which hold up better late in the first round, or the pick values below, which measure what players taken there went on to score.
-- **Packages:** a side counts as the square root of the sum of squared values, so several average players don't add up to a star.
+- **Players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Between reviews each player's price moves by about the same percentage as FantasyPros's superflex ranks (collected by DynastyProcess every Friday) have moved him. If FantasyPros comes toward this page's price, it waits until they meet. The order has moved this way since 25 December 2026 ([`2026-12-25_order.csv`](data/review/2026-12-25_order.csv)). Each place on the list has a price from the price scale below. Players without a team that the review never looked at one by one are priced by hand, with the reasons, in [`data/review/set_by_hand.csv`](data/review/set_by_hand.csv).
+- **Picks** go by where FantasyPros ranks them, priced on the same scale. They won't match the pick values below, which measure what players taken there went on to score.
+- **Packages:** a side counts as the square root of the sum of squared values, so several average players don't add up to a star. A price is the square root of the points it stands for, so this is the same as adding up points.
+- **Price scale** ([`dsv/scale.py`](dsv/scale.py)): our own since 26 December 2026. After each season from 2011 to 2019, every player is ranked by what similar players had gone on to score, never using that season itself. What the player at each place really scored over his next six seasons is averaged, a smooth curve goes through it, and the first place is set to 10,000. Before that date the scale was the price KeepTradeCut's list had at each place. It's kept only to read old saved prices and to judge `output/calls.json` on the scale it was written in.
 
 **Your own league:** type a Sleeper username or league ID and the calculator lists each team's players and picks. The visitor's browser reads it straight from Sleeper's public API ([`dsv/myleague.py`](dsv/myleague.py)); nothing is stored except the league's ID, on that device.
 
-**Disagreements:** the page lists 16 players it prices very differently from KeepTradeCut, cited from a 30 November 2026 copy. KeepTradeCut forbids scraping and reusing its full list, so only those are stored. Separately, on 25 December 2026 the 29 biggest differences from FantasyPros were written to `output/calls.json`, which isn't edited, and each new FantasyPros list counts how many have moved toward this page or away from it.
+**Disagreements:** the page lists 16 players it ranks very differently from KeepTradeCut, by place because the two price scales differ, cited from a 30 November 2026 copy. KeepTradeCut forbids scraping and reusing its full list, so only those are stored. Separately, on 25 December 2026 the 29 biggest differences from FantasyPros were written to `output/calls.json`, which isn't edited, and each new FantasyPros list counts how many have moved toward this page or away from it.
 
 A trade is saved in the page link, with players by Sleeper ID. The code is in [`dsv/trade.py`](dsv/trade.py) and [`dsv/prices.py`](dsv/prices.py).
 
@@ -35,8 +36,6 @@ A trade is saved in the page link, with players by Sleeper ID. The code is in [`
 ## Scoring switches
 
 The page has switches for league size (10, 12, 14), points per catch (none, half, full) and the extra a tight end gets per catch (none, +0.5, +1). The whole analysis is run for all nine scoring combinations (`output/formats/`). The default one is built into the page; the others are in `docs/data/` and load when picked. How wide "similar" is when rebuilding the old drafts is tuned on the default scoring only and then kept, so differences between formats come from the scoring.
-
-KeepTradeCut's and DynastyProcess's prices are the same whatever is picked.
 
 Player values in the calculator are ranked for the default scoring. For another format ([`dsv/formats.py`](dsv/formats.py)) each player gains or loses points for his own catches over the last two seasons, minus what a free player at his position gains or loses. The lower he is on the list, the more he's moved by his position's average instead. Then the list is sorted again and each place keeps its price. Picks move by how much the pick values change.
 
@@ -68,7 +67,7 @@ All free:
 - **[MyFantasyLeague](https://api.myfantasyleague.com/2024/export?TYPE=adp&IS_KEEPER=R&JSON=1):** rookie-only draft ADP, 2020-2025, about 3,400-3,900 real drafts a year ([`data/mfl_rookie_adp.csv`](data/mfl_rookie_adp.csv)). Before 2020 MFL has 25 or fewer rookie drafts a year, too few to use. It doesn't split superflex from 1QB leagues, so it's a mix of both.
 - **[DynastyProcess](https://github.com/dynastyprocess/data):** an ID table linking MFL players to NFL IDs, and their current trade value for every 2026 rookie pick, 1QB and superflex ([`data/dp_pick_values_2026-11-27.csv`](data/dp_pick_values_2026-11-27.csv)). This is the "standard chart".
 
-- **KeepTradeCut:** superflex, tight end premium prices for 2027 picks, copied by hand on 30 November 2026 ([`data/ktc_pick_values_2026-11-30.csv`](data/ktc_pick_values_2026-11-30.csv)). Used as a market comparison, and for the calculator's price scale.
+- **KeepTradeCut:** superflex, tight end premium prices for 2027 picks, copied by hand on 30 November 2026 ([`data/ktc_pick_values_2026-11-30.csv`](data/ktc_pick_values_2026-11-30.csv)). Used as a comparison in the test.
 
 I looked at FantasyFootballCalculator's rookie ADP (about 14 drafts a year, 1QB only). It isn't used.
 
@@ -138,9 +137,22 @@ At 12 and 14 teams: 17.0 against 38.8, and 17.9 against 48.6.
 
 Fitted on seasons up to 2015 and checked on 2016-2019 against the next six seasons: rank agreement 0.66 against 0.56 for current scoring alone (0.58 against 0.45 among weekly starters). Misses: the top three at each position did 18% better than expected and fringe players 26% worse; players 24 and under beat it by 42%, players 29 and over fell 25% short. QBs 33 and over came in at 100% of expected (26 seasons), so there's no extra cut for old QBs.
 
+### The price scale
+
+Built on 2011-2016 seasons only and checked on players ranked after 2019 to 2022, over their next three seasons. Average miss in points per place, all scaled to the same total:
+
+| Scale | Top 24 players | Top 150 |
+|---|---|---|
+| **This project** | 37 | 20 |
+| KeepTradeCut, squared (how the calculator used it before) | 51 | 25 |
+| KeepTradeCut at face value | 80 | 42 |
+| DynastyProcess | 36 | 17 |
+
+It beat the scale it replaced with any one of the four seasons left out. Over six seasons (built on 2011-2015, checked on 2016-2019) it also won, 47 to 57 and 34 to 37, but without 2016 the top 24 was a tie. DynastyProcess's values did as well or a little better. Three other curve shapes were tried. They were within 3 points of each other inside the older seasons. A simpler one did a little better on the newer seasons, but picking it for that reason would be choosing after seeing the answer.
+
 ### Against the market
 
-KeepTradeCut's pick prices, scored on the same 2020-2023 classes and scaled to the same total, were off by 23 points per pick, against 16 for this project and 28 for DynastyProcess. They're too flat: early firsts too low, thirds and fourths too high. These are today's prices judged on older classes, and KeepTradeCut only prices picks as early, mid or late. Judged player by player on average miss, the DynastyProcess chart does slightly better than this project, because most late picks score nothing ([backtest](backtest/pick_value_backtest.md)).
+KeepTradeCut's pick prices, scored on the same 2020-2023 classes and scaled to the same total, were off by 12 points per pick, against 16 for this project and 28 for DynastyProcess. That reads them the way this calculator reads its own prices, where 5,000 stands for a quarter of the points of 10,000, because KeepTradeCut's prices aren't meant to be added up. At face value they miss by 23, and earlier versions of this page used that number and called them too flat. That wasn't fair. These are today's prices judged on older classes, so they may already know how those drafts turned out, and KeepTradeCut only prices picks as early, mid or late. Judged player by player on average miss, the DynastyProcess chart does slightly better than this project, because most late picks score nothing ([backtest](backtest/pick_value_backtest.md)).
 
 Counting recent drafts more was tried too (`RECENCY` in `settings.py`). It made the player-by-player test slightly worse, so every draft counts the same.
 
@@ -167,6 +179,7 @@ To refresh the rookie ADP from MyFantasyLeague: `python -c "from dsv import data
 - `dsv/picks.py`: player values, the rebuilt rookie drafts, pick values
 - `dsv/players.py`: values for players already in the league, by age and scoring level
 - `dsv/evaluate.py`: the honest test
+- `dsv/scale.py`: the price scale and its test
 - `dsv/prices.py`: the calculator's prices and the daily refresh
 - `dsv/trade.py`, `dsv/myleague.py`, `dsv/gaps.py`: the calculator, loading a Sleeper league, and the disagreements
 - `dsv/website.py`: the project page and the testing page

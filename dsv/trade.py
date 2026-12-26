@@ -132,6 +132,15 @@ text-decoration:underline;text-decoration-color:var(--pale);text-decoration-thic
 """
 
 
+def by_hand(P: dict) -> str:
+    name = {p[0]: p[1] for p in P["players"]}
+    if not P["by_hand"]:
+        return ""
+    who = [name[i] for i in P["by_hand"]]
+    names = who[0] if len(who) == 1 else ", ".join(who[:-1]) + " and " + who[-1]
+    return f'''<p class="note">{names} {"was" if len(who) == 1 else "were"} priced one by one instead. They have no team, and FantasyPros's rankings looked too kind to them.</p>'''
+
+
 def html() -> str:
     P = prices()
     ph = "Player or pick"
@@ -171,6 +180,7 @@ superflex league with full PPR, +0.5 for tight ends and 6-point passing TDs. It'
 If FantasyPros comes toward this page's price, it stays where it is until they meet. The FantasyPros list this starts from is five days older than the review, so some news may be counted twice.
 FantasyPros averages the rankings of many fantasy football writers, and DynastyProcess collects that average every Friday. About {sum(not p[7] for p in P["players"])} lesser-known players
 weren't in the review, so they simply get FantasyPros's place.</p>
+{by_hand(P)}
 <p class="note">Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026. Picks sit on the same price scale, at the place FantasyPros ranks them among the players.
 League size doesn't change player values.</p>
 <p class="note">When you change the scoring, each player moves by what his own catches over the last two seasons gain or lose, compared with a free player at his position.

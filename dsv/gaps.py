@@ -79,7 +79,7 @@ function drawGaps(){
   document.getElementById('gap-same').textContent=say.filter(Boolean).join(' ');
   if(!PRICES.before.date) return;
   const at=Object.fromEntries(PRICES.players.map((p,i)=>['s'+p[0],[PRICES.before.prices[p[0]],usual[i]]]));
-  const moved=PLAYERS.filter(p=>at[p.id][0]&&Math.max(at[p.id][0][0],at[p.id][1])>=2500).map(p=>({...p,was:at[p.id][0][0],now:at[p.id][1]})).sort((a,b)=>(b.now-b.was)-(a.now-a.was));
+  const moved=PLAYERS.filter(p=>!PRICES.by_hand.includes(p.id.slice(1))&&at[p.id][0]&&Math.max(at[p.id][0][0],at[p.id][1])>=2500).map(p=>({...p,was:at[p.id][0][0],now:at[p.id][1]})).sort((a,b)=>(b.now-b.was)-(a.now-a.was));
   const mv=p=>[fmt(p.now),`was ${fmt(p.was)}`];
   fill('mv-up',moved.filter(p=>p.now>p.was).slice(0,6),mv); fill('mv-down',moved.filter(p=>p.now<p.was).reverse().slice(0,6),mv);
 }

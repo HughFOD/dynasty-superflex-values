@@ -26,6 +26,7 @@ from . import data, formats, league
 
 REVIEW = data.ROOT / "data" / "review" / "2026-12-23.csv"
 REVIEW_EXPERTS = data.ROOT / "data" / "review" / "2026-12-23_experts.csv"   # the expert list in force that day
+BY_HAND = data.ROOT / "data" / "review" / "set_by_hand.csv"   # players without a team, placed one by one
 INPUTS = data.ROOT / "output" / "price_inputs.json"
 PRICES = data.ROOT / "output" / "prices.json"
 HISTORY = data.ROOT / "output" / "price_history.csv"
@@ -181,6 +182,14 @@ def pool(now: pd.DataFrame, then: pd.DataFrame, ids: dict, inp: dict, playing: s
     return p
 
 
+def set_by_hand(sleeper: dict) -> dict:
+    """{Sleeper ID: price} for the players in set_by_hand.csv. The AI review never looked at them, only at where
+    FantasyPros had them. Nobody else's price moves. It stops applying once a player has a team."""
+    with BY_HAND.open() as f:
+        return {r["sleeper_id"]: float(price_at(float(r["place"]), ladder())) for r in csv.DictReader(f)
+                if not sleeper.get(r["sleeper_id"], {}).get("team")}
+
+
 def in_format(place: np.ndarray, rated: np.ndarray, per_game: np.ndarray, position: list, fmt: tuple, inp: dict) -> tuple:
     """Prices for one list of places in one scoring format, and the expected points behind them (for the picks)."""
     rungs = ladder()
@@ -270,6 +279,7 @@ def refresh(today: str = None) -> dict:
     p, keys = p[p["id"].notna().to_numpy()], [k for k, ok in zip(keys, p["id"].notna()) if ok]
     if p["id"].duplicated().any():
         raise ValueError(f"two players share an ID: {p[p['id'].duplicated(keep=False)]['name'].tolist()}")
+    by_hand = {i: x for i, x in set_by_hand(sleeper).items() if i in set(p["id"])}
     season, per_game = this_season(ids), np.array([inp["catches"].get(k, inp["average"][k.split('|')[1]]) for k in keys])
     rows = []
     for k, r in zip(keys, p.itertuples()):
@@ -283,10 +293,13 @@ def refresh(today: str = None) -> dict:
     v = {}
     for f in FORMATS:
         o, mine = in_format(p["ours"].to_numpy(float), rated, per_game, pos, f, inp)
+        for i, x in by_hand.items():       # other scoring changes a price by the same share it would have
+            at = p["id"].tolist().index(i)
+            o[at] *= x / float(price_at(p["ours"].iloc[at], ladder()))
         e, _ = in_format(p["experts"].to_numpy(float), rated, per_game, pos, f, inp)
         v[settings.format_key(*f)] = {"o": [round(x) for x in o], "e": [round(x) for x in e],
                                       "picks": picks_in(f, base_picks, mine, inp)}
-    out = {"checked": today, "listed": listed, "review": REVIEW.stem, "players": rows, "formats": v}
+    out = {"checked": today, "listed": listed, "review": REVIEW.stem, "by_hand": list(by_hand), "players": rows, "formats": v}
     main = v[settings.format_key(*settings.DEFAULT_FORMAT)]
     if PRICES.exists():
         check(out, json.loads(PRICES.read_text()), now, then)

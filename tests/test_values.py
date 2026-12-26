@@ -229,6 +229,11 @@ def test_a_day_with_bad_data_is_refused():
         prices.check(old, old, then[then["ecr_2qb"].rank() > 30], then)
 
 
+def test_a_price_set_by_hand_only_counts_while_the_player_has_no_team():
+    got = prices.set_by_hand({"3321": {"team": None}, "6768": {"team": "KC"}, "7049": {"team": "KC"}})
+    assert list(got) == ["3321"] and round(got["3321"]) == 893
+
+
 def test_calls_count_which_way_the_experts_moved():
     calls = {"up": [8000, 5000], "down": [3000, 5000], "same": [8000, 5000], "gone": [3000, 5000]}
     assert prices.verdicts(calls, {"up": 6000, "down": 6000, "same": 5100}) == {"toward": 2, "away": 1, "flat": 1}

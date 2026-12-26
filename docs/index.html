@@ -428,7 +428,7 @@ KeepTradeCut, where fantasy managers vote on prices, puts it at <b id="px-ktc"><
 <details><summary>Where the values come from</summary><div>
 <p class="note">Values run from 0 to about 10,000. An AI review ranked the players on role, efficiency, age, health, trade market and scoring, for a 10-team
 superflex league with full PPR, +0.5 for tight ends and 6-point passing TDs. It's an opinion, so it can't be tested on past seasons.</p>
-<p class="note">The review isn't redone every week. In between, each player's price moves by about the same percentage as the experts have moved him, so news about injuries and jobs gets in.
+<p class="note">The review isn't redone every week. When this page is updated in between, each player's price moves by about the same percentage as the experts have moved him, so news about injuries and jobs gets in.
 If the experts come toward this page's price, it stays where it is until they reach it. The experts' list this starts from is five days older than the review, so some news may be counted twice. The experts are FantasyPros's superflex rankings, which DynastyProcess collects every Friday. About 86 lesser-known players
 weren't in the review, so they simply get the experts' place.</p>
 <p class="note">Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026. Picks sit on the same price scale, at the place experts rank them among the players.
@@ -906,7 +906,8 @@ function usePrices(ppr,tep){
   PLAYERS=PRICES.players.map((p,i)=>({id:'s'+p[0], name:p[1], pos:p[2], age:ageOf(p), team:p[5], hurt:HURT[p[6]]||'', rated:p[7],
     ppg:p[8][0]+p[8][1]*(+ppr+(p[2]==='TE'?+tep:0)), games:p[8][2], v:f.o[i], experts:f.e[i]}));
 }
-const HURT = {IR:'On injured reserve', Out:'Out this week', Doubtful:'Doubtful this week', Questionable:'Questionable this week', PUP:"Can't play yet (PUP list)", Sus:'Suspended', DNR:'Out for the season'};
+// "Out this week" is only true for about a week after the teams and injuries were checked
+const HURT = Date.now()-Date.parse(PRICES.checked)>8*864e5 ? {} : {IR:'On injured reserve', Out:'Out this week', Doubtful:'Doubtful this week', Questionable:'Questionable this week', PUP:"Can't play yet (PUP list)", Sus:'Suspended', DNR:'Out for the season'};
 function ageOf(p){
   if(!p[3]) return p[4]==null?null:Math.floor(p[4]);
   const [y,m,d]=p[3].split('-').map(Number), n=new Date();

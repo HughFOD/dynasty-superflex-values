@@ -30,7 +30,7 @@ A trade is saved in the page link, with players by Sleeper ID. The code is in [`
 
 ## Daily refresh
 
-`python refresh.py` downloads today's expert ranks, NFL teams, injuries and points a game, and rebuilds the page in under a minute. [GitHub runs it every morning](.github/workflows/refresh.yml). Teams and injuries can change daily; the expert list changes on Fridays. If a download or a test fails, yesterday's page stays up.
+`python refresh.py` downloads today's expert ranks, NFL teams, injuries and points a game, and rebuilds the page in under a minute. It runs when started by hand, here or [on GitHub](.github/workflows/refresh.yml). Teams and injuries can change daily; the expert list changes on Fridays. If a download or a test fails, the last version stays up.
 
 ## Scoring switches
 

@@ -1,5 +1,5 @@
 """The daily refresh: today's expert ranks, NFL teams, injuries and points a game, then the page. Takes under a minute.
-GitHub runs it every morning (.github/workflows/refresh.yml). If a download fails it stops before changing anything.
+GitHub can run it too, when started by hand (.github/workflows/refresh.yml). If a download fails it stops before changing anything.
 
     python refresh.py
 """

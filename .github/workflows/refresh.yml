@@ -1,8 +1,7 @@
-# Every morning: today's expert ranks, NFL teams and injuries, then the page. A failed step publishes nothing.
+# Today's expert ranks, NFL teams and injuries, then the page. A failed step publishes nothing.
+# Only runs when started by hand. To run every morning, add under "on":  schedule: [{cron: "0 13 * * *"}]
 name: Refresh prices
 on:
-  schedule:
-    - cron: "0 13 * * *"   # 13:00 UTC, after the experts' Friday update
   workflow_dispatch: {}
 permissions:
   contents: write

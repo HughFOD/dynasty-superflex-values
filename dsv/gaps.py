@@ -30,7 +30,7 @@ def score() -> str:
     c, calls = P["calls"], json.loads(prices.CALLS.read_text())["players"]
     now = dict(zip((r[0] for r in P["players"]), P["formats"][settings.format_key(*settings.DEFAULT_FORMAT)]["e"]))
     name = {r[0]: r[1] for r in P["players"]}
-    so_far = ("The next list, due on Friday, is the first after that." if c["date"] == P["listed"] else
+    so_far = ("No newer list has been checked yet." if c["date"] == P["listed"] else
               f"As of {trade.day(P['listed'])} they've moved toward this page on {c['toward']}, away from it on {c['away']}, and not much either way on {c['flat']}.")
     rows = "".join(f'<tr><th scope="row">{html_.escape(name.get(i, "No longer listed"))}</th><td class="n">{ours:,}</td><td class="n">{was:,}</td>'
                    f'<td class="n">{f"{now[i]:,}" if i in now else "none"}</td></tr>' for i, (ours, was) in calls.items())

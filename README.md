@@ -18,7 +18,7 @@ The project answers three questions for one league format:
 
 The page opens with a trade calculator. Put players and rookie picks on each side and it shows which side gets more, on a 0-10,000 scale. When a trade is uneven it lists players and picks that would even it.
 
-- **Players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Between reviews each player moves by as much as the experts (FantasyPros superflex ranks, collected by DynastyProcess every Friday) have moved him since. Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026.
+- **Players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Between reviews each player's price moves by about the same percentage as the experts (FantasyPros superflex ranks, collected by DynastyProcess every Friday) have moved him. If they come toward this page's price, it waits until they reach it. Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026.
 - **Picks** go by where the experts rank them, priced on the same scale. They won't match KeepTradeCut's own pick prices, which hold up better late in the first round, or the pick values below, which measure what players taken there went on to score.
 - **Packages:** a side counts as the square root of the sum of squared values, so several average players don't add up to a star.
 

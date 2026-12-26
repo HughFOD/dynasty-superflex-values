@@ -1,0 +1,34 @@
+# Every morning: today's expert ranks, NFL teams and injuries, then the page. A failed step publishes nothing.
+name: Refresh prices
+on:
+  schedule:
+    - cron: "0 13 * * *"   # 13:00 UTC, after the experts' Friday update
+  workflow_dispatch: {}
+permissions:
+  contents: write
+  pages: write
+concurrency: refresh
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python refresh.py
+      - run: python -m pytest -q tests
+      - name: Save the new prices and page
+        run: |
+          git config user.name "daily-refresh"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add output docs
+          git diff --cached --quiet && exit 0
+          git commit -m "Daily refresh $(date -u +%F)"
+          git push
+      - name: Publish it   # a push made by a workflow doesn't rebuild GitHub Pages by itself
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"

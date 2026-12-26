@@ -5,7 +5,7 @@ import hashlib
 import json
 
 import settings
-from . import trade
+from . import gaps, trade
 from .data import ROOT, nan_to_none
 
 OUT = ROOT / "output"
@@ -50,21 +50,14 @@ def page_facts(page: dict, summ: dict, fmt: tuple) -> dict:
     return out
 
 
-def payload(page: dict, summ: dict, fmt: tuple, values: dict = None) -> dict:
-    """Everything the page draws for one scoring format. values: the calculator's prices, if not the default ones.
-    Players stay in the default order, because trade links count on it."""
+def payload(page: dict, summ: dict, fmt: tuple) -> dict:
+    """Everything the charts and text need for one scoring format. The calculator's prices are separate (output/prices.json)."""
     pf = page_facts(page, summ, fmt)
-    rows = trade.players()
-    picks = trade.market().get("picks", {})
-    if values:
-        rows = [r[:3] + [values["players"][r[0]]] + r[4:] for r in rows]
-        picks = values["picks"]
     for t in page["teams"].values():        # players with no birthdate have no value; NaN isn't valid in a data file
         for who in t["examples"].values():
             for e in who:
                 e["value"] = nan_to_none(e["value"])
-    return {"data": page, "facts": {int(t): {**facts(v, int(t)), **pf} for t, v in page["teams"].items()},
-            "players": rows, "picks": picks}
+    return {"data": page, "facts": {int(t): {**facts(v, int(t)), **pf} for t, v in page["teams"].items()}}
 
 
 def facts(t: dict, teams: int) -> dict:
@@ -182,6 +175,8 @@ section{padding:0;scroll-margin-top:72px}
 .sec>summary .take .num{color:var(--ink)}
 .sec>div{padding:6px 0 56px}
 .read{max-width:68ch}
+.plain{padding:44px 0 0}.plain:last-of-type{padding-bottom:56px}
+.onward{display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:2px solid var(--ink);padding:26px 4px 34px 0;text-decoration:none}.onward h2{margin:0 0 6px;font-size:clamp(1.5rem,3vw,2.1rem)}.onward .take{display:block;color:var(--muted);max-width:62ch}.onward::after{content:"\2192";font-size:1.8rem;font-weight:700}.onward:hover h2{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
 p{margin:0 0 1em}
 .muted,.note{color:var(--muted)}
 .note{font-size:.94rem}
@@ -480,7 +475,7 @@ function showAll(){
   const all=document.getElementById('picktable').classList.contains('all'), b=document.getElementById('showall');
   b.textContent=all?'Show the first round only':`Show all ${DATA.teams[teams].labels.length} picks`; b.setAttribute('aria-expanded',all);
 }
-document.getElementById('showall').addEventListener('click',()=>{ document.getElementById('picktable').classList.toggle('all'); showAll(); });
+document.getElementById('showall')?.addEventListener('click',()=>{ document.getElementById('picktable').classList.toggle('all'); showAll(); });
 function drawHits(){
   const t=DATA.teams[teams], body=document.querySelector('#hits tbody'); body.innerHTML='';
   for(let r=1;r<=4;r++){
@@ -494,20 +489,20 @@ function drawHits(){
 /* contender / rebuilder view of the pick values */
 let mode='index';
 const MODES={index:['Whole career',''],index_now:['Contender',' (next 2 seasons)'],index_later:['Rebuilder',' (year 3 on)']};
-// a small copy of the calculator's seesaw. Here ball area goes with value, so equal amounts of ball balance
+// a small copy of the calculator's seesaw. Ball size and balance follow the same rule as there
 function seesaw(box,left,right){
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.setAttribute('aria-hidden','true'); box.appendChild(svg);
   const W=Math.max(140,box.clientWidth||240), c=Math.min(4.2,W/56), top=c*10*2+4, by=top+3, fx=15, fy=8, H=by+3+2*fy+4, half=W/2-3, cx=W/2;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`); football(svg,cx,by+3+fy,fx,fy);
-  const sum=a=>a.reduce((s,x)=>s+x[1],0), A=sum(left), B=sum(right), g=el('g',{},svg);
+  const A=pkg(left.map(x=>x[1])), B=pkg(right.map(x=>x[1])), g=el('g',{},svg);
   g.setAttribute('transform',`rotate(${((B-A)/Math.max(A,B)*Math.asin(2*fy/half)*180/Math.PI).toFixed(2)} ${cx} ${by})`);
   el('line',{x1:cx-half,x2:cx+half,y1:by,y2:by,stroke:'var(--beam)','stroke-width':4,'stroke-linecap':'round'},g);
   for(const [side,a] of [[-1,left],[1,right]]){
-    const rs=a.map(x=>c*Math.sqrt(x[1])), w=rs.reduce((s,r)=>s+2*r,0)+3*(rs.length-1); let x=cx+side*half*.54-w/2;
-    a.forEach(([lab],i)=>{ const r=rs[i], y=by-2-r, fits=2*r>34; el('circle',{cx:x+r,cy:y,r,fill:'var(--ink)'},g);
+    const rs=a.map(x=>c*x[1]*.125), w=rs.reduce((s,r)=>s+2*r,0)+3*(rs.length-1); let x=cx+side*half*.54-w/2;
+    a.forEach(([lab],i)=>{ const r=rs[i], y=by-2-r, fits=rs.every(q=>2*q>34); el('circle',{cx:x+r,cy:y,r,fill:'var(--ink)'},g);
       // small balls in a row share one label, so the labels can't run into each other
-      if(fits||a.length<3) el('text',{x:x+r,y:fits?y:y-r-9,class:fits?'':'out'},g).textContent=lab;
-      else if(i===1) el('text',{x:x+r,y:y-r-9,class:'out'},g).textContent=`${a.length} \u00d7 ${lab}`;
+      if(fits||a.length<2) el('text',{x:x+r,y:fits?y:y-r-9,class:fits?'':'out'},g).textContent=lab;
+      else if(!i) el('text',{x:x+w/2,y:by-2-2*Math.max(...rs)-9,class:'out'},g).textContent=a.map(q=>q[0]).join(', ');
       x+=2*r+3; });
   }
 }
@@ -518,11 +513,11 @@ function drawMode(){
   document.querySelectorAll('[data-w]').forEach(e=>{e.style.setProperty('--w',v[at[e.dataset.w]]);});
   document.querySelectorAll('[data-k]').forEach(e=>{e.textContent=Math.round(t.ktc[at[e.dataset.k]]);});
   const box=document.getElementById('eq'); box.innerHTML='';
-  for(const left of [[n,n],[n,2*n],[2*n,2*n],[3*n,3*n,3*n]]){
-    const sum=left.reduce((s,k)=>s+v[k],0), over=sum>=100*1.04, right=over?0:v.reduce((b,y,i)=>Math.abs(y-sum)<Math.abs(v[b]-sum)?i:b,0);
+  for(const left of [[n,n+1],[n,2*n],[2*n,2*n+1],[3*n,3*n+1,3*n+2]]){
+    const sum=pkg(left.map(k=>v[k])), right=v.reduce((b,y,i)=>!left.includes(i)&&Math.abs(y-sum)<Math.abs(v[b]-sum)?i:b,0);
     const d=document.createElement('div'); box.appendChild(d);
     seesaw(d,left.map(k=>[L[k],v[k]]),[[L[right],v[right]]]);
-    const p=document.createElement('p'); p.textContent=(left.length>2?`${left.length} \u00d7 ${L[left[0]]}`:left.map(k=>L[k]).join(' + '))+(over?' is more than a ':' \u2248 ')+L[right]; d.appendChild(p);
+    const p=document.createElement('p'); p.textContent=left.map(k=>L[k]).join(' + ')+' \u2248 '+L[right]; d.appendChild(p);
   }
   document.querySelectorAll('.modetip').forEach(e=>e.hidden=e.dataset.mode!==mode);
   document.querySelectorAll('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
@@ -665,16 +660,21 @@ function fill(){
   const f=FACTS[teams];
   document.querySelectorAll('[data-f]').forEach(e=>{ e.textContent=f[e.dataset.f]; });
 }
-function render(){ fill(); drawPicks(); drawMode(); drawFinishes(); drawTable(); drawHits(); drawAges(); drawPlayers(); drawQB(); drawTest(); drawTrade(); }
+const CALC=!!document.getElementById('trade');   // the calculator's page, or the one about testing
+function render(){
+  fill(); if(!CALC){ drawTest(); return; }
+  drawTrade(); drawGaps(); drawPicks(); drawMode(); drawFinishes(); drawTable(); drawHits(); drawAges(); drawPlayers(); drawQB();
+}
 __TRADE_JS__
 /* league settings. Each scoring format is its own file, loaded the first time it's picked */
 const HOME = __FORMAT__, SETS = ['teams','ppr','tep'], PICK = {}, LOADED = {};
 SETS.forEach(k=>{ PICK[k]=document.getElementById('set-'+k); });
-LOADED[HOME.ppr+'|'+HOME.tep] = {data:DATA, facts:FACTS, players:PLAYERS, picks:PICKMKT};
+LOADED[HOME.ppr+'|'+HOME.tep] = {data:DATA, facts:FACTS};
 let shown = {...HOME}, asked = 0;
 function saveLeague(u){
   for(const k of SETS) if(shown[k]!==HOME[k]) u.searchParams.set(k,shown[k]); else u.searchParams.delete(k);
 }
+const PAGES=document.querySelectorAll('a[href^="testing.html"],a[href^="./"]');
 async function useLeague(want){
   const me=++asked, key=want.ppr+'|'+want.tep, box=document.querySelector('.league'), fail=document.querySelector('.bar .fail');
   fail.hidden=true;
@@ -685,27 +685,31 @@ async function useLeague(want){
       LOADED[key]=await res.json();
     }
     if(me!==asked) return;
-    ({data:DATA, facts:FACTS, players:PLAYERS, picks:PICKMKT}=LOADED[key]);
+    ({data:DATA, facts:FACTS}=LOADED[key]); if(CALC) usePrices(want.ppr,want.tep);
     shown=want; teams=+want.teams;
   }catch(e){ if(me!==asked) return; fail.hidden=false; }
   box.removeAttribute('aria-busy');
   SETS.forEach(k=>{ PICK[k].value=shown[k]; });
+  if(!CALC){ const u=new URL(location.href); saveLeague(u); history.replaceState(null,'',u); }
+  // the two pages keep the same settings
+PAGES.forEach(a=>{ const u=new URL(a.href); saveLeague(u); a.href=u; });
   render();
 }
 SETS.forEach(k=>PICK[k].addEventListener('change',()=>useLeague(Object.fromEntries(SETS.map(j=>[j,PICK[j].value])))));
 { const q=new URLSearchParams(location.search), ok=k=>[...PICK[k].options].some(o=>o.value===q.get(k));
-  useLeague(Object.fromEntries(SETS.map(k=>[k, ok(k)?q.get(k):HOME[k]]))); }
+  useLeague(Object.fromEntries(SETS.map(k=>[k, ok(k)?q.get(k):HOME[k]]))); if(CALC) lgReturn(); }
 /* folded sections: a chart can only be sized once its section is open, and a link to a section opens it */
 document.querySelectorAll('.sec').forEach(d=>d.addEventListener('toggle',()=>{ if(d.open) render(); }));
 function openAt(hash){
+  if(CALC&&/^#(test|method)$/.test(hash)){ location.replace('testing.html'+hash); return; }   // these moved there in December 2026
   const s=hash&&hash.length>1&&document.getElementById(hash.slice(1)), d=s&&s.querySelector('.sec');
   if(d) d.open=true; if(s) requestAnimationFrame(()=>s.scrollIntoView());
 }
-document.querySelectorAll('.jump a,#menu a').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); history.replaceState(null,'',a.hash); document.getElementById('menu').open=false; openAt(a.hash); }));
+document.querySelectorAll('.jump a[href^="#"],#menu a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{ e.preventDefault(); history.replaceState(null,'',a.hash); document.getElementById('menu').open=false; openAt(a.hash); }));
 document.addEventListener('click',e=>{ if(!e.target.closest('#menu')) document.getElementById('menu').open=false; });
 if(location.hash) openAt(location.hash);
 /* the verdict stays on screen while you edit a trade on a phone */
-{ const mini=document.getElementById('mini'), seen={}, io=new IntersectionObserver(es=>{ es.forEach(e=>{seen[e.target.id]=e.isIntersecting;}); mini.hidden=!(seen.trade&&!seen.tsay); });
+if(CALC){ const mini=document.getElementById('mini'), seen={}, io=new IntersectionObserver(es=>{ es.forEach(e=>{seen[e.target.id]=e.isIntersecting;}); mini.hidden=!(seen.trade&&!seen.tsay); });
   io.observe(document.getElementById('trade')); io.observe(document.getElementById('tsay'));
   mini.addEventListener('click',()=>document.querySelector('.beam').scrollIntoView({block:'center'})); }
 let rt; window.addEventListener('resize',()=>{clearTimeout(rt); rt=setTimeout(render,150);});
@@ -727,7 +731,6 @@ def build(theme: str = None) -> str:
     summ = json.loads((OUT / "summary.json").read_text())
     base = payload(page, summ, settings.DEFAULT_FORMAT)
     cnt = summ["counts"]
-    roster = trade.players()
 
     ppr0, tep0 = settings.DEFAULT_FORMAT
     options = lambda items, chosen: "".join(
@@ -780,28 +783,44 @@ def build(theme: str = None) -> str:
     tried_rows = "".join(f'<tr><th scope="row">{a}</th><td><span class="verdict">{b}.</span>{c}</td></tr>'
                          for a, b, c in tried)
 
-    body = f"""
-<div class="wrap">
+    link = lambda items: "".join(f'<a href="{h}">{t}</a>' for h, t in items)
+    menu = lambda items: ('<details id="menu"><summary aria-label="Sections"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">'
+        '<path d="M1 3.5h16M1 9h16M1 14.5h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span class="wide">Sections</span></summary>'
+        f'<nav aria-label="Sections">{link(items)}</nav></details>')
+    main_nav = [("#gaps", "Disagreements"), ("#picks", "Picks"), ("#ages", "Ages"), ("#players", "Stars"), ("#qb", "Quarterbacks"), ("testing.html", "Testing")]
+    test_nav = [("./", "Calculator"), ("#test", "Picks test"), ("#players-test", "Ageing test"), ("#method", "Scoring")]
+    header = f"""<div class="wrap">
 <header class="top"><div class="home"><h1>Superflex dynasty trades and rookie picks</h1><a class="by" href="https://hughod.com/">by Hugh O'Donnell</a></div><span class="right"><a class="code" href="{REPO}">code on GitHub</a>
 <button type="button" id="theme"><svg class="if-light" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg><svg class="if-dark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="txt"><span class="if-light">Dark</span><span class="if-dark">Light</span><span class="wide"> mode</span></span></button></span></header>
-<p class="lede">Check a trade, then see what each rookie pick has actually been worth.</p>
-<div class="bar"><div class="league" role="group" aria-label="Your league">
+"""
+    bar = f"""<div class="bar"><div class="league" role="group" aria-label="Your league">
 <label><span>League size</span><select id="set-teams">{options([(t, t) for t in settings.TEAM_SIZES], settings.DEFAULT_TEAMS)}</select></label>
 <label><span>PPR</span><select id="set-ppr">{options([(f"{x:g}", PPR_NAME[x]) for x in settings.PPR_OPTIONS], f"{ppr0:g}")}</select></label>
 <label><span>TE premium</span><select id="set-tep">{options([(f"{x:g}", f"+{x:g}" if x else "None") for x in settings.TE_BONUS_OPTIONS], f"{tep0:g}")}</select></label>
 </div><p class="fail" role="alert" hidden>That scoring didn't load. Check your connection and try again.</p>
-<nav class="jump" aria-label="Sections"><a href="#picks">Picks</a><a href="#ages">Ages</a><a href="#players">Players</a><a href="#qb">Quarterbacks</a><a href="#test">Test</a><a href="#method">Method</a></nav>
-<details id="menu"><summary aria-label="Sections"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path d="M1 3.5h16M1 9h16M1 14.5h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg><span class="wide">Sections</span></summary><nav aria-label="Sections"><a href="#trade">Trade</a><a href="#picks">Picks</a><a href="#ages">Ages</a><a href="#players">Players</a><a href="#qb">Quarterbacks</a><a href="#test">Test</a><a href="#method">Method</a></nav></details>
+"""
+    footer = f"""<footer><p>Stats, draft picks and birthdates come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a>
+({cnt['player_seasons']:,} QB/RB/WR/TE seasons, {cnt['drafted']:,} drafted players 2010-2026). Rookie draft ADP comes from
+<a href="https://api.myfantasyleague.com/2024/export?TYPE=adp&amp;IS_KEEPER=R&amp;JSON=1">MyFantasyLeague</a>. Player ID links and
+DynastyProcess's pick chart come from <a href="https://github.com/dynastyprocess/data">DynastyProcess</a>. Market pick values are
+KeepTradeCut's superflex, TE-premium values, copied from <a href="https://keeptradecut.com/dynasty-rankings">keeptradecut.com</a> on 30 November 2026.</p>
+<p>The code, the data and the full write-up are <a href="{REPO}">on GitHub</a>. More of my projects are at <a href="https://hughod.com/">hughod.com</a>.</p></footer>
+"""
+
+    main = f"""{header}<p class="lede">Check a trade, then see what each rookie pick has actually been worth. For leagues that can start two quarterbacks.</p>
+{bar}<nav class="jump" aria-label="Sections">{link(main_nav)}</nav>
+{menu([("#trade", "Trade")] + main_nav)}
 <button type="button" id="mini" hidden></button></div>
 
-{trade.html(bool(roster))}
+{trade.html()}
+{gaps.html()}
 
 <section id="picks">
 <div class="read">
 <h2>What each rookie pick is worth</h2>
 <p class="why">Going by what the players taken there scored, a 2.01 is worth {F('v201')}% of a 1.01 and a 3.01 is worth {F('v301')}%.
-KeepTradeCut is too flat: it overprices late picks and underprices early firsts.</p>
-<p>The 1.01 is the best pick in the draft, so every other pick is shown as a percentage of it. Two picks at 50% make one 1.01. The pink line
+Next to that, KeepTradeCut looks too flat: late picks cost too much and early firsts too little.</p>
+<p>The 1.01 is the best pick in the draft, so every other pick is shown as a percentage of it. The pink line
 is this project's value, built from what the players taken at each pick went on to score. The <span class="if-light">black</span><span class="if-dark">light</span>
 line is KeepTradeCut's market value for 2027 picks, and the dashed grey line is DynastyProcess's chart. Both are for superflex.</p>
 <p class="note">KeepTradeCut prices picks as early, mid or late in each round, so its line is filled in between those. Its values
@@ -822,7 +841,7 @@ grown into their roles. Value falls off more gently, so a pile of second and thi
 <figure><svg id="pickchart" class="chart" viewBox="0 0 720 360" role="img" aria-label="Rookie pick value by pick: this project, KeepTradeCut and DynastyProcess"></svg><div class="tip" aria-live="polite"></div>
 <div class="legend small"><span><i style="border-color:var(--accent)"></i>This project</span><span><i style="border-color:var(--ktc)"></i>KeepTradeCut (market)</span><span><i class="dash" style="border-color:var(--dp)"></i>DynastyProcess chart</span></div></figure>
 <h3 style="margin:38px 0 0">The same values as trades</h3>
-<p class="note" style="margin:4px 0 0">Each seesaw is roughly an even swap on past results. DynastyProcess's chart would call every one a big overpay for the single pick; KeepTradeCut would mostly call them an overpay the other way.</p>
+<p class="note" style="margin:4px 0 0">Each seesaw is roughly an even swap on past results. They use the calculator's rule that extra pieces count for less. The calculator itself goes by expert prices, so it can land a pick or two away.</p>
 <div class="eq" id="eq"></div>
 <h3 style="margin:44px 0 6px">Every pick</h3>
 <p class="note"><b>Points</b> are the average per season in years 1 to 3, busts included. <b>Starter season</b> is the chance of at least one
@@ -913,16 +932,6 @@ halves by {F('half_te_starter')}. Only a handful of elite tight ends exist, so t
 <b>Quarterbacks</b> hold their value longest, well into their thirties. Very few have started past 36, so the far end of that line
 leans on a handful of names like Brady and Brees.</p>
 </div>
-<div class="more"><details><summary>Did it work?</summary><div class="read">
-<p>Fitted on seasons up to 2015 and checked on 2016-2019, against what players actually scored in the
-six seasons after. It ranked players better than going on current scoring alone (agreement {F('agree')} against
-{F('agree_base')}, out of 1). Among weekly starters, it scored {F('agree_top')} against {F('agree_top_base')}.
-It missed in three places. The three best at each position did {F('miss_top')}% better than it
-expected, and the fringe players {F('miss_fringe')}% worse. Players aged 24 and under beat it by
-{F('miss_young')}%, and players 29 and over fell {F('miss_older')}% short. The game has got younger since
-2010-2015, so lean younger than these numbers. Quarterbacks aged 33 and over came in {F('old_qb_off')}
-what it expected ({page['players']['test']['n_old_qb']} seasons), so the history doesn't support marking old quarterbacks down further.</p>
-</div></details></div>
 </div></details></section>
 
 {fold("qb", "The superflex QB bump", f"Quarterbacks hold {F('share_yours')}% of all the value in superflex, against {F('share_std')}% in a normal league.")}
@@ -951,9 +960,16 @@ QB line and the others on the age chart.</p>
 </div>
 </div></details></section>
 
-{fold("test", "Did it hold up?", f"On drafts it had never seen, it was off by {F('mae_ours')} points a pick, against {F('mae_ktc')} for KeepTradeCut. Early firsts came out too low.")}
+<section id="testing"><a class="onward" href="testing.html"><span><h2>How this was tested, and what didn't work</h2>
+<span class="take">On drafts it had never seen, the pick values were off by {F('mae_ours')} points a pick, against {F('mae_ktc')} for KeepTradeCut. Early firsts came out too low.</span></span></a></section>
+{footer}</div>"""
+
+    testing = f"""{header}<p class="lede">How the values were tested, and what didn't work.</p>
+{bar}<nav class="jump" aria-label="Sections">{link(test_nav)}</nav>
+{menu(test_nav)}</div>
+<section id="test" class="plain"><h2>Did the pick values hold up?</h2><p class="why">On drafts it had never seen, it was off by {F('mae_ours')} points a pick, against {F('mae_ktc')} for KeepTradeCut. Early firsts came out too low.</p>
 <div class="read">
-<p>The values above use the 2010-2023 drafts. For this test they were rebuilt from the 2010-2019 drafts only, then checked on
+<p>The pick values use the 2010-2023 drafts. For this test they were rebuilt from the 2010-2019 drafts only, then checked on
 the 2020-2023 drafts, which they had never seen, over those players' first three seasons. Each test pick went to the player real rookie drafts took there
 (MyFantasyLeague ADP, thousands of leagues a year). KeepTradeCut's and DynastyProcess's values are scaled to the same total, so
 only their shape is compared: how much a 3rd is worth next to a 1st. One caveat: their values are today's prices, used here
@@ -963,11 +979,12 @@ to judge older classes, and KeepTradeCut adds extra value to the best piece in a
 <figure><svg id="testchart" class="chart" viewBox="0 0 720 320" role="img" aria-label="Average value per pick by round: what 2020-2023 returned, this project's values, KeepTradeCut and DynastyProcess"></svg><div class="tip" aria-live="polite"></div>
 <div class="legend"><span><b class="real"></b>What the 2020-2023 picks returned</span><span><b style="background:var(--accent)"></b>This project's values</span><span><b style="background:var(--ktc)"></b>KeepTradeCut</span><span><b style="background:var(--dp)"></b>DynastyProcess</span></div></figure>
 <div class="read" style="margin-top:22px">
+<p class="note">That result rests on four draft classes, so treat it as encouraging, not settled. The test looks at three seasons, while KeepTradeCut prices whole careers, which also counts a little against it.</p>
 <p>DynastyProcess's chart puts almost all the value in the first round and third and fourth-rounders near zero. KeepTradeCut
 goes the other way. The 2020-2023 third round returned {F('r3_real')} points above replacement per pick. This project expected
 {F('r3_ours')}, KeepTradeCut's shape gives {F('r3_ktc')} and DynastyProcess's {F('r3_std')}. In the first round KeepTradeCut is
 furthest off: {F('r1_ktc')} per pick against {F('r1_real')} real. These values miss in the other direction at the top. The first round did
-{F('r1_gap')}% better than expected. That's why the values at the top of this page now include the 2022 and 2023 drafts too.</p>
+{F('r1_gap')}% better than expected. That's why the pick values now include the 2022 and 2023 drafts too.</p>
 <p>An early read on the 2024 and 2025 classes points the same way. Their first-rounders were {F('early_r1_real')} points above
 replacement as rookies, against {F('early_r1_exp')} for 2010-2019 first-rounders.</p>
 </div>
@@ -979,24 +996,28 @@ ranked by what earlier players with the same position, NFL draft pick and age we
 is learned from the other classes, never the class itself. This order agrees with real 2020-2025 drafts on the same round
 only {F('same_round')}% of the time. It is the weakest part of the project, and part of why early firsts come out low.</p>
 </div></details></div>
-</div></details></section>
-
-{fold("method", "How it's scored", "The scoring rules behind every number here.")}<div class="read">
+</section>
+<section id="players-test" class="plain"><h2>Did the player ageing hold up?</h2><div class="read">
+<p>Fitted on seasons up to 2015 and checked on 2016-2019, against what players actually scored in the
+six seasons after. It ranked players better than going on current scoring alone (agreement {F('agree')} against
+{F('agree_base')}, out of 1). Among weekly starters, it scored {F('agree_top')} against {F('agree_top_base')}.
+It missed in three places. The three best at each position did {F('miss_top')}% better than it
+expected, and the fringe players {F('miss_fringe')}% worse. Players aged 24 and under beat it by
+{F('miss_young')}%, and players 29 and over fell {F('miss_older')}% short. The game has got younger since
+2010-2015, so lean younger than these numbers. Quarterbacks aged 33 and over came in {F('old_qb_off')}
+what it expected ({page['players']['test']['n_old_qb']} seasons), so the history doesn't support marking old quarterbacks down further.</p>
+</div></section>
+<section id="method" class="plain"><h2>How it's scored</h2><p class="why">The scoring rules behind every number here.</p>
+<div class="read">
 <p>Every season is scored with the settings at the top of the page (now {F('scoring')}) and 6-point passing TDs, in a superflex
 lineup (QB, 2 RB, 3 WR, TE, 2 flex, superflex). A player's value is points above the best player nobody started, so a bench season
 counts as zero. The pick values use the 2010-2023 drafts, and every draft counts the same. For 2022 and 2023, seasons that haven't
 been played yet are estimated from how similar players aged. Counting recent drafts more was tried, and
 it made the player-by-player test slightly worse. Most findings don't depend on those details: with 4-point passing TDs, quarterbacks' share of value only drops from
 <span data-f="share_yours"></span>% to <span data-f="share_sf4"></span>%. The code has the rest of the settings in one file, so any other format means changing that file and re-running.</p>
-</div></div></details></section>
+</div></section>
+{footer}</div>"""
 
-<footer><p>Stats, draft picks and birthdates come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a>
-({cnt['player_seasons']:,} QB/RB/WR/TE seasons, {cnt['drafted']:,} drafted players 2010-2026). Rookie draft ADP comes from
-<a href="https://api.myfantasyleague.com/2024/export?TYPE=adp&amp;IS_KEEPER=R&amp;JSON=1">MyFantasyLeague</a>. Player ID links and
-DynastyProcess's pick chart come from <a href="https://github.com/dynastyprocess/data">DynastyProcess</a>. Market pick values are
-KeepTradeCut's superflex, TE-premium values, copied from <a href="https://keeptradecut.com/dynasty-rankings">keeptradecut.com</a> on 30 November 2026.</p>
-<p>The code, the data and the full write-up are <a href="{REPO}">on GitHub</a>. More of my projects are at <a href="https://hughod.com/">hughod.com</a>.</p></footer>
-</div>"""
 
     home = {"teams": str(settings.DEFAULT_TEAMS), "ppr": f"{ppr0:g}", "tep": f"{tep0:g}"}
     folder = DOCS / "data"
@@ -1005,27 +1026,33 @@ KeepTradeCut's superflex, TE-premium values, copied from <a href="https://keeptr
     for f in sorted((OUT / "formats").glob("*.json")):
         j = json.loads(f.read_text())
         fmt = tuple(float(x) for x in f.stem.replace("ppr", "").replace("tep", "").split("-"))
-        text = json.dumps(payload(j["page"], j["summary"], fmt, j["trade"]), separators=(",", ":"), allow_nan=False)
+        text = json.dumps(payload(j["page"], j["summary"], fmt), separators=(",", ":"), allow_nan=False)
         (folder / f.name).write_text(text)
         version.update(text.encode())
-    js = (JS.replace("__TRADE_JS__", trade.js(roster)).replace("__FORMAT__", json.dumps(home))
+    js = lambda parts: (JS.replace("__TRADE_JS__", parts).replace("__FORMAT__", json.dumps(home))
           .replace("__VERSION__", version.hexdigest()[:8])     # so browsers don't mix an old file with a new page
           .replace("__DATA__", json.dumps(base["data"])).replace("__FACTS__", json.dumps(base["facts"])))
 
-    html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+    def write(name, body, script, title, about):
+        url = SITE + ("" if name == "index.html" else name)
+        (DOCS / name).write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <script>{THEME_JS}</script>
-<title>Superflex dynasty trades and rookie picks | Hugh O'Donnell</title>
-<meta property="og:title" content="Superflex dynasty trades and rookie picks"><meta property="og:description" content="Superflex dynasty trade calculator, and what every rookie pick has actually returned."><meta property="og:image" content="https://hughod.com/dynasty-superflex-values/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="https://hughod.com/dynasty-superflex-values/"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Superflex dynasty trade calculator, and what every rookie pick has actually returned, tested on drafts it never saw and compared with KeepTradeCut.">
-<link rel="canonical" href="{SITE}">
+<title>{title} | Hugh O'Donnell</title>
+<meta property="og:title" content="{title}"><meta property="og:description" content="{about}"><meta property="og:image" content="{SITE}og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="{url}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="{about}">
+<link rel="canonical" href="{url}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?{th['css']}&display=swap">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='16' rx='13' ry='8' fill='%23d40c78' transform='rotate(-35 16 16)'/%3E%3C/svg%3E">
 <style>{theme_css(th)}
-{CSS}{trade.CSS}</style></head><body>{body}
-<script>{js}</script></body></html>"""
+{CSS}{trade.CSS}{gaps.CSS}</style></head><body>{body}
+<script>{script}</script></body></html>""")
+
     DOCS.mkdir(exist_ok=True)
-    (DOCS / "index.html").write_text(html)
+    write("index.html", main, js(trade.js() + gaps.JS), "Superflex dynasty trades and rookie picks",
+          "Superflex dynasty trade calculator. Load your Sleeper league, and see what every rookie pick has actually returned.")
+    write("testing.html", testing, js(""), "How the dynasty values were tested",
+          "How the rookie pick values and age curves were tested on seasons they never saw, and what didn't work.")
     return str(DOCS / "index.html")

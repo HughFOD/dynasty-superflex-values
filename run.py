@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 import settings
-from dsv import ages, data, evaluate, formats, league, picks, players, qb
+from dsv import ages, data, evaluate, formats, league, picks, players, prices, qb
 
 GRID = [{"bw_pick": p, "bw_age": a} for p in (0.25, 0.35, 0.5, 0.7) for a in (0.75, 1.5, 99.0)]
 SCORE_TO = settings.LAST_FULL_SEASON
@@ -178,7 +178,10 @@ def main():
         board = pool.submit(analyse, settings.DEFAULT_FORMAT).result()
         print("The other scoring formats ...")
         list(pool.map(analyse, others, [board] * len(others)))
-    formats.add_trade_values()
+    formats.add_tests()
+    prices.setup()
+    prices.download()
+    prices.refresh()
     print(f"Done in {time.time() - t0:.0f} s")
 
 

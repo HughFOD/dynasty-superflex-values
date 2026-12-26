@@ -18,11 +18,19 @@ The project answers three questions for one league format:
 
 The page opens with a trade calculator. Put players and rookie picks on each side and it shows which side gets more, on a 0-10,000 scale. When a trade is uneven it lists players and picks that would even it.
 
-- **Players** are in the order of an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026). It's a judgment, so it can't be tested on past seasons. Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026.
-- **Picks** go by where experts rank them (DynastyProcess, 18 December 2026), priced on the same scale. They won't match KeepTradeCut's own pick prices, which hold up better late in the first round, or the pick values below, which measure what players taken there went on to score.
+- **Players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Between reviews each player moves by as much as the experts (FantasyPros superflex ranks, collected by DynastyProcess every Friday) have moved him since. Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026.
+- **Picks** go by where the experts rank them, priced on the same scale. They won't match KeepTradeCut's own pick prices, which hold up better late in the first round, or the pick values below, which measure what players taken there went on to score.
 - **Packages:** a side counts as the square root of the sum of squared values, so several average players don't add up to a star.
 
-The player list is `output/league_players.csv` (names only, no fantasy teams); a version ranked by the market is in `output/league_players_market.csv`. The code is in [`dsv/trade.py`](dsv/trade.py). A trade is saved in the page link, so it can be shared.
+**Your own league:** type a Sleeper username or league ID and the calculator lists each team's players and picks. The visitor's browser reads it straight from Sleeper's public API ([`dsv/myleague.py`](dsv/myleague.py)); nothing is stored except the league's ID, on that device.
+
+**Disagreements:** the page lists the players it prices furthest from the experts. On 25 December 2026 the 31 biggest were written to `output/calls.json`, which isn't edited, and each new expert list counts how many have moved toward this page or away from it.
+
+A trade is saved in the page link, with players by Sleeper ID. The code is in [`dsv/trade.py`](dsv/trade.py) and [`dsv/prices.py`](dsv/prices.py).
+
+## Daily refresh
+
+`python refresh.py` downloads today's expert ranks, NFL teams, injuries and points a game, and rebuilds the page in under a minute. [GitHub runs it every morning](.github/workflows/refresh.yml). Teams and injuries can change daily; the expert list changes on Fridays. If a download or a test fails, yesterday's page stays up.
 
 ## Scoring switches
 
@@ -159,7 +167,9 @@ To refresh the rookie ADP from MyFantasyLeague: `python -c "from dsv import data
 - `dsv/picks.py`: player values, the rebuilt rookie drafts, pick values
 - `dsv/players.py`: values for players already in the league, by age and scoring level
 - `dsv/evaluate.py`: the honest test
-- `dsv/website.py`: the project page
+- `dsv/prices.py`: the calculator's prices and the daily refresh
+- `dsv/trade.py`, `dsv/myleague.py`, `dsv/gaps.py`: the calculator, loading a Sleeper league, and the disagreements
+- `dsv/website.py`: the project page and the testing page
 - `output/summary.json`: every number above; `output/page_data.json`: what the page draws
 
 This is an unofficial project, not associated with the NFL, MyFantasyLeague, DynastyProcess or nflverse.

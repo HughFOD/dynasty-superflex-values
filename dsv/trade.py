@@ -1,47 +1,33 @@
 """The trade calculator section of the project page.
 
-Values are on a 0-10,000 market scale, like KeepTradeCut's.
+Prices are on a 0-10,000 market scale, like KeepTradeCut's. They come from output/prices.json (dsv/prices.py): our own
+order of the players, the experts' order, and rookie picks, for every scoring format.
 
-* Players: in the order of the AI review ranking (expert-panel/expert_rankings.csv in the project files; only
-  name, position, age and value are kept here), each given the value at that place on the KTC-shaped scale the
-  market version uses. The market version (DynastyProcess ranks + league-format adjustment, made by
-  league/build_values.py and league/format_adj.py) is output/league_players_market.csv: copy it over
-  league_players.csv to switch back.
-* Rookie picks: DynastyProcess's rank for early, mid and late picks, priced on the same scale, with each exact 2027
-  slot read off a smooth line through those three.
-* A side is scored as a package, not a plain sum, so three average players don't add up to a star: the package value
-  is (sum of value^2)^(1/2). One-for-one trades are unaffected.
+A side is scored as a package, not a plain sum, so three average players don't add up to a star: the package value is
+(sum of value^2)^(1/2). One-for-one trades are unaffected.
 """
-import csv
+import datetime as dt
 import json
 
+import settings
+from . import myleague
 from .data import ROOT
 
-PLAYERS_CSV = ROOT / "output" / "league_players.csv"
-MARKET_JSON = ROOT / "output" / "market.json"
-FUTURE_YEARS = (2027, 2028, 2029)
+PRICES_JSON = ROOT / "output" / "prices.json"
+OLD_LINKS = ROOT / "data" / "review" / "old_link_ids.json"
 PACKAGE_POWER = 2.0
 
 
-def players() -> list:
-    """[name, position, age, value, market value, league-format factor] for every rostered player."""
-    if not PLAYERS_CSV.exists():
-        return []
-    with PLAYERS_CSV.open() as f:
-        rows = [[r["name"], r["position"], round(float(r["age"]), 1), round(float(r["value"])),
-                 round(float(r["market"])) if r.get("market") else None, round(float(r.get("adj") or 1), 3)]
-                for r in csv.DictReader(f) if r["position"] in ("QB", "RB", "WR", "TE")]
-    return sorted(rows, key=lambda r: -r[3])
+def prices() -> dict:
+    return json.loads(PRICES_JSON.read_text())
 
 
-def market() -> dict:
-    """Market pick prices ({year: {round: [early, mid, late]}}) and the date of the market data."""
-    if MARKET_JSON.exists():
-        return json.loads(MARKET_JSON.read_text())
-    return {"picks": {}, "date": "", "source": ""}
+def day(iso: str) -> str:
+    d = dt.date.fromisoformat(iso)
+    return f"{d.day} {d:%B %Y}"
 
 
-CSS = r"""
+CSS = myleague.CSS + r"""
 /* the beam: every piece is a ball on a seesaw that pivots on a football */
 .how{color:var(--muted);text-align:center;font-size:1rem;line-height:1.4;margin:0 auto;max-width:60ch;text-wrap:balance}
 .whose{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:14px 0 0}.whose span{margin-right:6px;font-weight:600}@media (max-width:480px){.whose span{flex:0 0 100%;margin:0;text-align:center}}
@@ -59,8 +45,9 @@ CSS = r"""
 .verdict-box{text-align:center;padding:10px 0 0}
 .verdict-box .say{font-size:clamp(2.1rem,6vw,4rem);font-weight:800;letter-spacing:-.045em;line-height:1.02;margin:0}
 .verdict-box .sub{color:var(--muted);margin:4px 0 0}
+.from{margin:-2px 0 10px;color:var(--muted);font-size:.95rem;display:flex;align-items:center;gap:8px;min-width:0}
 #trade .sides{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:0 72px;margin:22px 0 0}
-.side{min-width:0;display:grid;grid-template-rows:subgrid;grid-row:span 4;scroll-margin-top:84px}
+.side{min-width:0;display:grid;grid-template-rows:subgrid;grid-row:span 5;scroll-margin-top:84px}
 .side h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 10px;font-size:1.1rem}
 .side h3 .tot{font-size:1.7rem;font-weight:800;letter-spacing:-.03em;line-height:1}
 .sides:has(.win) .side:not(.win) .tot{color:var(--muted)}
@@ -100,7 +87,7 @@ max-height:288px;overflow:auto;margin:0;padding:6px;list-style:none;display:none
 .adj button{font:inherit;font-weight:700;color:var(--ink);background:none;border:0;padding:6px 4px;margin:-6px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .twhy{background:var(--soft);border-radius:14px;padding:16px 20px;margin:16px 0 0;line-height:1.5}
 .evens{margin:22px 0 0}
-.evens .lab{font-weight:700;margin:0 0 10px}
+.evens .lab{font-weight:700;margin:0}.evens .note{margin:2px 0 10px}.evens .note:empty{display:none}
 .evens .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .evens button{display:flex;align-items:center;gap:10px;font-size:1rem;font-weight:600;color:var(--ink);background:var(--soft);border:0;border-radius:14px;padding:8px 16px 8px 10px;
 cursor:pointer;min-height:52px;text-align:left;line-height:1.2;min-width:0}
@@ -138,35 +125,22 @@ text-decoration:underline;text-decoration-color:var(--pale);text-decoration-thic
 """
 
 
-def html(has_players: bool) -> str:
-    mk = market()
-    what = "players and rookie picks" if has_players else "rookie picks"
-    ph = "Player or pick" if has_players else "Add a pick"
+def html() -> str:
+    P = prices()
+    ph = "Player or pick"
     side = lambda k, name: f"""<div class="side" data-side="{k}">
 <h3><span>{name}</span><span class="tot num" data-tot="{k}">0</span></h3>
 <p class="adj" data-adj="{k}"></p>
+<p class="from" data-from="{k}" hidden></p>
 <div class="find"><input type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="opts{k}"
 autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add a player or pick">
 <ul class="opts" id="opts{k}" role="listbox"></ul></div>
 <ul class="assets"></ul></div>"""
-    players_note = (
-        "Players are ranked by an AI review of their role, efficiency, age, health, trade market and scoring, for a 10-team "
-        "superflex league with full PPR, +0.5 for tight ends and 6-point passing TDs. It's an opinion, so it can't be tested "
-        "on past seasons. Rankings are from 23 December 2026. If you change PPR or TE premium, players and picks move up or "
-        "down from there. League size doesn't change player values. " if has_players else "")
-    price_note = (
-        "Each place on the list gets the price KeepTradeCut's superflex list had at that "
-        "place on 30 November 2026. " if has_players else "")
-    scoring_note = (
-        "<p class=\"note\">When you change the scoring, each player moves by what his own catches over the last two seasons "
-        "gain or lose, compared with a free player at his position. Then the list is sorted again. Picks move by how "
-        "much the pick values further down change. In past seasons this was closer to what happened than ignoring the "
-        "scoring, but most of the gain came from the player's position. His own catches added only a little. It hasn't been "
-        "checked against real trades in those formats.</p>\n" if has_players else "")
     two = int(round((2 * 5000 ** PACKAGE_POWER) ** (1 / PACKAGE_POWER), -1))
     return f"""
 <section id="trade">
 <h2 class="sr">Who wins the trade?</h2>
+{myleague.HTML}
 <p class="how">Type a name, a pick like 1.04, or a future pick like 2028 1st. A 1st with no slot counts as a mid 1st.</p>
 <p class="whose" id="whose" hidden><span>Someone shared this trade.</span> <button type="button" data-mine="a">I'm Side A</button><button type="button" data-mine="b">I'm Side B</button></p>
 <div class="beam" aria-hidden="true"><svg id="tbeam"></svg></div>
@@ -176,18 +150,26 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 </div>
 <div class="sides">{side("a", "You get")}{side("b", "They get")}</div>
 <p class="twhy" id="twhy" hidden>Several average players don't add up to a star, so each extra piece counts for less than its full price. Two players worth 5,000 each count as about {two:,}, not 10,000. How much less is a judgement call. One-for-one trades aren't affected.</p>
-<div class="evens" id="tevens" hidden><p class="lab" id="tevens-lab"></p><div class="chips" id="tevens-list"></div></div>
+<div class="evens" id="tevens" hidden><p class="lab" id="tevens-lab"></p><p class="note" id="tevens-note"></p><div class="chips" id="tevens-list"></div></div>
 <div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
+{myleague.TABLE}
 <div class="trade-notes">
-<p>Values run from 0 to about 10,000. A gap under 5% is even.{" Player values follow an AI review from 23 December 2026, so treat them as an opinion." if has_players else ""}</p>
-<p><b>Why pick numbers differ.</b> The calculator goes by where experts rank each pick (collected by DynastyProcess, 18 December 2026).
-That puts the <span data-f="last1_label"></span> at <b id="px-expert"></b> of a 1.01. KeepTradeCut, where fantasy managers vote on prices, puts it at <b id="px-ktc"></b>. Past results, meaning
-what players taken there went on to score, say <b id="px-past"></b>. Each 2027 pick you add shows the experts' number next to past results.</p>
+<p>A gap under 5% is even. Player prices follow an AI review from {day(P["review"])}, so treat them as an opinion. They move when the experts' rankings move.
+The latest expert list is from {day(P["listed"])}. Teams and injuries were checked on {day(P["checked"])}.</p>
+<p><b>Why pick numbers differ.</b> The calculator goes by where experts rank each pick. That puts the <span data-f="last1_label"></span> at <b id="px-expert"></b> of a 1.01.
+KeepTradeCut, where fantasy managers vote on prices, puts it at <b id="px-ktc"></b>. Past results, meaning what players taken there went on to score, say <b id="px-past"></b>.</p>
 <details><summary>Where the values come from</summary><div>
-<p class="note">{players_note}</p>
-<p class="note">{price_note}Picks sit on the same price scale, at the place experts rank them among the players.</p>
-{scoring_note}<p class="note">A side with several pieces counts as the square root of its squared values added together.
-The balls on the beam show this: a bigger ball is a more valuable piece in that trade.</p>
+<p class="note">Values run from 0 to about 10,000. An AI review ranked the players on role, efficiency, age, health, trade market and scoring, for a 10-team
+superflex league with full PPR, +0.5 for tight ends and 6-point passing TDs. It's an opinion, so it can't be tested on past seasons.</p>
+<p class="note">The review isn't redone every week. In between, each player moves by as much as the experts have moved him since. So news about injuries and jobs gets in, but this page's
+opinion of him stays the same. The experts are FantasyPros's superflex rankings, which DynastyProcess collects every Friday. About {sum(not p[7] for p in P["players"])} lesser-known players
+weren't in the review, so they simply get the experts' place.</p>
+<p class="note">Each place on the list gets the price KeepTradeCut's superflex list had at that place on 30 November 2026. Picks sit on the same price scale, at the place experts rank them among the players.
+League size doesn't change player values.</p>
+<p class="note">When you change the scoring, each player moves by what his own catches over the last two seasons gain or lose, compared with a free player at his position.
+Picks move by how much the pick values further down change. In past seasons this was closer to what happened than ignoring the scoring, but most of the gain came from the player's position.
+It hasn't been checked against real trades in those formats.</p>
+<p class="note">A side with several pieces counts as the square root of its squared values added together. The balls on the beam show this: a bigger ball is a more valuable piece in that trade.</p>
 </div></details>
 </div>
 </section>"""
@@ -195,8 +177,21 @@ The balls on the beam show this: a bigger ball is a more valuable piece in that 
 
 JS = r"""
 /* trade calculator */
-let PLAYERS = __PLAYERS__, PICKMKT = __PICKMKT__;   // prices for the default scoring; swapped when it changes
-const YEARS = __YEARS__, POW = __POW__;
+const PRICES = __PRICES__, OLD_IDS = __OLD_IDS__, YEARS = __YEARS__, POW = __POW__;
+let PLAYERS = [], PICKMKT = {};   // for the scoring on show
+// a player: [Sleeper ID, name, position, birth date, age if that's unknown, team, injury, in the review, [points a game without catches, catches a game, games]]
+function usePrices(ppr,tep){
+  const f=PRICES.formats[`ppr${ppr}-tep${tep}`]; PICKMKT=f.picks;
+  PLAYERS=PRICES.players.map((p,i)=>({id:'s'+p[0], name:p[1], pos:p[2], age:ageOf(p), team:p[5], hurt:HURT[p[6]]||'', rated:p[7],
+    ppg:p[8][0]+p[8][1]*(+ppr+(p[2]==='TE'?+tep:0)), games:p[8][2], v:f.o[i], experts:f.e[i]}));
+}
+const HURT = {IR:'On injured reserve', Out:'Out this week', Doubtful:'Doubtful this week', Questionable:'Questionable this week', PUP:"Can't play yet (PUP list)", Sus:'Suspended', DNR:'Out for the season'};
+function ageOf(p){
+  if(!p[3]) return p[4]==null?null:Math.floor(p[4]);
+  const [y,m,d]=p[3].split('-').map(Number), n=new Date();
+  return n.getFullYear()-y-((n.getMonth()+1)*100+n.getDate()<m*100+d?1:0);
+}
+const about=p=>[p.team||'No team',p.age==null?'':'age '+p.age].filter(Boolean).join(', ');
 const TRADE = {a:[], b:[]};
 // Your own trade says You and They. A trade opened from someone's link says Side A and Side B, because the page
 // can't know which side the reader is on, until they say so.
@@ -227,25 +222,26 @@ function pickAssets(){
     out.push({id:'p'+y0+'-'+lab, kind:'pick', name:y0+' '+lab, meta:'Round '+r, pos:null, v, round:r, year:+y0,
       more:k?`Experts: ${Math.round(100*v/top)}% of a 1.01. Past results: ${Math.round(DATA.teams[teams].index[k])}%.`:''});
   }
-  YEARS.slice(1).forEach(yr=>{ const m=PICKMKT[String(yr)]; if(!m) return;
-    for(let r=1;r<=4;r++) ['early','mid','late'].forEach((nm,j)=>out.push({id:'f'+yr+'-'+r+nm[0], kind:'pick', name:`${yr} ${nm} ${ROUND_NAME[r-1]}`, meta:'Round '+r, more:'Slot not known yet', pos:null, v:m[r][j], round:r, year:yr}));
+  // next year's picks are listed by slot, so its early, mid and late ones only show up in a loaded league
+  YEARS.forEach((yr,i)=>{ const m=PICKMKT[String(yr)]; if(!m) return;
+    for(let r=1;r<=4;r++) ['early','mid','late'].forEach((nm,j)=>out.push({id:'f'+yr+'-'+r+nm[0], kind:'pick', hide:!i, name:`${yr} ${nm} ${ROUND_NAME[r-1]}`, meta:'Round '+r, more:'Slot not known yet', pos:null, v:m[r][j], round:r, year:yr}));
   });
   return out;
 }
-function pct(x){ const d=Math.round((x-1)*100); return (d>0?'+':d<0?'−':'±')+Math.abs(d)+'%'; }
-function playerAssets(){
-  return PLAYERS.map((p,i)=>({id:'x'+i, kind:'player', name:p[0], pos:p[1], v:p[3],
-    meta:`Age ${p[2].toFixed(0)}`, more:p[4]!=null?`market ${fmt(p[4])} · format ${pct(p[5])}`:''}));
-}
+function playerAssets(){ return PLAYERS.map(p=>({...p, kind:'player', meta:about(p), more:p.hurt})); }
 let ASSETS={};
 function rebuildAssets(){ ASSETS={}; for(const a of [...playerAssets(), ...pickAssets()]) ASSETS[a.id]=a; }
-const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9. ]/g,' ').replace(/\s+/g,' ').trim();
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/['\u2018\u2019`]|\.(?!\d)/g,'').replace(/[^a-z0-9. ]/g,' ').replace(/\s+/g,' ').trim();
+const CLUB={ARI:'cardinals',ATL:'falcons',BAL:'ravens',BUF:'bills',CAR:'panthers',CHI:'bears',CIN:'bengals',CLE:'browns',DAL:'cowboys',DEN:'broncos',DET:'lions',GB:'packers',HOU:'texans',IND:'colts',JAX:'jaguars',KC:'chiefs',LV:'raiders',LAC:'chargers',LAR:'rams',MIA:'dolphins',MIN:'vikings',NE:'patriots',NO:'saints',NYG:'giants',NYJ:'jets',PHI:'eagles',PIT:'steelers',SF:'49ers',SEA:'seahawks',TB:'buccaneers bucs',TEN:'titans',WAS:'commanders'};
+const SAME={jsn:'jaxon smith njigba',cmc:'christian mccaffrey',arsb:'amon ra st brown'};
+// picks also match "pick", "round 2" and "2nd", so "2028 1st" or "2nd" find them
+const hay=a=>a.hay||(a.hay=norm(a.name+' '+(a.kind==='pick'?`pick round ${a.round} ${ROUND_NAME[a.round-1]}`:`${a.pos} ${a.team} ${CLUB[a.team]||''}`)));
+// a slot like 2027 1.04 exists once. "2028 mid 1st" doesn't, so it can be added again
+const taken=id=>id[0]!=='f'&&(TRADE.a.includes(id)||TRADE.b.includes(id));
 function search(q){
-  q=norm(q); if(!q) return [];
-  const terms=q.split(' '), taken=new Set([...TRADE.a,...TRADE.b]);
-  // picks also match "pick", "round 2" and "2nd", so "2028 1st" or "2nd" find them
-  const hay=a=>norm(a.name+' '+(a.kind==='pick'?`pick round ${a.round} ${ROUND_NAME[a.round-1]}`:a.pos));
-  const hits=Object.values(ASSETS).filter(a=>!taken.has(a.id) && terms.every(t=>hay(a).includes(t)));
+  q=norm(q); q=SAME[q]||q; if(!q) return [];
+  const terms=q.replace(/\bfirst\b/g,'1st').replace(/\bsecond\b/g,'2nd').replace(/\bthird\b/g,'3rd').replace(/\bfourth\b/g,'4th').replace(/\bpicks\b/g,'pick').split(' ');
+  const hits=Object.values(ASSETS).filter(a=>!a.hide && !taken(a.id) && terms.every(t=>hay(a).includes(t)));
   hits.sort((x,y)=>(norm(x.name).startsWith(q)?0:1)-(norm(y.name).startsWith(q)?0:1) || y.v-x.v);
   // "2028 1st" doesn't say which 1st, so offer the middle one first, not the dearest
   const h=hits[0];
@@ -255,6 +251,20 @@ function search(q){
   }
   return hits.slice(0,30);
 }
+// how many letters apart two words are
+function apart(a,b){
+  let row=[...Array(b.length+1).keys()];
+  for(let i=1;i<=a.length;i++){ let up=row[0]; row[0]=i;
+    for(let j=1;j<=b.length;j++){ const was=row[j]; row[j]=Math.min(row[j]+1,row[j-1]+1,up+(a[i-1]!==b[j-1])); up=was; } }
+  return row[b.length];
+}
+function nearly(q){
+  q=norm(q); if(q.length<4||/\d/.test(q)) return [];
+  const most=q.length<6?1:q.length<12?2:3;
+  return Object.values(ASSETS).filter(a=>a.pos&&!taken(a.id)).map(a=>{ const n=norm(a.name), w=n.split(' ');
+    return {a, d:Math.min(apart(q,n), ...(q.includes(' ')?[]:w.filter(x=>x.length>3).map(x=>apart(q,x))))}; })
+    .filter(x=>x.d<=most).sort((x,y)=>x.d-y.d||y.a.v-x.a.v).slice(0,5).map(x=>x.a);
+}
 const ON={QB:'var(--on-qb)', RB:'var(--on-rb)', WR:'var(--on-wr)', TE:'var(--on-te)'};  // lettering that reads on each position colour
 function tagHTML(a){
   return a.pos ? `<span class="tag" style="background:${COL[a.pos]};color:${ON[a.pos]}">${a.pos}</span>` : `<span class="tag" style="background:var(--ink);color:var(--on-pick)">PK</span>`;
@@ -263,11 +273,11 @@ function fmt(v){ return Math.round(v).toLocaleString('en-US'); }
 // a side's value as a package: three average players don't add up to a star
 function pkg(vals){ return vals.length ? Math.pow(vals.reduce((s,v)=>s+Math.pow(v,POW),0),1/POW) : 0; }
 function evenUps(short, target){
-  // players and picks that, added to the short side, bring it closest to even (counted as a package, like the totals).
-  // Mostly players, a couple of picks, and nothing that would flip the trade by more than 10% the other way.
-  const taken=new Set([...TRADE.a,...TRADE.b]), base=TRADE[short].map(id=>ASSETS[id].v);
-  const fits=Object.values(ASSETS).filter(a=>!taken.has(a.id)).map(a=>({a, d:(pkg([...base,a.v])-target)/target}))
-    .filter(x=>x.d<=0.10).sort((x,y)=>Math.abs(x.d)-Math.abs(y.d));
+  // players and picks that make it a fair trade when added to the short side (counted as a package, like the totals).
+  // With a league loaded, only what that team has. Otherwise mostly players and a couple of picks.
+  const base=TRADE[short].map(id=>ASSETS[id].v), theirs=rosterFor(short);
+  const pool=theirs?left(theirs):Object.values(ASSETS).filter(a=>!a.hide&&!taken(a.id));
+  const fits=pool.map(a=>({a, d:(pkg([...base,a.v])-target)/target})).filter(x=>Math.abs(x.d)<0.05).sort((x,y)=>Math.abs(x.d)-Math.abs(y.d));
   const players=fits.filter(x=>x.a.kind==='player').slice(0,4), picks=fits.filter(x=>x.a.kind==='pick').slice(0,2);
   return [...players,...picks].sort((x,y)=>Math.abs(x.d)-Math.abs(y.d));
 }
@@ -348,12 +358,12 @@ function drawTrade(){
     const items=TRADE[k].map(id=>ASSETS[id]);
     raw[k]=items.reduce((s,a)=>s+a.v,0); tot[k]=pkg(items.map(a=>a.v));
     if(!items.length){ const li=document.createElement('li'); li.className='empty'; li.textContent='Nothing yet.'; ul.appendChild(li); }
-    items.forEach(a=>{
+    items.forEach((a,at)=>{
       const li=document.createElement('li');
       li.innerHTML=`${tagHTML(a)}<span class="nm"><b></b><small></small><small class="ex"></small></span><span class="v">${fmt(a.v)}</span><button type="button">×</button>`;
       li.querySelector('button').setAttribute('aria-label',`Remove ${a.name}`);
       li.querySelector('b').textContent=a.name; li.querySelector('small').textContent=a.meta; li.querySelector('.ex').textContent=a.more;
-      li.querySelector('button').addEventListener('click',()=>{ TRADE[k]=TRADE[k].filter(x=>x!==a.id); drawTrade(); });
+      li.querySelector('button').addEventListener('click',()=>{ TRADE[k].splice(at,1); drawTrade(); });
       ul.appendChild(li);
     });
     sd.querySelector('[data-tot]').textContent=fmt(tot[k]);
@@ -369,14 +379,18 @@ function drawTrade(){
   else if(!TRADE.a.length || !TRADE.b.length) say.textContent=`Now add ${WHO[TRADE.a.length?'b':'a'].to}.`;
   else {
     const gap=Math.abs(A-B), p=100*gap/Math.max(A,B), w=A>B?'a':'b', l=w==='a'?'b':'a';
-    if(p<5){ say.textContent='Fair trade.'; sub.textContent=fmt(gap)==='0'?'Dead even.':`${WHO[A>B?'a':'b'].ahead} by ${fmt(gap)}, ${p<1?'less than 1':'about '+Math.round(p)}%.`; }
+    if(p<5){ say.textContent='Fair trade.'; sub.textContent=fmt(gap)==='0'?'Dead even.':`${WHO[w].ahead} by ${p<1?'less than 1':'about '+Math.round(p)}%.`; }
     else {
-      say.textContent=`${WHO[w].wins} by ${fmt(gap)}.`;
+      say.textContent=`${WHO[w].wins} by ${Math.round(100*gap/Math.min(A,B))}%.`;
       document.querySelector(`#trade .side[data-side="${w}"]`).classList.add('win');
-      sub.textContent=`${WHO[w].gets} ${Math.round(100*gap/Math.min(A,B))}% more.`;
+      sub.textContent=`${fmt(Math.max(A,B))} against ${fmt(Math.min(A,B))}.`;
       const ev=evenUps(l, Math.max(A,B));
-      if(ev.length){
-        evBox.hidden=false; document.getElementById('tevens-lab').textContent=`To even it up, add one of these to ${WHO[l].to}:`;
+      const lab=document.getElementById('tevens-lab'), note=document.getElementById('tevens-note'), own=rosterFor(l);
+      evBox.hidden=false; note.textContent='';
+      if(!ev.length) lab.textContent=own?`Nothing else ${l==='a'?'they have':'you have'} evens this out on its own.`:'No single player or pick evens this out.';
+      else {
+        lab.textContent=`To even it up, add one of these to ${WHO[l].to}:`;
+        note.textContent=`Extra pieces count for less than their full price, so it takes more than the ${fmt(gap)} gap.`;
         ev.forEach(({a,d})=>{
           const b=document.createElement('button'); b.type='button';
           b.innerHTML=`${tagHTML(a)}<span class="nn"></span><span class="v">${fmt(a.v)}</span>`;
@@ -388,6 +402,7 @@ function drawTrade(){
       }
     }
   }
+  drawLeague();
   document.getElementById('mini').textContent=TRADE.a.length&&TRADE.b.length?say.textContent:'';
   saveTrade();
 }
@@ -402,30 +417,44 @@ function saveTrade(){
 }
 function loadTrade(){
   const s=new URLSearchParams(location.search).get('trade'); if(!s) return;
-  const [a,b]=s.split('~'); TRADE.a=(a||'').split('.').filter(Boolean).map(dec); TRADE.b=(b||'').split('.').filter(Boolean).map(dec);
+  // links made before 26 December 2026 have a player's place on the list at the time (x6) instead of his ID
+  const ids=t=>(t||'').split('.').filter(Boolean).map(dec).map(id=>id[0]==='x'?'s'+OLD_IDS[+id.slice(1)]:id);
+  const [a,b]=s.split('~'); TRADE.a=ids(a); TRADE.b=ids(b);
   let mine=null; try{ mine=sessionStorage.getItem('mytrade'); }catch(e){}
   if(mine!==s) speak(SHARED);
 }
 document.querySelectorAll('#trade .side').forEach(sd=>{
   const k=sd.dataset.side, inp=sd.querySelector('input'), ul=sd.querySelector('.opts');
-  let res=[], sel=-1;
+  let res=[], sel=-1, hd='';
   const close=()=>{ ul.classList.remove('open'); inp.setAttribute('aria-expanded','false'); sel=-1; };
-  const add=a=>{ TRADE[k].push(a.id); inp.value=''; close(); drawTrade(); inp.focus(); };
+  const add=a=>{ TRADE[k].push(a.id); inp.value=''; res=[]; close(); drawTrade(); inp.focus({preventScroll:true}); };
   const paint=()=>{
     ul.innerHTML='';
-    if(!res.length && inp.value.trim()){ const li=document.createElement('li'); li.className='hd'; li.textContent='No match'; ul.appendChild(li); }
+    if(hd){ const li=document.createElement('li'); li.className='hd'; li.textContent=hd; ul.appendChild(li); }
     res.forEach((a,i)=>{
       const li=document.createElement('li'); li.setAttribute('role','option'); li.id=`o${k}${i}`; li.setAttribute('aria-selected', i===sel);
       li.innerHTML=`${tagHTML(a)}<span><span class="nn"></span> <span class="m"></span></span><span class="v">${fmt(a.v)}</span>`;
-      li.querySelector('.nn').textContent=a.name; li.querySelector('.m').textContent=a.meta;
-      li.addEventListener('mousedown',e=>{ e.preventDefault(); add(a); });
+      li.querySelector('.nn').textContent=a.name; li.querySelector('.m').textContent=a.from||a.meta;
+      li.addEventListener('mousedown',e=>e.preventDefault()); li.addEventListener('click',()=>add(a));
       ul.appendChild(li);
     });
-    ul.classList.toggle('open', !!inp.value.trim()); inp.setAttribute('aria-expanded', ul.classList.contains('open'));
-    if(sel>=0){ inp.setAttribute('aria-activedescendant',`o${k}${sel}`); ul.children[sel]&&ul.children[sel].scrollIntoView({block:'nearest'}); }
+    ul.classList.toggle('open', !!(hd||res.length)); inp.setAttribute('aria-expanded', ul.classList.contains('open'));
+    if(sel>=0){ inp.setAttribute('aria-activedescendant',`o${k}${sel}`); const on=ul.children[sel+(hd?1:0)]; on&&on.scrollIntoView({block:'nearest'}); }
     else inp.removeAttribute('aria-activedescendant');
   };
-  inp.addEventListener('input',()=>{ res=search(inp.value); sel=res.length?0:-1; paint(); });
+  // with a league loaded, an empty box lists that team, and its players come first in a search
+  const look=()=>{
+    const q=inp.value.trim(), team=rosterFor(k); hd='';
+    if(!q){ res=team?left(team):[]; sel=-1; if(team&&!res.length) hd='Nothing left on this team'; }
+    else {
+      res=search(q);
+      if(team){ const own=left(team).filter(a=>res.some(r=>r.id===a.id)||norm(q).split(' ').every(t=>hay(a).includes(t))), ids=new Set(own.map(a=>a.id)); res=[...own,...res.filter(a=>!ids.has(a.id))]; }
+      if(!res.length){ res=nearly(q); hd=res.length?'Did you mean':`No match. The list has the top ${Math.floor(PLAYERS.length/50)*50} or so players.`; }
+      sel=res.length?0:-1;
+    }
+    paint();
+  };
+  inp.addEventListener('input',look);
   inp.addEventListener('keydown',e=>{
     if(e.key==='ArrowDown'){ e.preventDefault(); if(res.length){ sel=(sel+1)%res.length; paint(); } }
     else if(e.key==='ArrowUp'){ e.preventDefault(); if(res.length){ sel=(sel-1+res.length)%res.length; paint(); } }
@@ -433,7 +462,7 @@ document.querySelectorAll('#trade .side').forEach(sd=>{
     else if(e.key==='Escape'){ close(); }
   });
   // on a phone, bring the search box to the top so the keyboard doesn't cover the list
-  inp.addEventListener('focus',()=>{ if(innerWidth<=640) sd.scrollIntoView({block:'start'}); });
+  inp.addEventListener('focus',()=>{ if(innerWidth<=640) sd.scrollIntoView({block:'start'}); if(rosterFor(k)) look(); });
   inp.addEventListener('blur',()=>setTimeout(close,120));
 });
 document.querySelector('#trade .sides').addEventListener('click',e=>{ if(e.target.closest('.why')){ const w=document.getElementById('twhy'); w.hidden=!w.hidden; } });
@@ -448,11 +477,13 @@ document.getElementById('tcopy').addEventListener('click',e=>{
   const b=e.currentTarget; navigator.clipboard && navigator.clipboard.writeText(location.href).then(()=>{ b.textContent='Link copied'; setTimeout(()=>b.textContent='Copy link to this trade',1500); });
 });
 loadTrade();
+__LEAGUE_JS__
 """
 
 
-def js(rows: list) -> str:
-    return (JS.replace("__PLAYERS__", json.dumps(rows))
-              .replace("__YEARS__", json.dumps(list(FUTURE_YEARS)))
-              .replace("__PICKMKT__", json.dumps(market().get("picks", {})))
+def js() -> str:
+    return (JS.replace("__LEAGUE_JS__", myleague.JS)
+              .replace("__PRICES__", json.dumps(prices(), separators=(",", ":")))
+              .replace("__OLD_IDS__", json.dumps(json.loads(OLD_LINKS.read_text()), separators=(",", ":")))
+              .replace("__YEARS__", json.dumps(list(settings.PICK_YEARS)))
               .replace("__POW__", str(PACKAGE_POWER)))

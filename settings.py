@@ -7,6 +7,7 @@ The page has a 10 / 12 / 14 team switch; the analysis is run for every size in T
 TEAM_SIZES = [10, 12, 14]
 DEFAULT_TEAMS = 10
 ROOKIE_ROUNDS = 4
+PICK_YEARS = (2027, 2028, 2029)   # the rookie drafts the calculator prices: the first by slot, the others early, mid or late
 
 # Starting lineup. FLEX takes RB/WR/TE, SUPERFLEX takes QB/RB/WR/TE.
 LINEUP = {"QB": 1, "RB": 2, "WR": 3, "TE": 1, "FLEX": 2, "SUPERFLEX": 1}

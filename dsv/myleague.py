@@ -1,0 +1,170 @@
+"""Loading a Sleeper league into the calculator. All of it runs in the visitor's browser: the page asks Sleeper's free
+public API for the league, and only remembers which league it was on that device."""
+
+HTML = """<div class="mine" id="mine">
+<button type="button" class="open" id="lg-open" aria-expanded="false" aria-controls="lg-form">Use my Sleeper league</button>
+<form id="lg-form" hidden><label for="lg-name">Your Sleeper username, or a league ID</label>
+<div class="row"><input id="lg-name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit">Find</button></div>
+<p class="note">Your browser reads the league straight from Sleeper. This page doesn't store it anywhere except on your device.</p></form>
+<div id="lg-pick" hidden></div>
+<p id="lg-say" role="status" hidden></p>
+<div id="lg-on" hidden><p><b id="lg-title"></b> <span id="lg-set"></span></p><button type="button" id="lg-off">Remove league</button></div>
+<p class="note" id="lg-warn" hidden></p>
+</div>"""
+
+TABLE = """<div class="more" id="lg-more" hidden><details id="lg-table"><summary>How the teams in your league compare</summary><div>
+<p id="lg-tip"></p>
+<div class="scroll"><table class="grid4"><thead><tr><th>Team</th><th>Total</th><th>QB</th><th>RB</th><th>WR</th><th>TE</th><th>Picks</th></tr></thead><tbody></tbody></table></div>
+<p class="note">Totals count the way a trade does, so stars matter more than depth. The other columns are places in your league, 1st being the best. Tap a team to trade with them.
+Next year's picks are guessed as early, mid or late from this season's record.</p>
+</div></details></div>"""
+
+CSS = r"""
+/* a visitor's own league */
+.mine{max-width:640px;margin:0 auto 16px;text-align:center}
+.mine button{font:700 1rem var(--font);color:var(--ink);background:var(--soft);border:0;border-radius:22px;min-height:44px;padding:0 20px;cursor:pointer}
+.mine button:hover{background:var(--hover)}
+.mine .open{box-shadow:inset 0 0 0 2px var(--ink);background:none}
+.mine form{margin:14px 0 0;text-align:left}.mine label{font-weight:700}
+.mine .row{display:flex;gap:8px;margin:8px 0}
+.mine .row input{flex:1;min-width:0;font-size:1rem;color:var(--ink);background:var(--soft);border:1px solid var(--edge);border-radius:14px;min-height:48px;padding:0 16px}
+.mine .row button{background:var(--ink);color:var(--page);border-radius:14px;min-height:48px}
+.mine .note{margin:0}#lg-say{margin:12px 0 0;font-weight:600}
+#lg-pick{display:grid;gap:8px;margin:14px 0 0}#lg-pick p{margin:0;font-weight:700}#lg-pick button{border-radius:14px;min-height:52px;text-align:left}#lg-pick small{font-weight:400;color:var(--muted);margin-left:8px}
+#lg-on{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:var(--soft);border-radius:16px;padding:8px 8px 8px 18px}
+#lg-on p{margin:0;line-height:1.35;overflow-wrap:anywhere}#lg-on span{color:var(--muted);font-size:.94rem;display:block}#lg-on button{background:none;font-size:.92rem;flex:none;padding:0 12px;text-decoration:underline;text-underline-offset:4px}
+#lg-warn{margin-top:10px}
+.from select{font:700 1rem var(--font);color:var(--ink);background:var(--page);border:1px solid var(--edge);border-radius:12px;min-height:44px;padding:0 10px;flex:1;min-width:0;width:100%;text-overflow:ellipsis}
+.from option{color:var(--ink);background:var(--page)}
+#lg-more{margin:22px 0 0}
+#lg-table td:first-child{white-space:normal;min-width:120px}#lg-table td button{font:700 1rem/1.3 var(--font);color:var(--ink);background:none;border:0;padding:8px 0;min-height:44px;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--pale);text-underline-offset:4px;overflow-wrap:anywhere}
+#lg-table td{vertical-align:middle;padding-top:4px;padding-bottom:4px;color:var(--ink)}#lg-table tr.me td{background:var(--soft)}#lg-table tr.me td:first-child{font-weight:700;padding-left:8px}
+#lg-table td.top{font-weight:800}#lg-table td.low{color:var(--muted)}
+@media (max-width:640px){.from{font-size:.86rem;gap:6px}.from>span{display:none}.from select{font-size:1rem;padding:0 6px}#lg-table table{font-size:.9rem}#lg-table td,#lg-table th{padding-right:9px}#lg-table td:first-child{min-width:104px}}
+"""
+
+JS = r"""
+/* the visitor's Sleeper league: LG = {name, teams:[{rid, name, have:[{id, from}], other}], me, them} */
+let LG=null;
+const $=id=>document.getElementById(id);
+const rosterFor=side=>LG&&WHO===MINE?LG.teams[side==='a'?LG.them:LG.me]:null;
+// what a team still has, once the pieces already in the trade are taken out
+function left(team){
+  const used={}; for(const id of [...TRADE.a,...TRADE.b]) used[id]=(used[id]||0)+1;
+  return team.have.filter(h=>ASSETS[h.id]&&!(used[h.id]>0&&used[h.id]--)).map(h=>({...ASSETS[h.id],from:h.from})).sort((x,y)=>y.v-x.v);
+}
+async function sleeper(path){
+  const stop=new AbortController(), t=setTimeout(()=>stop.abort(),15000);
+  try{ const r=await fetch('https://api.sleeper.app/v1/'+path,{signal:stop.signal}); if(r.status===404) return null; if(!r.ok) throw new Error(r.status); return await r.json(); }
+  finally{ clearTimeout(t); }
+}
+function lgSay(t){ $('lg-say').hidden=!t; $('lg-say').textContent=t||''; }
+let lgAsk=0;
+async function lgFind(text){
+  const me=++lgAsk, id=(text.match(/\d{15,20}/)||[])[0], late=()=>me!==lgAsk;
+  $('lg-pick').hidden=true; lgSay('Looking on Sleeper\u2026');
+  try{
+    if(id){ await lgLoad(id,null,late); return; }
+    const user=await sleeper('user/'+encodeURIComponent(text.replace(/^@/,''))); if(late()) return;
+    if(!user||!user.user_id){ lgSay("Sleeper doesn't know that username. Check the spelling, or paste the league ID."); return; }
+    const now=await sleeper('state/nfl'); let all=[];
+    for(const y of [+now.league_season, now.league_season-1]){ all=await sleeper(`user/${user.user_id}/leagues/nfl/${y}`)||[]; if(all.length) break; }
+    if(late()) return;
+    const dyn=all.filter(l=>l.settings&&l.settings.type===2), list=dyn.length?dyn:all;
+    if(!list.length){ lgSay('That account has no leagues this season.'); return; }
+    if(list.length===1){ await lgLoad(list[0].league_id,user.user_id,late); return; }
+    lgSay(''); const box=$('lg-pick'); box.innerHTML='<p>Which league?</p>'; box.hidden=false;
+    for(const l of list){ const b=document.createElement('button'), s=document.createElement('small'); b.type='button'; b.textContent=l.name; s.textContent=`${l.total_rosters} teams`; b.appendChild(s);
+      b.addEventListener('click',()=>{ const n=++lgAsk; lgSay('Loading\u2026'); lgLoad(l.league_id,user.user_id,()=>n!==lgAsk).catch(lgFail); }); box.appendChild(b); }
+  }catch(e){ if(!late()) lgFail(); }
+}
+function lgFail(){ lgSay("Couldn't reach Sleeper. Try again in a minute."); }
+async function lgLoad(id,userId,late,keep){
+  const [l,rosters,users,moved]=await Promise.all([sleeper('league/'+id),sleeper(`league/${id}/rosters`),sleeper(`league/${id}/users`),sleeper(`league/${id}/traded_picks`)]);
+  if(late()) return;
+  if(!l||!rosters||!rosters.length){ lgSay("Sleeper doesn't have a league with that ID."); return; }
+  const who={}; (users||[]).forEach(u=>{ who[u.user_id]=(u.metadata&&u.metadata.team_name)||u.display_name; });
+  const teams_=rosters.map(r=>({rid:r.roster_id, name:who[r.owner_id]||`Team ${r.roster_id}`, own:[r.owner_id,...(r.co_owners||[])],
+    win:r.settings?(r.settings.wins||0)+(r.settings.ties||0)/2:0, pts:r.settings?r.settings.fpts||0:0, players:r.players||[], have:[], other:0}));
+  const by=Object.fromEntries(teams_.map(t=>[t.rid,t]));
+  // worst record picks first, so its picks count as early
+  const order=[...teams_].sort((a,b)=>a.win-b.win||a.pts-b.pts), third=t=>'eml'[Math.min(2,Math.floor(3*order.indexOf(t)/order.length))];
+  const played=teams_.some(t=>t.win>0), swaps=moved||[], done=!['pre_draft','drafting'].includes(l.status);
+  teams_.forEach(t=>t.players.forEach(p=>{ if(HAS.has(p)) t.have.push({id:'s'+p}); else if(/^\d+$/.test(p)) t.other++; }));
+  YEARS.forEach((y,i)=>{ if(y<+l.season||(y===+l.season&&done)) return;
+    for(let r=1;r<=Math.min(4,(l.settings&&l.settings.draft_rounds)||4);r++) teams_.forEach(t=>{
+      const m=swaps.find(x=>+x.season===y&&x.round===r&&x.roster_id===t.rid), to=by[m?m.owner_id:t.rid]; if(!to) return;
+      to.have.push({id:`f${y}-${r}${!i&&played?third(t):'m'}`, from:to===t?'their own':`from ${t.name}`});
+    }); });
+  teams_.sort((a,b)=>a.name.localeCompare(b.name));
+  const mine=userId?teams_.findIndex(t=>t.own.includes(userId)):-1;
+  LG={id, name:l.name||'Your league', teams:teams_, me:Math.max(0,mine), them:0}; LG.them=LG.me?0:1;
+  let seat=null; try{ seat=JSON.parse(localStorage.getItem('league')||'null'); }catch(e){}
+  if(mine<0&&seat&&seat.id===id&&seat.rid){ const k=teams_.findIndex(t=>t.rid===seat.rid); if(k>=0){ LG.me=k; LG.them=k?0:1; } }
+  LG.user=userId; lgKeep();
+  // the page's settings follow the league's, as near as they go
+  const near=(v,o)=>o.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a), sc=l.scoring_settings||{}, pos=l.roster_positions||[];
+  const want={teams:String(near(rosters.length,[10,12,14])), ppr:String(near(sc.rec||0,[0,.5,1])), tep:String(near(sc.bonus_rec_te||0,[0,.5,1]))};
+  const warn=[], qbs=pos.filter(p=>p==='QB'||p==='SUPER_FLEX').length;
+  if(pos.length&&qbs<2) warn.push('Your league starts one quarterback. These prices are for leagues that can start two, so quarterbacks are priced too high for you.');
+  if(+want.teams!==rosters.length) warn.push(`Pick values are worked out for 10, 12 or 14 teams, so yours uses ${want.teams}.`);
+  if(+want.ppr!==(sc.rec||0)||+want.tep!==(sc.bonus_rec_te||0)) warn.push('Your points per catch are set to the nearest option here.');
+  if(sc.pass_td!=null&&sc.pass_td!==6) warn.push(`Your league gives ${sc.pass_td} points for a passing touchdown. These prices use 6, which helps quarterbacks a little.`);
+  $('lg-warn').textContent=warn.join(' '); $('lg-warn').hidden=!warn.length;
+  $('lg-title').textContent=LG.name; $('lg-set').textContent=`${rosters.length} teams, ${{0:'no PPR',0.5:'half PPR',1:'full PPR'}[want.ppr]}, ${+want.tep?`+${want.tep} for tight ends`:'no tight end premium'}`;
+  lgSay(''); $('lg-pick').hidden=true; $('lg-form').hidden=true; $('lg-open').hidden=true; $('lg-on').hidden=false; document.querySelector('.how').hidden=true;
+  if(mine<0&&!(seat&&seat.id===id&&seat.rid)) lgSay('Pick your own team next to \u201cThey get\u201d.');
+  if(keep) drawTrade(); else await useLeague(want);
+}
+function lgKeep(){ try{ localStorage.setItem('league',JSON.stringify({id:LG.id,user:LG.user,rid:LG.teams[LG.me].rid})); }catch(e){} }
+const HAS=new Set(PRICES.players.map(p=>p[0]));
+function lgOff(){
+  lgAsk++; LG=null; try{ localStorage.removeItem('league'); }catch(e){}
+  ['lg-on','lg-warn','lg-pick'].forEach(i=>{ $(i).hidden=true; }); lgSay(''); $('lg-open').hidden=false; $('lg-open').setAttribute('aria-expanded',false); document.querySelector('.how').hidden=false; drawTrade();
+}
+/* the team menus over each side, and the table of teams. Runs with every drawTrade() */
+function drawLeague(){
+  const on=!!rosterFor('a');
+  $('tswap').hidden=on; $('lg-more').hidden=!LG;
+  for(const side of ['a','b']){
+    const p=document.querySelector(`[data-from="${side}"]`), inp=document.querySelector(`.side[data-side="${side}"] input`); p.hidden=!on; inp.placeholder=on?(side==='a'?'Their players':'Your players'):'Player or pick';
+    if(!on) continue;
+    const key=side==='a'?'them':'me', sel=document.createElement('select');
+    LG.teams.forEach((t,i)=>{ const o=new Option(t.name,i,false,i===LG[key]); sel.add(o); });
+    sel.setAttribute('aria-label',side==='a'?'The team you are trading with':'Your team');
+    sel.addEventListener('change',()=>lgSwitch(key,+sel.value));
+    p.innerHTML=`<span>from</span>`; p.appendChild(sel);
+  }
+  if(!LG) return;
+  const cols=['QB','RB','WR','TE','PK'], sum=(t,c)=>pkg(t.have.map(h=>ASSETS[h.id]).filter(a=>a&&(!c||(a.pos||'PK')===c)).map(a=>a.v));
+  const rows=LG.teams.map((t,i)=>({t,i,tot:sum(t),c:cols.map(c=>sum(t,c))})), place=(r,k)=>1+rows.filter(x=>x.c[k]>r.c[k]).length;
+  const body=$('lg-table').querySelector('tbody'); body.innerHTML='';
+  [...rows].sort((a,b)=>b.tot-a.tot).forEach(r=>{
+    const tr=document.createElement('tr'), td=document.createElement('td'); if(r.i===LG.me) tr.className='me';
+    if(r.i===LG.me) td.textContent=r.t.name; else { const b=document.createElement('button'); b.type='button'; b.textContent=r.t.name;
+      b.addEventListener('click',()=>{ lgSwitch('them',r.i); document.querySelector('.side').scrollIntoView({block:'center'}); }); td.appendChild(b); }
+    tr.appendChild(td); const add=(t,c)=>{ const d=document.createElement('td'); d.className='n'+(c||''); d.textContent=t; tr.appendChild(d); };
+    add(fmt(r.tot)); cols.forEach((c,k)=>{ const p=place(r,k); add(ord(p),p<=2?' top':p>rows.length-2?' low':''); });
+    body.appendChild(tr);
+  });
+  const me=rows[LG.me], WORD=['quarterback','running back','receiver','tight end'], ps=[0,1,2,3].map(k=>place(me,k)), worst=ps.indexOf(Math.max(...ps)), best=[...rows].sort((a,b)=>b.c[worst]-a.c[worst]).find(r=>r.i!==LG.me);
+  $('lg-tip').textContent=ps[worst]>1&&best?`Your weakest spot next to the rest of the league is ${WORD[worst]} (${ord(ps[worst])} of ${rows.length}). ${best.t.name} has the most value there.${me.t.other?` ${me.t.other} of your players ${me.t.other===1?"isn't":"aren't"} priced here, usually kickers and deep bench.`:''}`:'';
+}
+function lgSwitch(key,i){
+  const other=key==='me'?'them':'me', was=LG[key];
+  LG[key]=i; if(LG[other]===i) LG[other]=was;
+  // pieces from the old team can't be in this trade any more
+  for(const s of ['a','b']){ const have=rosterFor(s).have.map(h=>h.id); TRADE[s]=TRADE[s].filter(id=>have.includes(id)); }
+  if(key==='me') lgSay(''); lgKeep(); drawTrade();
+}
+$('lg-open').addEventListener('click',()=>{ const f=$('lg-form'); f.hidden=!f.hidden; $('lg-open').setAttribute('aria-expanded',!f.hidden); if(!f.hidden) $('lg-name').focus(); else { lgAsk++; lgSay(''); $('lg-pick').hidden=true; } });
+$('lg-form').addEventListener('submit',e=>{ e.preventDefault(); const t=$('lg-name').value.trim(); if(t) lgFind(t); });
+$('lg-off').addEventListener('click',lgOff);
+// a returning visitor's league loads by itself. A trade link, or settings in the address, keep the settings they came with
+function lgReturn(){
+  let seat=null; try{ seat=JSON.parse(localStorage.getItem('league')||'null'); }catch(e){}
+  if(!seat||!seat.id) return;
+  const q=new URLSearchParams(location.search), me=++lgAsk; $('lg-open').hidden=true; lgSay('Loading your league\u2026');
+  lgLoad(seat.id,seat.user,()=>me!==lgAsk,WHO!==MINE||SETS.some(k=>q.has(k))).catch(()=>{ $('lg-open').hidden=false; lgFail(); });
+}
+"""

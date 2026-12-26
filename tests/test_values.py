@@ -155,7 +155,9 @@ def test_player_rows_never_peek_past_last_season():
 
 
 # ---- other scoring formats ----
-from dsv import formats, trade  # noqa: E402
+import json  # noqa: E402
+
+from dsv import formats, prices  # noqa: E402
 
 ALL_FORMATS = [(p, b) for p in settings.PPR_OPTIONS for b in settings.TE_BONUS_OPTIONS]
 
@@ -176,15 +178,39 @@ def test_catches_drive_the_change():
     assert v[0] > v[1] and v[2] == pytest.approx(60)
 
 
-@pytest.mark.parametrize("fmt", [f for f in ALL_FORMATS if f != settings.DEFAULT_FORMAT])
-def test_every_format_has_every_player_and_pick(fmt):
-    import json
-    f = Path(__file__).resolve().parent.parent / "output" / "formats" / f"{settings.format_key(*fmt)}.json"
-    t = json.loads(f.read_text())["trade"]
-    base = trade.players()
-    assert set(t["players"]) == {p[0] for p in base}, "player list changed: run `python run.py` again"
-    assert sorted(t["players"].values()) == sorted(p[3] for p in base)      # same prices, new order
-    assert t["picks"].keys() == trade.market()["picks"].keys()
-    for rounds in t["picks"].values():
+@pytest.mark.parametrize("fmt", ALL_FORMATS)
+def test_every_format_prices_every_player_and_pick(fmt):
+    P = json.loads(prices.PRICES.read_text())
+    f = P["formats"][settings.format_key(*fmt)]
+    rated = [r[7] for r in P["players"]]
+    for v in (f["o"], f["e"]):
+        assert len(v) == len(P["players"]) and min(v) > 0
+        assert sorted(x for x, ok in zip(v, rated) if ok)[-50:] == sorted(round(x) for x in prices.ladder())[-50:]   # same prices, new order
+    assert set(f["picks"]) == {str(y) for y in settings.PICK_YEARS}
+    for rounds in f["picks"].values():
         flat = [v for r in rounds.values() for v in r]
         assert flat == sorted(flat, reverse=True)                            # an earlier pick is never worth less
+
+
+# ---- the daily refresh ----
+def test_review_is_unchanged_until_the_experts_move():
+    k = list("abcd")
+    review, was = pd.Series([1.0, 2, 3, 4], k), pd.Series([4.0, 1, 2, 3], k)
+    assert prices.our_places(review, was, was).tolist() == [1, 2, 3, 4]
+    now = pd.Series([4.0, 3, 1, 2], k)                                       # they drop b and lift c and d
+    new = prices.our_places(review, was, now)
+    assert new["b"] == 4 and new["c"] < new["b"] and new["a"] <= 2           # so does this page, from its own places
+
+
+def test_calls_count_which_way_the_experts_moved():
+    calls = {"up": [8000, 5000], "down": [3000, 5000], "same": [8000, 5000], "gone": [3000, 5000]}
+    assert prices.verdicts(calls, {"up": 6000, "down": 6000, "same": 5100}) == {"toward": 2, "away": 1, "flat": 1}
+
+
+def test_player_ids_are_unique_and_old_links_still_work():
+    P = json.loads(prices.PRICES.read_text())
+    ids = [r[0] for r in P["players"]]
+    assert len(set(ids)) == len(ids)
+    old = json.loads((prices.REVIEW.parent / "old_link_ids.json").read_text())
+    name = {r[0]: r[1] for r in P["players"]}
+    assert name[old[6]] == "Bijan Robinson"                                  # x6 in links made before 26 December 2026

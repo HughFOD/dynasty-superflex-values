@@ -10,7 +10,7 @@ change does to him:
    only the difference counts.
 3. The lower a player is on the list, the less certain it is that his catches will count in anyone's lineup, so the
    more he's moved by his position's average change instead of his own (HALF).
-4. The list is sorted again and each place keeps its price, as in the default format.
+4. The list is sorted again and each place keeps its price, as in the default format (dsv/prices.py).
 
 `test()` checks steps 1-3 on past seasons. Picks move by how much the pick values themselves change between formats.
 """
@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 import settings
-from . import data, league, trade
+from . import data, league
 
 POS = ["QB", "RB", "WR", "TE"]
 RECENT = list(range(2021, settings.LAST_FULL_SEASON + 1))
@@ -87,32 +87,13 @@ def both(s: pd.DataFrame, fmt: tuple) -> tuple:
     return tuple(league.add_value(s, settings.DEFAULT_TEAMS, rules(*x)) for x in (settings.DEFAULT_FORMAT, fmt))
 
 
-def trade_values(s: pd.DataFrame, fmt: tuple, pick_default: list, pick_new: list) -> dict:
-    """{"players": {name: value}, "picks": {year: {round: [early, mid, late]}}} for one format.
-    pick_default, pick_new: value of every pick in the default league size, in the two formats."""
-    pl = trade.players()
-    names, positions, price = [p[0] for p in pl], [p[1] for p in pl], np.array([p[3] for p in pl], float)
-    place = np.arange(1, len(pl) + 1)
-    d, f = both(s[s["season"].isin(RECENT)], fmt)
-    new = moved(expected(place), catches(s, names, positions), positions, fmt, position_change(d, f))
-    order = np.argsort(-new, kind="stable")
-    value = np.empty(len(pl))
-    value[order] = price
+def pick_ratio(pick_default: list, pick_new: list) -> dict:
+    """{round: [early, mid, late]}: how much more a pick is worth in the new format, in the default league size."""
     n = settings.DEFAULT_TEAMS
     cut = [round(n * k / 3) for k in range(4)]
-    ladder = np.sort(new)
-    picks = {}
-    for year, rounds in trade.market()["picks"].items():
-        picks[year] = {}
-        for r, tiers in rounds.items():
-            row = []
-            for j, v in enumerate(tiers):
-                a, b = (int(r) - 1) * n + cut[j], (int(r) - 1) * n + cut[j + 1]
-                ratio = sum(pick_new[a:b]) / sum(pick_default[a:b])
-                at = np.interp(v, price[::-1], place[::-1])                      # the pick's place on the player list
-                row.append(round(float(np.interp(expected(at) * ratio, ladder, price[::-1]))))
-            picks[year][r] = row
-    return {"players": {m: int(v) for m, v in zip(names, value)}, "picks": picks}
+    third = lambda v, r, j: sum(v[r * n + cut[j]:r * n + cut[j + 1]])
+    return {str(r + 1): [round(third(pick_new, r, j) / third(pick_default, r, j), 4) for j in range(3)]
+            for r in range(settings.ROOKIE_ROUNDS)}
 
 
 def test(s: pd.DataFrame, fmt: tuple, seasons=range(2019, settings.LAST_FULL_SEASON)) -> dict:
@@ -138,17 +119,14 @@ def test(s: pd.DataFrame, fmt: tuple, seasons=range(2019, settings.LAST_FULL_SEA
     return {"n": int(len(q)), **rms, "abs": {k: round(float(np.mean(np.abs(real - g))), 1) for k, g in guess.items()}}
 
 
-def add_trade_values():
-    """Adds the calculator's values to every file in output/formats/ (run after the analysis)."""
+def add_tests():
+    """Adds the check of steps 1-3 to every file in output/formats/ (run after the analysis)."""
     s = data.stats().drop_duplicates(["player_id", "season"])
-    n = str(settings.DEFAULT_TEAMS)
-    base = json.loads((data.ROOT / "output" / "page_data.json").read_text())["teams"][n]["value"]
     for ppr in settings.PPR_OPTIONS:
         for te in settings.TE_BONUS_OPTIONS:
             if (ppr, te) == settings.DEFAULT_FORMAT:
                 continue
             path = data.ROOT / "output" / "formats" / f"{settings.format_key(ppr, te)}.json"
             j = json.loads(path.read_text())
-            j["trade"] = trade_values(s, (ppr, te), base, j["page"]["teams"][n]["value"])
-            j["trade"]["test"] = test(s, (ppr, te))
+            j["test"] = test(s, (ppr, te))
             path.write_text(json.dumps(j))

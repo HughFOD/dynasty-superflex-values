@@ -296,3 +296,9 @@ def test_likely_range_holds_the_pick_values():
     low, high = np.array(t["range"]["index"])
     v = np.array(t["index"])
     assert ((low <= v + 1) & (v <= high + 1)).all()
+
+
+def test_value_curve_falls_and_finds_the_shape():
+    true = 200 * np.exp(-(np.arange(40) / 12) ** 0.9)
+    got = picks.falling_fit(true + np.random.default_rng(1).normal(0, 5, 40))
+    assert np.all(np.diff(got) < 0) and np.abs(got - true).max() < 10

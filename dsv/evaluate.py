@@ -45,12 +45,12 @@ def scale_to(shape: np.ndarray, total: float) -> np.ndarray:
 
 
 def errors(pred: np.ndarray, real: pd.DataFrame, teams: int) -> dict:
-    """How far a chart is from what the picks returned: by single pick (after the same 5-pick smoothing
-    the chart gets) and by round."""
+    """How far a chart is from what the picks returned: by single pick (against the average of the 5 picks around it, so
+    no chart's own curve is favoured) and by round."""
     n = len(pred)
     r = real.set_index("slot")["smooth"].reindex(range(1, n + 1)).to_numpy()
     by_round_pred = pred.reshape(-1, teams).mean(1)
-    by_round_real = r.reshape(-1, teams).mean(1)
+    by_round_real = real.set_index("slot")["raw"].reindex(range(1, n + 1)).fillna(0).to_numpy().reshape(-1, teams).mean(1)
     return {"pick_mae": float(np.mean(np.abs(pred - r))),
             "round_mae": float(np.mean(np.abs(by_round_pred - by_round_real))),
             "round_pred": by_round_pred.round(1).tolist(), "round_real": by_round_real.round(1).tolist(),
@@ -77,6 +77,8 @@ def run(c: pd.DataFrame, adp: pd.DataFrame, dp: pd.DataFrame, teams: int, bw: di
     o_adp = picks.adp_order(test, adp, e_te)
     real_board = picks.chart(o_board, teams, "par3")
     real_adp = picks.chart(o_adp, teams, "par3")
+    for real in (real_board, real_adp):
+        real["smooth"] = real["raw"].fillna(0).rolling(5, center=True, min_periods=1).mean()
 
     charts = {"model": chart,
               "standard_1qb": scale_to(dp_shape(dp, n, "value_1qb"), total),

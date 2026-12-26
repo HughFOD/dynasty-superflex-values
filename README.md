@@ -2,7 +2,7 @@
 
 **Website: https://hughod.com/dynasty-superflex-values/** (switch between 10, 12 and 14 teams)
 
-**Result:** in a 10-team superflex league (full PPR, tight ends 1.5 a catch, 6-point passing TDs), rookie picks lose value much more slowly than standard dynasty charts say. Measured on what the players taken actually scored, 2.01 is worth 37 and 3.01 is worth 18, with 1.01 at 100. A standard superflex chart has them at 13.5 and 2.6. I chose everything on the 2010-2019 draft classes and then tested it on 2020-2023, which the model never saw. These values were off by 16 points per pick (points above replacement over three seasons), against 28 for the standard chart's shape. KeepTradeCut's pick prices, read fairly, did better: 12. They got the gap between the first and second round about right (2.6 times, against a real 2.7, where the standard chart says 6.7). What didn't work: the test values were too low on early firsts. The 2020-2023 first round did 38% better than expected, so the published values now include those drafts. Quarterbacks are 28% of all the value in this format, against 9% in a normal 1QB, 4-point league. Most of that comes from the second QB slot, not the 6-point TDs.
+**Result:** in a 10-team superflex league (full PPR, tight ends 1.5 a catch, 6-point passing TDs), rookie picks lose value much more slowly than standard dynasty charts say. Measured on what the players taken actually scored, 2.01 is worth 36 and 3.01 is worth 19, with 1.01 at 100. A standard superflex chart has them at 13.5 and 2.6. I chose everything on the 2010-2019 draft classes and then tested it on 2020-2023, which the model never saw. These values were off by 16 points per pick (points above replacement over three seasons), against 31 for the standard chart's shape. KeepTradeCut's pick prices, read fairly, did a little better: 14. They got the gap between the first and second round about right (2.2 times, against a real 2.5, where the standard chart says 6.7). What didn't work: the test values were too low on early firsts. The 2020-2023 first round did 43% better than expected, so the published values now include those drafts. Quarterbacks are 28% of all the value in this format, against 9% in a normal 1QB, 4-point league. Most of that comes from the second QB slot, not the 6-point TDs.
 
 ![Rookie pick values, 10 teams, with the likely range](docs/img/pick_values_10_teams.png)
 
@@ -79,7 +79,7 @@ I looked at FantasyFootballCalculator's rookie ADP (about 14 drafts a year, 1QB 
 
 **Rebuilding the rookie drafts.** There's no usable rookie ADP before 2020, so each 2010-2019 class is ranked by what earlier players with the same position, a similar NFL draft pick and a similar age went on to be worth in this league. That's a weighted average over past players, learned from the other nine classes and never the class itself. Because value is measured in this league's format, quarterbacks rank high: about a third of the first round. How wide "similar" is was chosen on 2010-2019 only, as the setting whose boards would have drafted the most value.
 
-**Pick values.** Pick 1.01 is the first player off each class's board, and so on. The published chart uses every class with three seasons played (2010-2023, `settings.CHART_CLASSES`): 2010-2019 in the rebuilt board order, 2020 on in real rookie-draft order (MFL ADP). A new class joins each year once it has three seasons in; seasons it hasn't played yet, up to the fifth, are projected the same way as seasons 6 to 10. Cutting the 2010-2021 classes off after three seasons and projecting the rest came out within 1 to 3% of the real first-round value (correlation about 0.9 player by player; later rounds came out up to 24% low). Adding 2022 and 2023 raised the 1.01 by 10 to 18% and made the chart a little better at predicting 2024 and 2025 rookie seasons, which it has never seen (player error down 1 to 2%). The honest test below still uses a chart built on 2010-2019 only. A walk-forward backtest ([`backtest/pick_value_backtest.md`](backtest/pick_value_backtest.md)) found the shape barely changed when 2020 and 2021 were added. The average at each pick is noisy with 14 classes, so a smooth falling curve (value = a·e^(−b·pick) + c) is fitted through the averages. The page shows the value (1.01 = 100), average fantasy points per season in years 1-3, the chance of at least one starter-level season in years 1-3, and which positions usually go there.
+**Pick values.** Pick 1.01 is the first player off each class's board, and so on. The published chart uses every class with three seasons played (2010-2023, `settings.CHART_CLASSES`): 2010-2019 in the rebuilt board order, 2020 on in real rookie-draft order (MFL ADP). A new class joins each year once it has three seasons in; seasons it hasn't played yet, up to the fifth, are projected the same way as seasons 6 to 10. Cutting the 2010-2021 classes off after three seasons and projecting the rest came out within 1 to 3% of the real first-round value (correlation about 0.9 player by player; later rounds came out up to 24% low). Adding 2022 and 2023 raised the 1.01 by 10 to 18% and made the chart a little better at predicting 2024 and 2025 rookie seasons, which it has never seen (player error down 1 to 2%). The honest test below still uses a chart built on 2010-2019 only. A walk-forward backtest ([`backtest/pick_value_backtest.md`](backtest/pick_value_backtest.md)) found the shape barely changed when 2020 and 2021 were added. The average at each pick is noisy with 14 classes, so a smooth falling curve (value = a·e^(−(pick/s)^k)) is fitted through the averages. It's the same kind of curve as the price scale. The page shows the value (1.01 = 100), average fantasy points per season in years 1-3, the chance of at least one starter-level season in years 1-3, and which positions usually go there.
 
 **Age curves.** For players who were fantasy-relevant in at least one of two straight seasons, I compare points per game with the same player the year before. Separately I count how many relevant players at each age weren't relevant the next season. Leaving those out would make old players look better than they are. The two combine into "what a relevant player at this age keeps next season". Sell-by is the first age where holding two more seasons is expected to cost more than a fifth of his scoring.
 
@@ -89,7 +89,7 @@ I looked at FantasyFootballCalculator's rookie ADP (about 14 drafts a year, 1QB 
 
 ## Results (10 teams; the website has 12 and 14)
 
-**Pick values.** 1.01 averages 215 fantasy points a season over its first three years, and 86% of those players had at least one starter-level season. 2.01 averages 132 points (56%) and 4.01 65 points (24%). On trade value, 1.10 = 40, 2.01 = 37, 3.01 = 18 and 4.01 = 13, so two 2.01s are worth about a 1.04. The standard chart has 1.10 at 16 and 2.01 at 13.5.
+**Pick values.** 1.01 averages 215 fantasy points a season over its first three years, and 86% of those players had at least one starter-level season. 2.01 averages 132 points (56%) and 4.01 65 points (24%). On trade value, 1.10 = 39, 2.01 = 36, 3.01 = 19 and 4.01 = 11, so two 2.01s are worth about a 1.03. The standard chart has 1.10 at 16 and 2.01 at 13.5.
 
 **Age curves.**
 
@@ -121,14 +121,14 @@ Everything above (age curves used in the values, how wide "similar" is, the smoo
 
 | 10 teams | This project | Standard chart (SF) | Standard chart (1QB) |
 |---|---|---|---|
-| Average miss per pick, points above replacement over 3 seasons | **15.7** | 28.1 | 26.7 |
-| First round vs second round (real: 2.7×) | 2.6× | 6.7× | 6.3× |
+| Average miss per pick, points above replacement over 3 seasons | **16.3** | 31.3 | 30.0 |
+| First round vs second round (real: 2.5×) | 2.2× | 6.7× | 6.3× |
 
-At 12 and 14 teams: 17.0 against 38.8, and 17.9 against 48.6.
+At 12 and 14 teams: 18.7 against 41.8, and 19.2 against 50.3. The real results are averaged over the five picks around each one, so no chart's own curve is favoured.
 
 **What didn't work, or didn't help:**
 
-- **Early firsts came out too low in the test.** The 2020-2023 first round returned 150 points above replacement per pick over three years. These values expected 108. Two reasons I can see. Rookie receivers now produce sooner: 2020-2023 first-round receivers did nearly twice as well as 2010-2019 ones, and 85% of 2020-2023 first-rounders had a starter-level season, against 65% before. Real drafters also pick better than my rebuilt boards. An early read on the 2024 and 2025 classes points the same way (57 points above replacement as rookies for first-rounders, against 24 before).
+- **Early firsts came out too low in the test.** The 2020-2023 first round returned 154 points above replacement per pick over three years. These values expected 107. Two reasons I can see. Rookie receivers now produce sooner: 2020-2023 first-round receivers did nearly twice as well as 2010-2019 ones, and 85% of 2020-2023 first-rounders had a starter-level season, against 65% before. Real drafters also pick better than my rebuilt boards. An early read on the 2024 and 2025 classes points the same way (57 points above replacement as rookies for first-rounders, against 24 before).
 - **The rebuilt draft order is the weakest part.** Against real 2020-2025 drafts it puts players in the same round only about half the time. Players taken by real drafts scored 64 points above replacement per pick over three seasons, against 60 for the model's own board. Drafters know things the NFL pick doesn't: landing spot, college production, the depth chart.
 - **Adding position and age to the pick didn't help for single players.** The pick slot alone ranked 2020-2023 outcomes better (rank agreement 0.50) than a guess from position, NFL pick and age (0.43).
 - **Rookie age barely matters.** Tuned on 2010-2019, age only helped rank players at 10 teams, and only slightly.
@@ -139,20 +139,25 @@ Fitted on seasons up to 2015 and checked on 2016-2019 against the next six seaso
 
 ### The price scale
 
-Built on 2011-2016 seasons only and checked on players ranked after 2019 to 2022, over their next three seasons. Average miss in points per place, all scaled to the same total:
+The final check ([`backtest/final_check.py`](backtest/final_check.py)) was written down and committed before it was run, on seasons never used to choose anything: players ranked after 2023, 2024 and 2025, over the seasons since (2026 has about 15 games in). The scale was built from results up to 2023. Average miss in points per place, all on the same total:
 
 | Scale | Top 24 players | Top 150 |
 |---|---|---|
-| **This project** | 37 | 20 |
-| KeepTradeCut, squared (how the calculator used it before) | 51 | 25 |
-| KeepTradeCut at face value | 80 | 42 |
-| DynastyProcess | 36 | 17 |
+| **This project** | 42 | 30 |
+| KeepTradeCut, squared (how the calculator used it before) | 56 | 32 |
+| DynastyProcess | 51 | 33 |
 
-It beat the scale it replaced with any one of the four seasons left out. Over six seasons (built on 2011-2015, checked on 2016-2019) it also won, 47 to 57 and 34 to 37, but without 2016 the top 24 was a tie. DynastyProcess's values did as well or a little better. Three other curve shapes were tried. They were within 3 points of each other inside the older seasons. A simpler one did a little better on the newer seasons, but picking it for that reason would be choosing after seeing the answer.
+It won in each of the three. Those are few, though, and the other two are today's prices.
+
+Earlier checks were mixed. Checked on 2019-2022 only, DynastyProcess did as well or a little better (36 to 37 and 17 to 20). Leaving each of the 12 seasons from 2011 to 2022 out in turn, this scale beat it for the top 24 (45 to 51) and tied KeepTradeCut's (46). A simpler curve and an average of the two curves were no better.
+
+### The pick curve
+
+The old curve had a minimum that kept late picks too high. The new one falls all the way, like the price scale. It was chosen because it fitted the 2010-2019 drafts better when each was left out in turn. In the final check on the 2024 and 2025 drafts it missed by 22.2 and 13.7 points a pick, against 23.0 and 14.5 for the old curve and 20.4 and 13.1 for KeepTradeCut. So it improved, but didn't meet the mark of matching KeepTradeCut. Using the few real rookie drafts MyFantasyLeague has from before 2020 didn't help.
 
 ### Against the market
 
-KeepTradeCut's pick prices, scored on the same 2020-2023 classes and scaled to the same total, were off by 12 points per pick, against 16 for this project and 28 for DynastyProcess. That reads them the way this calculator reads its own prices, where 5,000 stands for a quarter of the points of 10,000, because KeepTradeCut's prices aren't meant to be added up. At face value they miss by 23, and earlier versions of this page used that number and called them too flat. That wasn't fair. These are today's prices judged on older classes, so they may already know how those drafts turned out, and KeepTradeCut only prices picks as early, mid or late. Judged player by player on average miss, the DynastyProcess chart does slightly better than this project, because most late picks score nothing ([backtest](backtest/pick_value_backtest.md)).
+KeepTradeCut's pick prices, scored on the same 2020-2023 classes and scaled to the same total, were off by 14 points per pick, against 16 for this project and 31 for DynastyProcess. At 12 teams it was 18 against 19, and at 14 teams 20 against 19. That reads them the way this calculator reads its own prices, where 5,000 stands for a quarter of the points of 10,000, because KeepTradeCut's prices aren't meant to be added up. At face value they miss by 25, and earlier versions of this page used that number and called them too flat. That wasn't fair. These are today's prices judged on older classes, so they may already know how those drafts turned out, and KeepTradeCut only prices picks as early, mid or late. Judged player by player on average miss, the DynastyProcess chart does slightly better than this project, because most late picks score nothing ([backtest](backtest/pick_value_backtest.md)).
 
 Counting recent drafts more was tried too (`RECENCY` in `settings.py`). It made the player-by-player test slightly worse, so every draft counts the same.
 

@@ -144,10 +144,28 @@ def leave_class_out(c: pd.DataFrame, years, **kw) -> np.ndarray:
     return out
 
 
+def falling_fits(raws: np.ndarray, to: int = None) -> np.ndarray:
+    """a * exp(-((place - 1) / s) ** k) through each row of averages: always falls, and reaches nothing in the end. Least
+    squares, s and k on a grid. Used for value: picks here, and the price scale (dsv/scale.py)."""
+    raws = np.nan_to_num(np.atleast_2d(np.asarray(raws, float)))
+    s, k = (g.ravel() for g in np.meshgrid(np.geomspace(8, 150, 60), np.linspace(0.4, 1.3, 19)))
+    shape = lambda n: np.exp(-(np.arange(n)[None, :] / s[:, None]) ** k[:, None])
+    F = shape(raws.shape[1])
+    size = (F ** 2).sum(axis=1)
+    a = np.maximum(raws @ F.T / size, 0)
+    best = (a ** 2 * size - 2 * a * (raws @ F.T)).argmin(axis=1)      # least squares, leaving out what's the same for all
+    return a[np.arange(len(raws)), best][:, None] * shape(to or raws.shape[1])[best]
+
+
+def falling_fit(raw: np.ndarray, to: int = None) -> np.ndarray:
+    return falling_fits(raw, to)[0]
+
+
 def curve_fits(raws: np.ndarray) -> np.ndarray:
     """Fits value = a * exp(-b * (pick - 1)) + c to each row of per-pick averages: a smooth line that always
     falls, quickly at the top of the draft and slowly later, with a floor. b is searched on a grid,
-    a and c by least squares; a and c are kept at or above zero. Picks nobody has are skipped (the same ones in every row)."""
+    a and c by least squares; a and c are kept at or above zero. Picks nobody has are skipped (the same ones in every row).
+    Used for points a season and hit rates, which don't fall to nothing. Value does (backtest/final_check.py)."""
     raws = np.atleast_2d(raws)
     k = np.arange(raws.shape[1], dtype=float)
     ok = ~np.isnan(raws[0])
@@ -173,7 +191,7 @@ def chart(ordered: pd.DataFrame, teams: int, col: str = "value", recency: float 
     o = ordered[ordered["slot"] <= n]
     o = o[o[col].notna()].assign(_w=class_weights(o.loc[o[col].notna(), "draft_year"], recency))
     raw = ((o[col] * o["_w"]).groupby(o["slot"]).sum() / o.groupby("slot")["_w"].sum()).reindex(range(1, n + 1)).to_numpy()
-    return pd.DataFrame({"slot": range(1, n + 1), "raw": raw, "smooth": curve_fit(raw)})
+    return pd.DataFrame({"slot": range(1, n + 1), "raw": raw, "smooth": (falling_fit if col.startswith(("value", "par")) else curve_fit)(raw)})
 
 
 def likely(ordered: pd.DataFrame, teams: int, col: str, draws: int = 200) -> list:
@@ -182,7 +200,7 @@ def likely(ordered: pd.DataFrame, teams: int, col: str, draws: int = 200) -> lis
     n = teams * settings.ROOKIE_ROUNDS
     m = ordered[ordered["slot"] <= n].pivot_table(index="draft_year", columns="slot", values=col).reindex(columns=range(1, n + 1)).to_numpy()
     rng = np.random.default_rng(0)
-    v = curve_fits(np.array([np.nanmean(m[rng.integers(0, len(m), len(m))], axis=0) for _ in range(draws)]))
+    v = falling_fits(np.array([np.nanmean(m[rng.integers(0, len(m), len(m))], axis=0) for _ in range(draws)]))
     return np.percentile(100 * v / v[:, :1], [10, 90], axis=0).round(1).tolist()
 
 

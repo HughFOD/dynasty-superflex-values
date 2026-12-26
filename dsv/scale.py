@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 import settings
-from . import data, players
+from . import data, picks, players
 
 SCALE = data.ROOT / "output" / "price_scale.json"
 PLACES = 300                 # places with enough players behind them to measure
@@ -39,19 +39,7 @@ def by_place(r: pd.DataFrame, learn, rank, horizon: int) -> pd.DataFrame:
     return pd.DataFrame(out).fillna(0.0)
 
 
-def curve(raw: np.ndarray, to: int = PLACES) -> np.ndarray:
-    """a * exp(-((place - 1) / s) ** k): always falls, and reaches nothing in the end. Least squares, s and k on a grid."""
-    raw, x = np.asarray(raw, float), np.arange(len(raw), dtype=float)
-    best = None
-    for k in np.linspace(0.4, 1.3, 19):
-        for s in np.geomspace(8, 150, 60):
-            f = np.exp(-(x / s) ** k)
-            a = max(0.0, float(f @ raw / (f @ f)))
-            err = float(((a * f - raw) ** 2).sum())
-            if best is None or err < best[0]:
-                best = (err, a, s, k)
-    _, a, s, k = best
-    return a * np.exp(-(np.arange(to) / s) ** k)
+curve = picks.falling_fit
 
 
 def to_price(points: np.ndarray) -> np.ndarray:

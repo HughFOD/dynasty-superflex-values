@@ -110,9 +110,9 @@ def facts(t: dict, teams: int) -> dict:
         "maeb_ours": round(vb["model"]["pick_mae"]), "maeb_std": round(vb["standard_sf"]["pick_mae"]),
         "fs_real": round(va["model"]["first_vs_second_real"], 1), "fs_ours": round(va["model"]["first_vs_second_pred"], 1),
         "fs_std": round(va["standard_sf"]["first_vs_second_pred"], 1),
-        "r1_real": avg(te["real_adp"], 1), "r1_ours": avg(ch["model"], 1),
+        "r1_real": round(va["model"]["round_real"][0]), "r1_ours": avg(ch["model"], 1),
         "r1_gap": round(100 * (va["model"]["round_real"][0] / va["model"]["round_pred"][0] - 1)),
-        "r3_real": avg(te["real_adp"], 3), "r3_ours": avg(ch["model"], 3),
+        "r3_real": round(va["model"]["round_real"][2]), "r3_ours": avg(ch["model"], 3),
         "r3_std": avg(ch["standard_sf"], 3),
         "hit_r1_train": round(100 * te["hit_rate_by_round"]["train"][0]),
         "hit_r1_test": round(100 * te["hit_rate_by_round"]["test_adp"][0]),
@@ -632,7 +632,7 @@ function drawTest(){
   const t=DATA.teams[teams].test, svg=document.getElementById('testchart'); svg.innerHTML='';
   const [W,H]=size(svg,320), L=44,R=10,T=12,B=40;
   const rd=a=>[0,1,2,3].map(r=>a.slice(r*teams,(r+1)*teams).reduce((s,v)=>s+v,0)/teams);
-  const rounds=[], real=['What the 2020-2023 picks returned',rd(t.real_adp)];
+  const rounds=[], real=['What the 2020-2023 picks returned',t.vs_adp.model.round_real];
   const series=[['This project\'s values',rd(t.charts.model),'var(--accent)'],['KeepTradeCut',rd(t.charts.ktc),'var(--ktc)'],['DynastyProcess',rd(t.charts.standard_sf),'var(--dp)']];
   const mx=Math.ceil(Math.max(...[real,...series].flatMap(s=>s[1]))/50)*50;
   const y=v=>T+(H-T-B)*(1-v/mx), gw=(W-L-R)/4, bw=Math.min(34,(gw-24)/3), pad=Math.min(12,(gw-3*bw-4)/2-3);
@@ -749,12 +749,16 @@ def build(theme: str = None) -> str:
     tried = [
         ("Pick values built from actual results", "Worked",
          f"Off by {F('mae_ours')} points above replacement (over three seasons) per pick, on average, against what the 2020-2023 picks returned, against "
-         f"{F('mae_std')} for DynastyProcess's superflex chart. KeepTradeCut did as well or better (next row)."),
+         f"{F('mae_std')} for DynastyProcess's superflex chart. KeepTradeCut did about as well or a little better (next row)."),
         ("Beating KeepTradeCut's pick values", "Not yet",
          f"KeepTradeCut missed by {F('mae_ktc')} when its prices are read the way this calculator reads prices, where 5,000 stands for a quarter of 10,000. "
          f"An earlier version of this page took its prices at face value, where it misses by {F('mae_ktc_plain')}, and called it too flat. That wasn't a fair reading."),
         ("A price scale built from past seasons", "Worked",
-         f"It missed by less than the KeepTradeCut scale used here before, and by about as much as DynastyProcess's."),
+         f"On seasons it had never been tested on, it missed by less than KeepTradeCut's scale and DynastyProcess's values."),
+        ("A minimum value for late picks", "Dropped",
+         "The old curve levelled off, which made late picks look better than they were. The new one keeps falling. It fitted the older drafts better, and then the 2024 and 2025 drafts too."),
+        ("Real rookie drafts from before 2020", "Didn't help",
+         "MyFantasyLeague has a few real drafts a year for some older classes. Using their order instead of the rebuilt one made the values no better."),
         ("DynastyProcess's shape", "Too steep",
          f"It makes a first worth about {F('fs_std')} seconds. Mid and late picks are worth much more than that."),
         ("Early firsts", "Were too low",
@@ -784,18 +788,18 @@ def build(theme: str = None) -> str:
     tried_rows = "".join(f'<tr><th scope="row">{a}</th><td><span class="verdict">{b}.</span>{c}</td></tr>'
                          for a, b, c in tried)
 
-    sc = json.loads(scale.SCALE.read_text())["test"]["seasons_apart"]
-    m = lambda who, top: round(sc["miss"][who][top])
+    fc = json.loads((ROOT / "backtest" / "final_check.json").read_text())
+    m = lambda who, top: round(sum(c["miss"][who][top] for c in fc["players"].values()) / len(fc["players"]))
     scale_rows = "".join(f'<tr><th scope="row">{name}</th><td class="n">{m(who, "24")}</td><td class="n">{m(who, "150")}</td></tr>' for name, who in (
-        ("This page's scale", "ours"), ("KeepTradeCut's scale, as this calculator used it before", "ktc_as_used"),
-        ("KeepTradeCut's scale at face value", "ktc_plain"), ("DynastyProcess's values", "dynastyprocess")))
+        ("This page's scale", "ours"), ("KeepTradeCut's scale", "ktc"), ("DynastyProcess's values", "dynastyprocess")))
+    pk = lambda who: " and ".join(f'{c["miss"][who]:.1f}' for c in fc["picks"].values())
     scale_test = f"""<section id="scale-test" class="plain"><h2>Did the price scale hold up?</h2>
-<p class="why">A price scale says how much more the best player is worth than the 24th or the 100th. This page's own scale missed by less than the KeepTradeCut one it replaced, and DynastyProcess's did as well or a little better.</p>
-<div class="read"><p>For this test the scale was built from 2011-2016 seasons and what followed up to 2019. Then it was checked on players ranked after the 2019 to 2022 seasons, over their next three seasons.
-The numbers are the average miss in points above a free player, so lower is better. All four are put on the same total first, so only their shape is compared.</p></div>
+<p class="why">A price scale says how much more the best player is worth than the 24th or the 100th. On seasons it had never been tested on, this page's scale missed by less than KeepTradeCut's and DynastyProcess's.</p>
+<div class="read"><p>These seasons were set aside until every choice was made, and the check was written down first and run once. The scale was built only from results up to 2023. Then it was checked on players ranked after the 2023, 2024 and 2025 seasons, over the seasons since, with 2026 nearly finished.
+The numbers are the average miss in points above a free player, so lower is better. All three are put on the same total first, so only their shape is compared. KeepTradeCut's prices are squared, as explained above.</p></div>
 <div class="scroll"><table style="max-width:680px"><thead><tr><th>Scale</th><th class="n">Top 24 players</th><th class="n">Top 150</th></tr></thead><tbody>{scale_rows}</tbody></table></div>
-<div class="read" style="margin-top:18px"><p>It isn't settled. This rests on four seasons, and the other sites' prices are today's, not what they said back then. In a second check over six seasons, this page's scale still beat the old one, but leaving out 2016 made it a tie for the top 24.
-The very top of the list came out flatter in newer seasons than the scale expects.</p></div></section>"""
+<div class="read" style="margin-top:18px"><p>It isn't settled. This rests on three rankings, and the other sites' prices are today's, not what they said back then. Across the 12 seasons from 2011 to 2022, it beat DynastyProcess for the top 24 but only tied KeepTradeCut.</p>
+<p>The pick values had their own final check, on the 2024 and 2025 drafts with 10 teams and full PPR. They missed by {pk("new_curve")} points a pick, against {pk("old_curve")} for this page's earlier curve and {pk("ktc")} for KeepTradeCut. That's better than before, but KeepTradeCut is still slightly ahead.</p></div></section>"""
 
     link = lambda items: "".join(f'<a href="{h}">{t}</a>' for h, t in items)
     menu = lambda items: ('<details id="menu"><summary aria-label="Sections"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">'

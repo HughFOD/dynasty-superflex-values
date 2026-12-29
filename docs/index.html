@@ -248,7 +248,7 @@ table.tried th{padding-bottom:4px}table.tried td{border-top:0;padding-top:0}
 .mine .row input{flex:1;min-width:0;font-size:1rem;color:var(--ink);background:var(--soft);border:1px solid var(--edge);border-radius:14px;min-height:48px;padding:0 16px}
 .mine .row button{background:var(--ink);color:var(--page);border-radius:14px;min-height:48px}
 .mine .note{margin:0}#lg-say{margin:12px 0 0;font-weight:600}
-#lg-pick{display:grid;gap:8px;margin:14px 0 0}#lg-pick p{margin:0;font-weight:700}#lg-pick button{border-radius:14px;min-height:52px;text-align:left}#lg-pick small{font-weight:400;color:var(--muted);margin-left:8px}
+#lg-pick{display:grid;gap:8px;margin:14px 0 0}#lg-pick p{margin:0;font-weight:700}#lg-pick button{border-radius:14px;min-height:52px;text-align:left}#lg-pick button{padding:9px 18px;line-height:1.35;overflow-wrap:anywhere}#lg-pick small{display:block;font-weight:400;font-size:.94rem;color:var(--muted)}
 #lg-on{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:var(--soft);border-radius:16px;padding:8px 8px 8px 18px}
 #lg-on p{margin:0;line-height:1.35;overflow-wrap:anywhere}#lg-on span{color:var(--muted);font-size:.94rem;display:block}#lg-on button{background:none;font-size:.92rem;flex:none;padding:0 12px;text-decoration:underline;text-underline-offset:4px}
 #lg-warn{margin-top:10px}
@@ -387,7 +387,7 @@ text-decoration:underline;text-decoration-color:var(--pale);text-decoration-thic
 <p class="note">Your league comes straight from Sleeper. Only this device remembers which one, and it loads again on your next visit.</p></form>
 <div id="lg-pick" hidden></div>
 <p id="lg-say" hidden></p><p class="sr" id="lg-live" role="status"></p>
-<div id="lg-on" hidden><p><b id="lg-title"></b> <span id="lg-set"></span></p><button type="button" id="lg-off">Remove league</button></div>
+<div id="lg-on" hidden><p><b id="lg-title"></b> <span id="lg-set"></span><span id="lg-fmt"></span></p><button type="button" id="lg-off">Remove league</button></div>
 <p class="note" id="lg-warn" hidden></p>
 </div>
 <p class="how">Type a name, a pick like 1.04, or a future pick like 2028 1st. A 1st with no slot counts as a mid 1st.</p>
@@ -1235,6 +1235,28 @@ async function sleeper(path){
   finally{ clearTimeout(t); }
 }
 function lgSay(t){ $('lg-say').hidden=!t; $('lg-say').textContent=t||''; $('lg-live').textContent=t||''; }
+const KIND={0:'Redraft',1:'Keeper',2:'Dynasty'}, kind=l=>KIND[l.settings&&l.settings.type]||'';
+/* is this league still going? `now` is Sleeper's state/nfl: league_season is the season leagues are on, season_type is pre, regular, post or off.
+   A dynasty or keeper league whose season has ended is between seasons, not dead. A redraft league is over. */
+function lgState(l,now){
+  const on=text=>({on:true,text}), off=text=>({on:false,text}), rolls=['Keeper','Dynasty'].includes(kind(l));
+  const behind=now?now.league_season-l.season:0, playing=!!now&&['regular','post'].includes(now.season_type);
+  if(behind>1||(behind===1&&(playing||!rolls))) return off(l.status==='pre_draft'?`from ${l.season}, never drafted`:`last played in ${l.season}`);
+  if(behind===1) return on('between seasons');
+  if(l.status==='in_season') return on('in season');
+  if(l.status==='post_season') return on('in the playoffs');
+  if(l.status==='complete') return rolls?on('between seasons'):off('season over');
+  if(l.status==='drafting') return on('drafting now');
+  if(l.status==='pre_draft') return !behind&&playing&&now.week>3?off("hasn't drafted"):on('draft to come');
+  return null;
+}
+const stateText=s=>s?`${s.on?'Active':'Not active'}, ${s.text}`:'';
+// a renewed league is on Sleeper once per season. Keep the newest, unless the older one is still being played
+function lgOnce(all){
+  const by=Object.fromEntries(all.map(l=>[l.league_id,l])), drop=new Set();
+  all.forEach(l=>{ const old=by[l.previous_league_id]; if(old) drop.add(['in_season','post_season'].includes(old.status)?l:old); });
+  return all.filter(l=>!drop.has(l));
+}
 let lgAsk=0;
 async function lgFind(text){
   const me=++lgAsk, id=(text.match(/\d{15,20}/)||[])[0], late=()=>me!==lgAsk;
@@ -1243,22 +1265,23 @@ async function lgFind(text){
     if(id){ await lgLoad(id,null,late); return; }
     const user=await sleeper('user/'+encodeURIComponent(text.replace(/^@/,''))); if(late()) return;
     if(!user||!user.user_id){ lgSay("Sleeper doesn't know that username. Check the spelling, or paste the league ID."); return; }
-    const now=await sleeper('state/nfl'); let all=[];
-    for(const y of [+now.league_season, now.league_season-1]){ all=await sleeper(`user/${user.user_id}/leagues/nfl/${y}`)||[]; if(all.length) break; }
+    const now=await sleeper('state/nfl'), years=[...new Set([now.league_create_season,now.league_season,now.league_season-1].map(Number).filter(Boolean))];
+    const all=(await Promise.all(years.map(y=>sleeper(`user/${user.user_id}/leagues/nfl/${y}`)))).flatMap(x=>x||[]);
     if(late()) return;
-    const dyn=all.filter(l=>l.settings&&l.settings.type===2), list=dyn.length?dyn:all;
-    if(!list.length){ lgSay('That account has no leagues this season.'); return; }
+    // going ones first, then dynasty, keeper, redraft
+    const rank=l=>{ const s=lgState(l,now); return (s&&!s.on?10:0)+2-((l.settings&&l.settings.type)||0); }, list=lgOnce(all).sort((a,b)=>rank(a)-rank(b));
+    if(!list.length){ lgSay('That account has no leagues from this season or last.'); return; }
     if(list.length===1){ await lgLoad(list[0].league_id,user.user_id,late); return; }
     lgSay(''); const box=$('lg-pick'); box.innerHTML='<p>Which league?</p>'; box.hidden=false;
     $('lg-live').textContent='Which league?';
-    for(const l of list){ const b=document.createElement('button'), s=document.createElement('small'); b.type='button'; b.textContent=l.name; s.textContent=`${l.total_rosters} teams`; b.appendChild(s);
+    for(const l of list){ const b=document.createElement('button'), s=document.createElement('small'); b.type='button'; b.textContent=l.name; s.textContent=[kind(l),`${l.total_rosters} teams`,stateText(lgState(l,now))].filter(Boolean).join(' \u00b7 '); b.appendChild(s);
       b.addEventListener('click',()=>{ const n=++lgAsk; lgSay('Loading\u2026'); lgLoad(l.league_id,user.user_id,()=>n!==lgAsk).catch(lgFail); }); box.appendChild(b); }
     box.querySelector('button').focus();
   }catch(e){ if(!late()) lgFail(); }
 }
 function lgFail(){ lgSay("Couldn't reach Sleeper. Try again in a minute."); }
 async function lgLoad(id,userId,late,keep){
-  const [l,rosters,users,moved]=await Promise.all([sleeper('league/'+id),sleeper(`league/${id}/rosters`),sleeper(`league/${id}/users`),sleeper(`league/${id}/traded_picks`)]);
+  const [l,rosters,users,moved,now]=await Promise.all([sleeper('league/'+id),sleeper(`league/${id}/rosters`),sleeper(`league/${id}/users`),sleeper(`league/${id}/traded_picks`),sleeper('state/nfl').catch(()=>null)]);
   if(late()) return;
   if(!l||!rosters||!rosters.length){ lgSay("Sleeper doesn't have a league with that ID."); return; }
   const who={}; (users||[]).forEach(u=>{ who[u.user_id]=(u.metadata&&u.metadata.team_name)||u.display_name; });
@@ -1292,10 +1315,11 @@ async function lgLoad(id,userId,late,keep){
   if(pos.length&&qbs<2) warn.push('Your league starts one quarterback. These prices are for leagues that can start two, so quarterbacks are priced too high for you.');
   if(+want.teams!==rosters.length) warn.push(`Pick values are worked out for 10, 12 or 14 teams, so yours uses ${want.teams}.`);
   if(+want.ppr!==(sc.rec||0)||+want.tep!==(sc.bonus_rec_te||0)) warn.push(`Your league gives ${sc.rec||0} a catch and ${sc.bonus_rec_te||0} extra for tight ends, so this uses the nearest options.`);
-  if(l.settings&&l.settings.type!==2) warn.push("This doesn't look like a dynasty league. These prices count future seasons.");
+  if(now&&l.season<now.league_season) warn.push(`This is the ${l.season} version of your league, so teams may be out of date. If it has been renewed, remove it and search your username to get the new one.`);
+  if(l.settings&&l.settings.type!==2) warn.push(`${kind(l)?`This is a ${kind(l).toLowerCase()} league`:"This doesn't look like a dynasty league"}. These prices count future seasons, so young players and picks will look too valuable here.`);
   if(sc.pass_td!=null&&sc.pass_td!==6) warn.push(`Your league gives ${sc.pass_td} points for a passing touchdown. These prices use 6, which helps quarterbacks a little.`);
   $('lg-warn').textContent=warn.join(' '); $('lg-warn').hidden=!warn.length;
-  $('lg-title').textContent=LG.name; $('lg-set').textContent=`${rosters.length} teams, ${{0:'no PPR',0.5:'half PPR',1:'full PPR'}[want.ppr]}, ${+want.tep?`+${want.tep} for tight ends`:'no tight end premium'}`;
+  $('lg-title').textContent=LG.name; $('lg-set').textContent=`${[kind(l),stateText(lgState(l,now))].filter(Boolean).join(' \u00b7 ')}`; $('lg-fmt').textContent=`${rosters.length} teams, ${{0:'no PPR',0.5:'half PPR',1:'full PPR'}[want.ppr]}, ${+want.tep?`+${want.tep} for tight ends`:'no tight end premium'}`;
   lgSay(''); $('lg-pick').hidden=true; $('lg-form').hidden=true; $('lg-open').hidden=true; $('lg-on').hidden=false; document.querySelector('.how').hidden=true;
   if(LG.me<0) lgSay('Now choose your team, above \u201cYour players\u201d.'); else $('lg-live').textContent=`Loaded ${LG.name}.`;
   if(!keep) await useLeague(want);

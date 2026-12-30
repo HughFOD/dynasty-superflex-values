@@ -15,7 +15,7 @@ HTML = """<div class="mine" id="mine">
 TABLE = """<div class="more" id="lg-more" hidden><details id="lg-table"><summary>How the teams in your league compare</summary><div>
 <p id="lg-tip"></p>
 <p class="note">Total is the team's value, counted the way a trade is, so stars matter more than depth. The rest are places in your league, 1st being the best. Tap a team to trade with them.
-Next year's picks are guessed as early, mid or late from this season's record.</p>
+<span id="lg-pknote">Next year's picks are guessed as early, mid or late from this season's record.</span></p>
 <div class="scroll"><table class="grid4"><thead><tr><th>Team</th><th>Total</th><th>QB</th><th>RB</th><th>WR</th><th>TE</th><th>Picks</th></tr></thead><tbody></tbody></table></div>
 </div></details></div>"""
 
@@ -46,6 +46,8 @@ CSS = r"""
 JS = r"""
 /* the visitor's Sleeper league: LG = {name, teams:[{rid, name, have:[{id, from}], other}], me, them} */
 let LG=null;
+// a redraft league has no rookie picks, so they're left out of everything while one is loaded. A trade someone shared stays as they made it
+const noPicks=()=>!!LG&&!LG.picks&&WHO===MINE;
 const $=id=>document.getElementById(id);
 const rosterFor=side=>LG&&WHO===MINE?LG.teams[side==='a'?LG.them:LG.me]||null:null;
 // what the team on one side still has, once the pieces already in the trade are taken out
@@ -115,7 +117,8 @@ async function lgLoad(id,userId,late,keep){
   const order=[...teams_].sort((a,b)=>a.win-b.win||a.pts-b.pts), third=t=>'eml'[Math.min(2,Math.floor(3*order.indexOf(t)/order.length))];
   const played=teams_.some(t=>t.win>0), swaps=moved||[], done=!['pre_draft','drafting'].includes(l.status);
   teams_.forEach(t=>t.players.forEach(p=>{ if(HAS.has(p)) t.have.push({id:'s'+p}); else if(/^\d+$/.test(p)) t.other++; }));
-  YEARS.forEach((y,i)=>{ if(y<+l.season||(y===+l.season&&done)) return;
+  const picks=kind(l)!=='Redraft';
+  if(picks) YEARS.forEach((y,i)=>{ if(y<+l.season||(y===+l.season&&done)) return;
     for(let r=1;r<=Math.min(4,(l.settings&&l.settings.draft_rounds)||4);r++) teams_.forEach(t=>{
       const m=swaps.find(x=>+x.season===y&&x.round===r&&x.roster_id===t.rid), to=by[m?m.owner_id:t.rid]; if(!to) return;
       to.have.push({id:`f${y}-${r}${!i&&played?third(t):'m'}`, from:to===t?'their own':`from ${t.name}`});
@@ -123,7 +126,7 @@ async function lgLoad(id,userId,late,keep){
   teams_.sort((a,b)=>a.name.localeCompare(b.name));
   const mine=userId?teams_.findIndex(t=>t.own.includes(userId)):-1;
   // loaded by ID, nobody is "you" until you say so
-  LG={id, name:l.name||'Your league', teams:teams_, me:mine, them:mine===0?1:0};
+  LG={id, name:l.name||'Your league', teams:teams_, picks, me:mine, them:mine===0?1:0};
   let seat=null; try{ seat=JSON.parse(localStorage.getItem('league')||'null'); }catch(e){}
   if(seat&&seat.id===id){
     const at=rid=>rid==null?-1:teams_.findIndex(t=>t.rid===rid);
@@ -136,15 +139,16 @@ async function lgLoad(id,userId,late,keep){
   const want={teams:String(near(rosters.length,[10,12,14])), ppr:String(near(sc.rec||0,[0,.5,1])), tep:String(near(sc.bonus_rec_te||0,[0,.5,1]))};
   const warn=[], qbs=pos.filter(p=>p==='QB'||p==='SUPER_FLEX').length;
   if(pos.length&&qbs<2) warn.push('Your league starts one quarterback. These prices are for leagues that can start two, so quarterbacks are priced too high for you.');
-  if(+want.teams!==rosters.length) warn.push(`Pick values are worked out for 10, 12 or 14 teams, so yours uses ${want.teams}.`);
+  if(picks&&+want.teams!==rosters.length) warn.push(`Pick values are worked out for 10, 12 or 14 teams, so yours uses ${want.teams}.`);
   if(+want.ppr!==(sc.rec||0)||+want.tep!==(sc.bonus_rec_te||0)) warn.push(`Your league gives ${sc.rec||0} a catch and ${sc.bonus_rec_te||0} extra for tight ends, so this uses the nearest options.`);
   if(now&&l.season<now.league_season) warn.push(`This is the ${l.season} version of your league, so teams may be out of date. If it has been renewed, remove it and search your username to get the new one.`);
-  if(l.settings&&l.settings.type!==2) warn.push(`${kind(l)?`This is a ${kind(l).toLowerCase()} league`:"This doesn't look like a dynasty league"}. These prices count future seasons, so young players and picks will look too valuable here.`);
+  if(l.settings&&l.settings.type!==2) warn.push(`${kind(l)?`This is a ${kind(l).toLowerCase()} league`:"This doesn't look like a dynasty league"}. These prices count future seasons, so young players${picks?' and picks':''} will look too valuable here${picks?'':', and older ones too cheap'}.`);
   if(sc.pass_td!=null&&sc.pass_td!==6) warn.push(`Your league gives ${sc.pass_td} points for a passing touchdown. These prices use 6, which helps quarterbacks a little.`);
   $('lg-warn').textContent=warn.join(' '); $('lg-warn').hidden=!warn.length;
   $('lg-title').textContent=LG.name; $('lg-set').textContent=`${[kind(l),stateText(lgState(l,now))].filter(Boolean).join(' \u00b7 ')}`; $('lg-fmt').textContent=`${rosters.length} teams, ${{0:'no PPR',0.5:'half PPR',1:'full PPR'}[want.ppr]}, ${+want.tep?`+${want.tep} for tight ends`:'no tight end premium'}`;
   lgSay(''); $('lg-pick').hidden=true; $('lg-form').hidden=true; $('lg-open').hidden=true; $('lg-on').hidden=false; document.querySelector('.how').hidden=true;
   if(LG.me<0) lgSay('Now choose your team, above \u201cYour players\u201d.'); else $('lg-live').textContent=`Loaded ${LG.name}.`;
+  lgNoPicks();
   if(!keep) await useLeague(want);
   else {
     await READY; if(late()) return;
@@ -152,6 +156,12 @@ async function lgLoad(id,userId,late,keep){
     drawTrade();
   }
   if(!seat||seat.id!==id){ const s=document.querySelector(`[data-from="${LG.me<0?'b':'a'}"] select`); if(s&&s.offsetParent) s.focus({preventScroll:LG.me>=0}); }
+}
+// picks typed in before a redraft league was loaded come out of the trade
+function lgNoPicks(){
+  if(!noPicks()) return;
+  let n=0; for(const s of ['a','b']) TRADE[s]=TRADE[s].filter(id=>!/^[pf]/.test(id)||!++n);
+  if(n) lgSay(`Took ${n===1?'1 pick':n+' picks'} out of the trade, because redraft leagues don't have rookie picks.${LG.me<0?' Now choose your team, above \u201cYour players\u201d.':''}`);
 }
 // the other team should be the one that has the pieces "you get", for a link someone sent or a trade typed in first
 function lgPartner(){
@@ -171,7 +181,8 @@ function drawLeague(){
   const on=!!LG&&WHO===MINE;
   $('tswap').hidden=on; $('lg-more').hidden=!LG;
   for(const side of ['a','b']){
-    const p=document.querySelector(`[data-from="${side}"]`), inp=document.querySelector(`.side[data-side="${side}"] input`); p.hidden=!on; inp.placeholder=on&&rosterFor(side)?(side==='a'?'Their players':'Your players'):'Player or pick';
+    const p=document.querySelector(`[data-from="${side}"]`), inp=document.querySelector(`.side[data-side="${side}"] input`); p.hidden=!on; inp.placeholder=on&&rosterFor(side)?(side==='a'?'Their players':'Your players'):noPicks()?'Player':'Player or pick';
+    inp.setAttribute('aria-label',`${WHO[side].gets}: add a player${noPicks()?'':' or pick'}`);
     if(!on) continue;
     const key=side==='a'?'them':'me';
     // built once per league, so a keyboard can step through the teams without losing its place
@@ -184,7 +195,9 @@ function drawLeague(){
     p.innerHTML=`<span>from</span>`; p.appendChild(sel); if(had) sel.focus({preventScroll:true});
   }
   if(!LG) return;
-  const cols=['QB','RB','WR','TE','PK'], sum=(t,c)=>pkg(t.have.map(h=>ASSETS[h.id]).filter(a=>a&&(!c||(a.pos||'PK')===c)).map(a=>a.v));
+  $('lg-pknote').hidden=!LG.picks;
+  { const h=$('lg-table').querySelector('thead tr'); while(h.children.length>6) h.lastChild.remove(); if(LG.picks) h.appendChild(document.createElement('th')).textContent='Picks'; }
+  const cols=['QB','RB','WR','TE',...(LG.picks?['PK']:[])], sum=(t,c)=>pkg(t.have.map(h=>ASSETS[h.id]).filter(a=>a&&(!c||(a.pos||'PK')===c)).map(a=>a.v));
   const rows=LG.teams.map((t,i)=>({t,i,tot:sum(t),c:cols.map(c=>sum(t,c))})), place=(r,k)=>1+rows.filter(x=>x.c[k]>r.c[k]).length;
   const body=$('lg-table').querySelector('tbody'); body.innerHTML='';
   [...rows].sort((a,b)=>b.tot-a.tot).forEach(r=>{
@@ -196,10 +209,10 @@ function drawLeague(){
     body.appendChild(tr);
   });
   $('lg-tip').hidden=LG.me<0; if(LG.me<0) return;
-  const me=rows[LG.me], WORD=['quarterback','running back','receiver','tight end'], ps=[0,1,2,3].map(k=>place(me,k)), pk=place(me,4), n=rows.length, worst=ps.indexOf(Math.max(...ps)), best=[...rows].sort((a,b)=>b.c[worst]-a.c[worst]).find(r=>r.i!==LG.me);
+  const me=rows[LG.me], WORD=['quarterback','running back','receiver','tight end'], ps=[0,1,2,3].map(k=>place(me,k)), pk=LG.picks?` Your picks are ${ord(place(me,4))}.`:'', n=rows.length, worst=ps.indexOf(Math.max(...ps)), best=[...rows].sort((a,b)=>b.c[worst]-a.c[worst]).find(r=>r.i!==LG.me);
   const spot=ps[worst]<=n/2 ? `None of your positions is in the bottom half of the league. The lowest is ${WORD[worst]}, ${ord(ps[worst])} of ${n}.`
     : `Your weakest position is ${WORD[worst]}, ${ord(ps[worst])} of ${n}. ${best.t.name} has the most value there.`;
-  $('lg-tip').textContent=`${spot} Your picks are ${ord(pk)}.${me.t.other?` Not priced here: ${me.t.other} of your players, usually ${me.t.other===1?'a kicker or deep backup':'kickers and deep backups'}.`:''}`;
+  $('lg-tip').textContent=`${spot}${pk}${me.t.other?` Not priced here: ${me.t.other} of your players, usually ${me.t.other===1?'a kicker or deep backup':'kickers and deep backups'}.`:''}`;
 }
 function lgSwitch(key,i){
   if(i<0) return;

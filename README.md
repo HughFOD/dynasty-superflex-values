@@ -22,7 +22,7 @@ The page opens with a trade calculator. Put players and rookie picks on each sid
 - **Picks** go by where FantasyPros ranks them, priced on the same scale. They won't match KeepTradeCut's own pick prices, which hold up better late in the first round, or the pick values below, which measure what players taken there went on to score.
 - **Packages:** a side counts as the square root of the sum of squared values, so several average players don't add up to a star.
 
-**Your own league:** type a Sleeper username or league ID and the calculator lists each team's players and picks. The visitor's browser reads it straight from Sleeper's public API ([`dsv/myleague.py`](dsv/myleague.py)); nothing is stored except the league's ID, on that device.
+**Your own league:** type a Sleeper username or league ID and the calculator lists each team's players and picks (players only for a redraft league). The visitor's browser reads it straight from Sleeper's public API ([`dsv/myleague.py`](dsv/myleague.py)); nothing is stored except the league's ID, on that device.
 
 **Disagreements:** the page lists 16 players it prices very differently from KeepTradeCut, cited from a 30 November 2026 copy. KeepTradeCut forbids scraping and reusing its full list, so only those are stored. Separately, on 25 December 2026 the 29 biggest differences from FantasyPros were written to `output/calls.json`, which isn't edited, and each new FantasyPros list counts how many have moved toward this page or away from it.
 

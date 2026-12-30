@@ -259,7 +259,7 @@ const taken=id=>id[0]!=='f'&&(TRADE.a.includes(id)||TRADE.b.includes(id));
 function search(q){
   q=norm(q); q=SAME[q]||q; if(!q) return [];
   const terms=q.replace(/\bfirst\b/g,'1st').replace(/\bsecond\b/g,'2nd').replace(/\bthird\b/g,'3rd').replace(/\bfourth\b/g,'4th').replace(/\bpicks\b/g,'pick').split(' ');
-  const hits=Object.values(ASSETS).filter(a=>!a.hide && !taken(a.id) && terms.every(t=>hay(a).includes(t)));
+  const hits=Object.values(ASSETS).filter(a=>!a.hide && !taken(a.id) && !(a.kind==='pick'&&noPicks()) && terms.every(t=>hay(a).includes(t)));
   hits.sort((x,y)=>(norm(x.name).startsWith(q)?0:1)-(norm(y.name).startsWith(q)?0:1) || y.v-x.v);
   // "2028 1st" doesn't say which 1st, so offer the middle one first, not the dearest
   const h=hits[0];
@@ -305,7 +305,7 @@ function evenUps(short, target){
   // players and picks that make it a fair trade when added to the short side (counted as a package, like the totals).
   // With a league loaded, only what that team has. Otherwise mostly players and a couple of picks.
   const base=TRADE[short].map(id=>ASSETS[id].v), theirs=rosterFor(short);
-  const pool=theirs?left(short):Object.values(ASSETS).filter(a=>!a.hide&&!taken(a.id));
+  const pool=theirs?left(short):Object.values(ASSETS).filter(a=>!a.hide&&!taken(a.id)&&!(a.kind==='pick'&&noPicks()));
   const fits=pool.map(a=>({a, d:(pkg([...base,a.v])-target)/target})).filter(x=>Math.abs(x.d)<0.05).sort((x,y)=>Math.abs(x.d)-Math.abs(y.d));
   const players=fits.filter(x=>x.a.kind==='player').slice(0,4), picks=fits.filter(x=>x.a.kind==='pick').slice(0,2);
   return [...players,...picks].sort((x,y)=>Math.abs(x.d)-Math.abs(y.d));
@@ -419,7 +419,7 @@ function drawTrade(){
       const ev=evenUps(l, Math.max(A,B));
       const lab=document.getElementById('tevens-lab'), note=document.getElementById('tevens-note'), own=rosterFor(l);
       evBox.hidden=false; note.textContent='';
-      if(!ev.length) lab.textContent=own?`Nothing else ${l==='a'?'they have':'you have'} evens this out on its own.`:'No single player or pick evens this out.';
+      if(!ev.length) lab.textContent=own?`Nothing else ${l==='a'?'they have':'you have'} evens this out on its own.`:`No single player${noPicks()?'':' or pick'} evens this out.`;
       else {
         lab.textContent=`To even it up, add one of these to ${WHO[l].to}:`;
         note.textContent=`Extra pieces count for less than their full price, so it takes more than the ${fmt(gap)} gap.`;
@@ -485,6 +485,7 @@ document.querySelectorAll('#trade .side').forEach(sd=>{
       if(team){ const own=left(k).filter(a=>res.some(r=>r.id===a.id)||norm(q).split(' ').every(t=>hay(a).includes(t))), ids=new Set(own.map(a=>a.id)); res=[...own,...res.filter(a=>!ids.has(a.id))]; }
       const there=!res.length&&[...TRADE.a,...TRADE.b].map(id=>ASSETS[id]).find(a=>norm(q).split(' ').every(t=>hay(a).includes(t)));
       if(there) hd=`${there.name} is already in this trade.`;
+      else if(!res.length&&noPicks()&&/\d|\b(pick|first|second|third|fourth)/.test(norm(q))) hd="Redraft leagues don't have rookie picks.";
       else if(!res.length){ res=nearly(q); hd=res.length?'Did you mean':`No match. The list has the top ${Math.floor(PLAYERS.length/50)*50} or so players.`; }
       sel=res.length?0:-1;
     }
@@ -508,7 +509,7 @@ document.getElementById('tclear').addEventListener('click',()=>{ TRADE.a=[]; TRA
 document.getElementById('whose').addEventListener('click',e=>{
   const s=e.target.dataset.mine; if(!s) return;
   if(s==='b') [TRADE.a,TRADE.b]=[TRADE.b,TRADE.a];
-  speak(MINE); lgPartner(); drawTrade();
+  speak(MINE); lgNoPicks(); lgPartner(); drawTrade();
 });
 document.getElementById('tcopy').addEventListener('click',e=>{
   const b=e.currentTarget; navigator.clipboard && navigator.clipboard.writeText(location.href).then(()=>{ b.textContent='Link copied'; setTimeout(()=>b.textContent='Copy link to this trade',1500); });

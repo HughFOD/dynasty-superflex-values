@@ -198,8 +198,12 @@ const PRICES = __PRICES__, OLD_IDS = __OLD_IDS__, YEARS = __YEARS__, POW = __POW
 let PLAYERS = [], PICKMKT = {};   // for the scoring on show
 // a player: [Sleeper ID, name, position, birth date, age if that's unknown, team, injury, in the review, [points a game without catches, catches a game, games]]
 function usePrices(ppr,tep){
-  const f=PRICES.formats[`ppr${ppr}-tep${tep}`]; PICKMKT=f.picks;
-  PLAYERS=PRICES.players.map((p,i)=>({id:'s'+p[0], name:p[1], pos:p[2], age:ageOf(p), team:p[5], hurt:HURT[p[6]]||'', rated:p[7],
+  PICKMKT=PRICES.formats[`ppr${ppr}-tep${tep}`].picks; PLAYERS=pricedPlayers(ppr,tep);
+}
+// gone: out for longer than a week, so not in this season's lineup
+function pricedPlayers(ppr,tep){
+  const f=PRICES.formats[`ppr${ppr}-tep${tep}`];
+  return PRICES.players.map((p,i)=>({id:'s'+p[0], name:p[1], pos:p[2], age:ageOf(p), team:p[5], hurt:HURT[p[6]]||'', gone:['IR','PUP','DNR','Sus'].includes(p[6]), rated:p[7],
     ppg:p[8][0]+p[8][1]*(+ppr+(p[2]==='TE'?+tep:0)), games:p[8][2], v:f.o[i]}));
 }
 // "Out this week" is only true for about a week after the teams and injuries were checked
@@ -241,7 +245,11 @@ function pickAssets(){
       more:k?`FantasyPros: ${Math.round(100*v/top)}% of a 1.01. Past results: ${Math.round(DATA.teams[teams].index[k])}%.`:''});
   }
   // next year's picks are listed by slot, so its early, mid and late ones only show up in a loaded league
-  YEARS.forEach((yr,i)=>{ const m=PICKMKT[String(yr)]; if(!m) return;
+  return [...out,...futurePicks(shown.ppr,shown.tep)];
+}
+function futurePicks(ppr,tep){
+  const out=[], mkt=PRICES.formats[`ppr${ppr}-tep${tep}`].picks;
+  YEARS.forEach((yr,i)=>{ const m=mkt[String(yr)]; if(!m) return;
     for(let r=1;r<=4;r++) ['early','mid','late'].forEach((nm,j)=>out.push({id:'f'+yr+'-'+r+nm[0], kind:'pick', hide:!i, name:`${yr} ${nm} ${ROUND_NAME[r-1]}`, meta:'Round '+r, more:'Slot not known yet', pos:null, v:m[r][j], round:r, year:yr}));
   });
   return out;

@@ -249,8 +249,11 @@ table.tried th{padding-bottom:4px}table.tried td{border-top:0;padding-top:0}
 .mine .row button{background:var(--ink);color:var(--page);border-radius:14px;min-height:48px}
 .mine .note{margin:0}#lg-say{margin:12px 0 0;font-weight:600}
 #lg-pick{display:grid;gap:8px;margin:14px 0 0}#lg-pick p{margin:0;font-weight:700}#lg-pick button{border-radius:14px;min-height:52px;text-align:left}#lg-pick button{padding:9px 18px;line-height:1.35;overflow-wrap:anywhere}#lg-pick small{display:block;font-weight:400;font-size:.94rem;color:var(--muted)}
+#lg-pick p.note{font-weight:400;margin:-4px 0 4px;text-align:left}#lg-pick p.which{text-align:left}#lg-pick button{display:flex;align-items:center;justify-content:space-between;gap:14px}#lg-pick button>span{min-width:0}
+#lg-pick .rk{flex:none;text-align:right;font-size:1.35rem;font-weight:800;letter-spacing:-.02em;line-height:1.1}#lg-pick .rk small{font-size:.86rem;letter-spacing:0}
 #lg-on{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:var(--soft);border-radius:16px;padding:8px 8px 8px 18px}
 #lg-on p{margin:0;line-height:1.35;overflow-wrap:anywhere}#lg-on span{color:var(--muted);font-size:.94rem;display:block}#lg-on button{background:none;font-size:.92rem;flex:none;padding:0 12px;text-decoration:underline;text-underline-offset:4px}
+#lg-on .acts{flex:none;display:flex}#lg-on #lg-all[hidden]{display:none}#lg-swap #lg-pick{margin:10px 0 0}
 #lg-warn{margin-top:10px}
 .from select{font:700 1rem var(--font);color:var(--ink);background:var(--page);border:1px solid var(--edge);border-radius:12px;min-height:44px;padding:0 10px;flex:1;min-width:0;width:100%;text-overflow:ellipsis}
 .from option{color:var(--ink);background:var(--page)}
@@ -258,7 +261,7 @@ table.tried th{padding-bottom:4px}table.tried td{border-top:0;padding-top:0}
 #lg-table td:first-child{white-space:normal;min-width:120px}#lg-table td button{font:700 1rem/1.3 var(--font);color:var(--ink);background:none;border:0;padding:8px 0;min-height:44px;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--pale);text-underline-offset:4px;overflow-wrap:anywhere}
 #lg-table td{vertical-align:middle;padding-top:4px;padding-bottom:4px;color:var(--ink)}#lg-table tr.me td{background:var(--soft)}#lg-table tr.me td:first-child{font-weight:700;padding-left:8px}
 #lg-table td.top{font-weight:800}#lg-table td.low{color:var(--muted)}
-@media (max-width:640px){.from{font-size:.86rem;gap:6px}.from>span{display:none}.from select{font-size:1rem;padding:0 6px}#lg-table table{font-size:.9rem}#lg-table td,#lg-table th{padding-right:9px}#lg-table td:first-child{min-width:104px}}
+@media (max-width:640px){#lg-on .acts{flex-direction:column;align-items:flex-end}.from{font-size:.86rem;gap:6px}.from>span{display:none}.from select{font-size:1rem;padding:0 6px}#lg-table table{font-size:.9rem}#lg-table td,#lg-table th{padding-right:9px}#lg-table td:first-child{min-width:104px}}
 
 /* the beam: every piece is a ball on a seesaw that pivots on a football */
 .how{color:var(--muted);text-align:center;font-size:1rem;line-height:1.4;margin:0 auto;max-width:60ch;text-wrap:balance}

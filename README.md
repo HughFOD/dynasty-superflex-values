@@ -145,7 +145,7 @@ The final check ([`backtest/final_check.py`](backtest/final_check.py)) was writt
 |---|---|---|
 | **This project** | 38 | 27 |
 | KeepTradeCut, squared (how the calculator used it before) | 51 | 29 |
-| DynastyProcess | 55 | 32 |
+| DynastyProcess | 54 | 32 |
 
 It won in each of the three. Those are few, though, and the other two are today's prices.
 

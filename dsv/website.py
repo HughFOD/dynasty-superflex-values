@@ -758,7 +758,7 @@ def build(theme: str = None) -> str:
          f"KeepTradeCut missed by {F('mae_ktc')} when its prices are read the way this calculator reads prices, where 5,000 stands for a quarter of 10,000. "
          f"An earlier version of this page took its prices at face value, where it misses by {F('mae_ktc_plain')}, and called it too flat. That wasn't a fair reading."),
         ("A price scale built from past seasons", "Worked",
-         f"On seasons it had never been tested on, it missed by less than KeepTradeCut's scale and DynastyProcess's values."),
+         f"On seasons that weren't used to build it, it missed by less than KeepTradeCut's scale and DynastyProcess's values."),
         ("Our own pick prices in the calculator", "Better, not settled",
          f"The calculator used to price picks by where FantasyPros ranks them. Over the 2012-2023 drafts that undersold second-rounders: they brought {rd('real')} points above a free player "
          f"over three seasons, and players at the same price brought {rd('fantasypros')}. Our own prices came to {rd('ours')}. Pick by pick, though, these two and KeepTradeCut all miss by about {pp["level"]["ours"]["miss"]:.0f} points, "
@@ -802,8 +802,8 @@ def build(theme: str = None) -> str:
         ("This page's scale", "ours"), ("KeepTradeCut's scale", "ktc"), ("DynastyProcess's values", "dynastyprocess")))
     pk = lambda who: " and ".join(f'{c["miss"][who]:.1f}' for c in fc["picks"].values())
     scale_test = f"""<section id="scale-test" class="plain"><h2>Did the price scale hold up?</h2>
-<p class="why">A price scale says how much more the best player is worth than the 24th or the 100th. On seasons it had never been tested on, this page's scale missed by less than KeepTradeCut's and DynastyProcess's.</p>
-<div class="read"><p>These seasons were set aside until every choice was made, and the check was written down first and run once. The scale was built only from results up to 2023. Then it was checked on players ranked after the 2023, 2024 and 2025 seasons, over the seasons since, with 2026 nearly finished.
+<p class="why">A price scale says how much more the best player is worth than the 24th or the 100th. On seasons that weren't used to build it, this page's scale missed by less than KeepTradeCut's and DynastyProcess's.</p>
+<div class="read"><p>These seasons were set aside until every choice was made, and the check was written down first. The scale was built only from results up to 2023. Then it was checked on players ranked after the 2023, 2024 and 2025 seasons, over the seasons since, with 2026 nearly finished.
 The numbers are the average miss in points above a free player, so lower is better. All three are put on the same total first, so only their shape is compared. KeepTradeCut's prices are squared, as explained above.</p>
 <p>One correction. The first version of this scale, live from 30 December 2026, had a mistake: when it ranked a player's season, it could see that same player's other seasons, which gave away part of his future. That made the very best players look too far ahead of everyone else. It's fixed here, and this check was run again after the fix.</p></div>
 <div class="scroll"><table style="max-width:680px"><thead><tr><th>Scale</th><th class="n">Top 24 players</th><th class="n">Top 150</th></tr></thead><tbody>{scale_rows}</tbody></table></div>

@@ -312,6 +312,11 @@ linear-gradient(var(--ink),var(--ink)) center/2.5px 16px no-repeat}
 details[open]>summary::after{background-size:16px 2.5px,0 0}
 summary:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}.sec>summary:hover{text-decoration:none}
 details>div:last-child{padding-bottom:22px}
+/* a quieter fold for small print: a short line with a small plus beside it, no rules */
+details.tap{border:0;max-width:68ch}.tap>summary{display:inline-flex;justify-content:flex-start;gap:9px;min-height:44px;padding:0;font-size:.94rem;font-weight:500;letter-spacing:0;color:var(--muted)}
+.tap>summary::after{width:11px;height:11px;background-size:11px 2px,2px 11px}.tap[open]>summary::after{background-size:11px 2px,0 0}.tap>summary:hover{color:var(--ink)}
+.tap>div:last-child{padding:0 0 12px}.tap p:last-child{margin:0}
+.under{margin:14px 0 0}
 
 footer{margin:0 0 56px;padding:28px 0 0;border-top:2px solid var(--ink);color:var(--muted);font-size:.92rem}footer p{max-width:80ch}
 /* small screens: the section menu sits in the bar, and the verdict hangs under it once it scrolls out of sight */
@@ -347,6 +352,7 @@ td,th{padding-right:12px}.swipe{display:block}.legend.small{display:flex}
 #picktable tr td{display:block;border:0;padding:0;text-align:left}
 #picktable td.pk{font-size:1.2rem}#picktable td.n{font-weight:700}#picktable td[data-u]::after{content:" " attr(data-u);font-weight:400;font-size:.8rem;color:var(--muted)}
 #picktable td:nth-child(n+5){grid-column:1/-1;padding:0}.posbar{width:100%}
+#picktable:not(.all) tbody tr:nth-child(n+4){display:none}
 #finish th{min-width:84px}#finish th:first-child{min-width:48px}
 table.tried,table.tried tbody,table.tried tr,table.tried th,table.tried td{display:block;width:100%}
 table.tried th{padding-bottom:4px}table.tried td{border-top:0;padding-top:0}
@@ -471,7 +477,7 @@ function drawTable(){
 }
 function showAll(){
   const all=document.getElementById('picktable').classList.contains('all'), b=document.getElementById('showall');
-  b.textContent=all?'Show the first round only':`Show all ${DATA.teams[teams].labels.length} picks`; b.setAttribute('aria-expanded',all);
+  b.textContent=all?'Show fewer picks':`Show all ${DATA.teams[teams].labels.length} picks`; b.setAttribute('aria-expanded',all);
 }
 document.getElementById('showall')?.addEventListener('click',()=>{ document.getElementById('picktable').classList.toggle('all'); showAll(); });
 function drawHits(){
@@ -826,16 +832,16 @@ The numbers are the average miss in points above a free player, so lower is bett
 <label><span class="two">Tight end bonus<br>(TE premium)</span><select id="set-tep">{options([(f"{x:g}", f"+{x:g}" if x else "None") for x in settings.TE_BONUS_OPTIONS], f"{tep0:g}")}</select></label>
 </div><p class="fail" role="alert" hidden>That scoring didn't load. Check your connection and try again.</p>
 """
-    footer = f"""<footer><p>Stats, draft picks and birthdates come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a>
+    footer = f"""<footer><details class="tap"><summary>Where the data comes from</summary><div><p>Stats, draft picks and birthdates come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a>
 ({cnt['player_seasons']:,} QB/RB/WR/TE seasons, {cnt['drafted']:,} drafted players 2010-2026). Rookie draft ADP comes from
 <a href="https://api.myfantasyleague.com/2024/export?TYPE=adp&amp;IS_KEEPER=R&amp;JSON=1">MyFantasyLeague</a>. Player ID links and
 DynastyProcess's pick chart come from <a href="https://github.com/dynastyprocess/data">DynastyProcess</a>. KeepTradeCut's values
-are only shown for comparison. They were copied by hand from <a href="https://keeptradecut.com/dynasty-rankings">keeptradecut.com</a> on 30 November 2026.</p>
+are only shown for comparison. They were copied by hand from <a href="https://keeptradecut.com/dynasty-rankings">keeptradecut.com</a> on 30 November 2026.</p></div></details>
 <p>The code, the data and the full write-up are <a href="{REPO}">on GitHub</a>. More of my projects are at <a href="https://hughod.com/">hughod.com</a>.</p></footer>
 """
 
-    main = f"""{header}<div class="intro"><p>This is about dynasty fantasy football, where you keep your players for years and can trade future draft picks as well as players. This page checks if a trade is fair. <a href="https://hughod.com/notes/dynasty.html">What is this?</a></p>
-<p class="muted">Superflex means you can start two quarterbacks, so they're worth more here.</p></div>
+    main = f"""{header}<div class="intro"><p>This is about dynasty fantasy football, where you keep players for years and can trade future draft picks. This page checks if a trade is fair. <a href="https://hughod.com/notes/dynasty.html">What is this?</a></p>
+<p class="muted">In superflex you can start two quarterbacks, so they're worth more.</p></div>
 {bar}<nav class="jump" aria-label="Sections">{link(main_nav)}</nav>
 {menu([("#trade", "Trade")] + main_nav)}
 <button type="button" id="mini" hidden></button></div>
@@ -844,18 +850,14 @@ are only shown for comparison. They were copied by hand from <a href="https://ke
 <section id="picks">
 <div class="read">
 <h2>What each rookie pick is worth</h2>
-<p class="why">Going by what the players taken there scored, a 2.01 is worth {F('v201')}% of a 1.01 and a 3.01 is worth {F('v301')}%.</p>
-<p>The 1.01 is the best pick in the draft, so every other pick is shown as a percentage of it. The pink line
-is this project's value, built from what the players taken at each pick went on to score. The shaded band is the likely range. It's wide because it rests on only 14 drafts, and one or two stars can move a pick a lot.</p>
-<p class="note">For the band, the 14 drafts were drawn again at random 200 times. The band covers the middle 80% of the results. It can't cover the game itself changing.
-The calculator prices picks from the same drafts, but over six seasons instead of a whole career, so the two can differ a little. Hover, tap or use the arrow keys for any pick.</p>
+<p class="why">Each year, dynasty leagues draft the new NFL players (rookies). The 1.01 (round 1, pick 1) is worth the most, so every other pick is shown as a percentage of it. Going by what the players taken there scored, a 2.01 is worth {F('v201')}% and a 3.01 is worth {F('v301')}%.</p>
 </div>
 <div class="switch inline" id="mode" role="group" aria-label="Whose point of view"><span>View as</span>
 <button type="button" data-mode="index" aria-pressed="true">Whole career</button>
 <button type="button" data-mode="index_now" aria-pressed="false">Contender</button>
 <button type="button" data-mode="index_later" aria-pressed="false">Rebuilder</button></div>
 <div class="read">
-<p class="modetip note" data-mode="index">Every season of the player's career counts, later ones a bit less. This is the default.</p>
+<p class="modetip note" data-mode="index">Every season of the player's career counts, later ones a bit less.</p>
 <p class="modetip note" data-mode="index_now" hidden><b>Contender:</b> only the rookie's first two seasons count, since that's
 the window you're trying to win in. Rookies rarely help straight away outside the top few picks, so mid and late picks are
 worth more to you as trade chips for proven players than as picks.</p>
@@ -864,14 +866,17 @@ grown into their roles. Value falls off more gently, so a pile of second and thi
 </div>
 <figure><svg id="pickchart" class="chart" viewBox="0 0 720 360" role="img" aria-label="Rookie pick value by pick as a share of a 1.01, with the likely range"></svg><div class="tip" aria-live="polite"></div>
 <div class="legend small"><span><i style="border-color:var(--accent)"></i>Pick value</span><span><i style="border-color:var(--accent);border-width:12px;opacity:.2"></i>Likely range</span></div></figure>
+<p class="note under">The shaded band is the likely range. It's wide because it rests on only 14 drafts. Tap or hover for any pick.</p>
+<details class="tap"><summary>How the range is worked out</summary><div><p class="note">The line is built from what the players taken at each pick went on to score. For the band, the 14 drafts were drawn again at random 200 times, and it covers the middle 80% of the results. One or two stars can move a pick a lot, and the band can't cover the game itself changing. You can also step through the chart with the arrow keys.</p></div></details>
 <h3 style="margin:38px 0 0">The same values as trades</h3>
-<p class="note" style="margin:4px 0 0">Each seesaw is roughly an even swap on past results. Points add up here, the same way the calculator adds up its prices. The calculator can land a pick or two away, because it counts six seasons, not whole careers.</p>
+<p class="note" style="margin:4px 0 0">Each seesaw is roughly an even swap on past results.</p>
 <div class="eq" id="eq"></div>
+<details class="tap"><summary>Why the calculator can differ a little</summary><div><p class="note">Both use the same drafts, and both add up points. But the calculator counts a rookie's first six seasons and this counts whole careers, so it can land a pick or two away.</p></div></details>
 <h3 style="margin:44px 0 6px">Every pick</h3>
-<p class="note"><b>Points</b> are the average per season in years 1 to 3, busts included. <b>Starter season</b> is the chance of at least one
-season good enough to start in those years. The bar shows which positions usually go there. Best and worst are from the 2010-2023 drafts (rebuilt to 2019, real from 2020).</p>
+<p class="note"><b>Points</b> are the average per season in years 1 to 3. <b>Starter season</b> is the chance of at least one season good enough to start in those years.</p>
 <div class="picks"><table id="picktable"><thead><tr><th>Pick</th><th>% of a 1.01</th><th>Points a season</th><th>Starter season</th><th>Usually</th><th>Best and worst taken here</th></tr></thead><tbody></tbody></table></div>
 <button type="button" class="showall" id="showall" aria-controls="picktable" aria-expanded="false"></button>
+<details class="tap"><summary>More about this table</summary><div><p class="note">The averages include players who never made it. The bar shows which positions usually go at that pick. Best and worst are from the 2010-2023 drafts. The draft order before 2020 is rebuilt, because there are too few real rookie drafts from then. From 2020 it's real.</p></div></details>
 <div class="more">
 <details><summary>The first pick of each round, and how sure it is</summary><div>
 <div class="vs">

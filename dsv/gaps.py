@@ -26,10 +26,11 @@ def html() -> str:
 <section id="gaps">
 <div class="read"><h2>Where this page differs most from KeepTradeCut</h2>
 <p class="why">KeepTradeCut's prices come from fantasy managers voting. These are players it ranks very differently from this page. Either could be wrong, so check a player's news before you trade.</p>
-<p class="note">The first number is his place among all players here, with full PPR and +0.5 for tight ends. The second is his place on <a href="https://keeptradecut.com/dynasty-rankings">KeepTradeCut's</a> superflex list on {trade.day(KTC_DATE)}, so news since then can explain part of a gap.
-<span id="gap-same"></span></p></div>
+<p class="note">The big number is his place here. The small one is his place on <a href="https://keeptradecut.com/dynasty-rankings">KeepTradeCut's</a> list on {trade.day(KTC_DATE)}.</p></div>
 <div class="gaps" id="gap-lists"><div><h3>Higher here</h3><ul id="gap-up"></ul></div><div><h3>Lower here</h3><ul id="gap-down"></ul></div></div>
 <button type="button" class="showall" id="gap-all" aria-controls="gap-lists" aria-expanded="false">Show more players</button>
+<details class="tap"><summary>How to read this comparison</summary><div><p class="note">Places are among all players, on superflex lists. Ours use full PPR and +0.5 for tight ends. News since {trade.day(KTC_DATE)} can explain part of a gap.
+<span id="gap-same"></span></p></div></details>
 <div class="more">{moves}</div>
 </section>"""
 

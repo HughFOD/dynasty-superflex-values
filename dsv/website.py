@@ -750,6 +750,7 @@ def build(theme: str = None) -> str:
 
     pp = json.loads((ROOT / "backtest" / "pick_prices.json").read_text())
     rd = lambda who: round(pp["level"]["rounds"][who][1])
+    po = json.loads((ROOT / "backtest" / "player_order.json").read_text())
     tried = [
         ("Pick values built from actual results", "Worked",
          f"Off by {F('mae_ours')} points above replacement (over three seasons) per pick, on average, against what the 2020-2023 picks returned, against "
@@ -763,6 +764,14 @@ def build(theme: str = None) -> str:
          f"The calculator used to price picks by where FantasyPros ranks them. Over the 2012-2023 drafts that undersold second-rounders: they brought {rd('real')} points above a free player "
          f"over three seasons, and players at the same price brought {rd('fantasypros')}. Our own prices came to {rd('ours')}. Pick by pick, though, these two and KeepTradeCut all miss by about {pp["level"]["ours"]["miss"]:.0f} points, "
          "because a single pick is mostly luck. These drafts also helped build our prices, so it isn't a fresh test."),
+        ("Our own order for players", "Tied below 150th, worse at the top",
+         f"We ranked players by age, position, draft pick, usage and efficiency, and compared that with FantasyPros's list from each January from 2020 to 2026. "
+         f"Outside FantasyPros's first 150, our next 120 went on to bring {po['lower']['points']['ours']['all']:.1f} points each above a free player, and FantasyPros's brought {po['lower']['points']['fantasypros']['all']:.1f}. That's a tie, so we use our own there. "
+         f"In the first 150 our numbers alone missed by {po['upper']['1']['miss']:.0f} points a player and FantasyPros by {po['upper']['0']['miss']:.0f}. Counting ours for a quarter brought it to {po['upper']['0.25']['miss']:.0f}, a small gain. "
+         "These seasons also helped set the details, so it isn't a fresh test. On this page that quarter is mixed with the AI review, and that exact mix can't be tested."),
+        ("Charging extra for a pile of players", "Not clear enough",
+         f"We replayed {po['piles']['trades']:,} made-up trades of a star for one to six lesser players at the same total price. When lineups went by last year's points, the side with four or more extra players did worse. "
+         "When every lineup was the best possible, it didn't. Real managers are somewhere between, so the calculator adds no extra charge."),
         ("A minimum value for late picks", "Dropped",
          "The old curve levelled off, which made late picks look better than they were. The new one keeps falling. It fitted the older drafts better, and then the 2024 and 2025 drafts too."),
         ("Real rookie drafts from before 2020", "Didn't help",
@@ -1014,7 +1023,7 @@ and KeepTradeCut {F('r1_ktc')}. The first round did {F('r1_gap')}% better than e
 replacement as rookies, against {F('early_r1_exp')} for 2010-2019 first-rounders.</p>
 </div>
 <h3 style="margin:40px 0 10px">What worked and what didn't</h3>
-<div class="scroll"><table class="tried">{tried_rows}</table></div>
+<div class="scroll" id="tried"><table class="tried">{tried_rows}</table></div>
 <div class="more"><details><summary>How the older classes' rookie drafts were rebuilt</summary><div class="read">
 <p class="note">There's no usable rookie ADP before 2020, so each class was
 ranked by what earlier players with the same position, NFL draft pick and age went on to be worth in this format. The ranking

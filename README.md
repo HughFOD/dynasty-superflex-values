@@ -18,7 +18,8 @@ The project answers three questions for one league format:
 
 The page opens with a trade calculator. Put players and rookie picks on each side and it shows which side gets more, on a 0-10,000 scale. When a trade is uneven it lists players and picks that would even it.
 
-- **Players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Between reviews each player's price moves by about the same percentage as FantasyPros's superflex ranks (collected by DynastyProcess every Friday) have moved him. If FantasyPros comes toward this page's price, it waits until they meet. Each place on the list has a price from the price scale below. Players without a team that the review never looked at one by one are priced by hand, with the reasons, in [`data/review/set_by_hand.csv`](data/review/set_by_hand.csv).
+- **The first 150 players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Our own forecast ([`dsv/forecast.py`](dsv/forecast.py)) counts for a quarter of their order. Between reviews each player's price moves by about the same percentage as FantasyPros's superflex ranks (collected by DynastyProcess every Friday) have moved him. If FantasyPros comes toward this page's price, it waits until they meet. Each place on the list has a price from the price scale below.
+- **Everyone below that** is ordered by our own forecast alone, made when `run.py` runs: age, position, draft pick, and the last three seasons' games, usage and efficiency, compared with what similar players since 2012 went on to score. FantasyPros's list still decides who is included, and gives the place of the few players the forecast can't match. News such as a new starting job only reaches these players through their stats. Players without a team are priced by hand, with the reasons, in [`data/review/set_by_hand.csv`](data/review/set_by_hand.csv).
 - **Picks** have our own prices since 26 December 2026: what the rookies taken at each pick in the 2010-2023 drafts brought over their first six seasons, on the same scale as the players ([`dsv/picks.py`](dsv/picks.py), `ahead`). Seasons not played yet are projected. The 15th rookie costs the same in any league size, like a player. A pick a year later is worth 85% of the points, the same rate as for players' later seasons, so about 8% less in price. They assume a normal class. The pick values below come from the same drafts but count a whole career, so they differ a little. [How they tested](#pick-prices-against-players).
 - **Packages:** a side counts as the square root of the sum of squared values, so several average players don't add up to a star. A price is the square root of the points it stands for, so this is the same as adding up points.
 - **Price scale** ([`dsv/scale.py`](dsv/scale.py)): our own since 26 December 2026. After each season from 2011 to 2019, every player is ranked by what similar players had gone on to score, never using that season itself. What the player at each place really scored over his next six seasons is averaged, a smooth curve goes through it, and the first place is set to 10,000. Before that date the scale was the price KeepTradeCut's list had at each place. It's kept only to read old saved prices and to judge `output/calls.json` on the scale it was written in.
@@ -180,11 +181,27 @@ KeepTradeCut's pick prices, scored on the same 2020-2023 classes and scaled to t
 
 Counting recent drafts more was tried too (`RECENCY` in `settings.py`). It made the player-by-player test slightly worse, so every draft counts the same.
 
+### Our own player order
+
+[`backtest/player_order.py`](backtest/player_order.py) compares our forecast with FantasyPros's superflex list from each January from 2020 to 2026, on what players have done since. Points are above a free player. The forecast only learns from seasons finished by each date.
+
+| | Ours | FantasyPros |
+|---|---:|---:|
+| Outside FantasyPros's first 150: points per player, first 50 | 12.2 | 12.7 |
+| Next 70 | 5.4 | 5.1 |
+| All 120 | 8.3 | 8.2 |
+
+That's a tie (the difference is 0.0, give or take 0.7), so our own order costs nothing there. In the first 150 our forecast alone is worse: prices miss by 117 points a player, against 110 for FantasyPros's order. Counting ours for a quarter gives 109, an improvement of 0.9, give or take 0.4. The page mixes that quarter with the AI review, which can't be tested on past seasons.
+
+The first five Januaries were used to make choices and the last two were checked afterwards. The shares in `CAME_TRUE` use all seven, though each January is judged with shares worked out from the others.
+
+The same script replays trades of a star for one to six lesser players at the same total price. With lineups set by last season's points, the side that got four or more players did worse. With the best possible lineups it didn't. That's too unclear to add a charge for roster spots.
+
 ## Run it yourself
 
 Needs Python 3.10+. In PyCharm, open each step file and click the green ▶ next to `if __name__ == "__main__":`.
 
-1. `step1_setup.py`: creates `.venv` and installs numpy, pandas and pytest
+1. `step1_setup.py`: creates `.venv` and installs numpy, pandas, scikit-learn and pytest
 2. `step2_run_analysis.py`: downloads the data (about 20 MB the first time) and writes `output/`
 3. `step3_run_tests.py`: the automatic checks, such as scoring following the rules and the test classes never feeding into the values
 4. `step4_build_website.py`: writes `docs/index.html`
@@ -197,6 +214,7 @@ To refresh the rookie ADP from MyFantasyLeague: `python -c "from dsv import data
 
 - `settings.py`: league settings
 - `dsv/data.py`: downloads and loads everything
+- `dsv/forecast.py`: our own forecast for each player, and how it's used in the order
 - `dsv/league.py`: scoring, lineups, replacement level
 - `dsv/ages.py`: age curves and sell-by ages
 - `dsv/qb.py`: the superflex QB bump

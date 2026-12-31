@@ -1,0 +1,96 @@
+{
+ "lower": {
+  "points": {
+   "fantasypros": {
+    "first_50": 12.7,
+    "next_70": 5.1,
+    "all": 8.2
+   },
+   "ours": {
+    "first_50": 12.2,
+    "next_70": 5.4,
+    "all": 8.3
+   }
+  },
+  "ours_minus_fantasypros": 0.0,
+  "give_or_take": 0.7,
+  "came_true": {
+   "old": 0.2,
+   "prime": 0.36,
+   "young": 0.49
+  }
+ },
+ "upper": {
+  "0": {
+   "miss": 110.2,
+   "against_none": 0.0,
+   "give_or_take": 0.0
+  },
+  "0.15": {
+   "miss": 109.7,
+   "against_none": -0.6,
+   "give_or_take": 0.3
+  },
+  "0.25": {
+   "miss": 109.3,
+   "against_none": -0.9,
+   "give_or_take": 0.4
+  },
+  "0.35": {
+   "miss": 109.5,
+   "against_none": -0.8,
+   "give_or_take": 0.5
+  },
+  "0.5": {
+   "miss": 110.2,
+   "against_none": 0.0,
+   "give_or_take": 0.7
+  },
+  "1": {
+   "miss": 116.7,
+   "against_none": 6.5,
+   "give_or_take": 1.8
+  }
+ },
+ "piles": {
+  "trades": 5239,
+  "by_size": {
+   "1": {
+    "pile_best": -27,
+    "pile_before": -21,
+    "star_best": 17,
+    "star_before": 28
+   },
+   "2": {
+    "pile_best": -7,
+    "pile_before": -30,
+    "star_best": -29,
+    "star_before": 13
+   },
+   "3": {
+    "pile_best": 5,
+    "pile_before": -16,
+    "star_best": -42,
+    "star_before": 25
+   },
+   "4": {
+    "pile_best": -21,
+    "pile_before": -55,
+    "star_best": -41,
+    "star_before": 27
+   },
+   "5": {
+    "pile_best": -15,
+    "pile_before": -59,
+    "star_best": -46,
+    "star_before": 36
+   },
+   "6": {
+    "pile_best": -19,
+    "pile_before": -70,
+    "star_best": -30,
+    "star_before": 46
+   }
+  }
+ }
+}

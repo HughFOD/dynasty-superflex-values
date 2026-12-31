@@ -157,7 +157,7 @@ def test_player_rows_never_peek_past_last_season():
 # ---- other scoring formats ----
 import json  # noqa: E402
 
-from dsv import formats, prices  # noqa: E402
+from dsv import forecast, formats, prices  # noqa: E402
 
 ALL_FORMATS = [(p, b) for p in settings.PPR_OPTIONS for b in settings.TE_BONUS_OPTIONS]
 
@@ -331,3 +331,34 @@ def test_example_trade_is_priced_in_every_format():
         for a in trade.EXAMPLE["a"] + trade.EXAMPLE["b"]:
             assert a[0] == "f" or f["o"][ids[a]] > 0
     assert trade.EXAMPLE["a"] and trade.EXAMPLE["b"]
+
+
+def test_example_trade_is_fair():
+    from dsv import trade
+    P = trade.prices()
+    ids, v = {f"s{p[0]}": i for i, p in enumerate(P["players"])}, P["formats"]["ppr1-tep0.5"]["o"]
+    a, b = v[ids[trade.EXAMPLE["a"][0]]], v[ids[trade.EXAMPLE["b"][0]]]
+    assert a > b    # the pick makes up the rest
+
+
+def test_order_keeps_the_review_on_top_and_uses_our_numbers_below():
+    n = 200
+    place = np.r_[np.arange(1, 151), np.full(50, np.nan)]
+    points = np.linspace(1, 60, n)          # our forecast likes the last ones best
+    points[-1] = np.nan                     # one player without a forecast
+    out = forecast.order(place, points, np.r_[place[:150], np.full(50, 151.0)], ["WR"] * n, np.full(n, 26.0), np.linspace(300, 1, n))
+    assert sorted(out) == list(range(1, n + 1))
+    assert out[:150].max() == 150
+    assert (np.diff(out[150:199]) < 0).all()
+
+
+def test_forecast_only_learns_from_finished_seasons():
+    rng, rows = np.random.default_rng(0), []
+    for t in range(2012, 2020):
+        rows.append(pd.DataFrame({**{c: rng.normal(size=60) for c in forecast.USES}, "t": t, "position": "WR",
+                                  **{f"f{k}": rng.uniform(0, 50, 60) for k in range(1, 7)}}))
+    r = pd.concat(rows, ignore_index=True)
+    later = r.copy()
+    for k in range(1, 7):                   # whatever happens after 2018 can't matter
+        later.loc[later["t"] + k > 2018, f"f{k}"] = 9999.0
+    assert np.allclose(forecast.forecast(r, 2018)["forecast"], forecast.forecast(later, 2018)["forecast"])

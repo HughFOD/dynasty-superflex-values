@@ -1,0 +1,1 @@
+FantasyPros's superflex dynasty ranks as they stood each January (February in 2020), collected by [DynastyProcess](https://github.com/dynastyprocess/data) and taken from the history of its `files/values-players.csv`. Used only by `backtest/player_order.py`, to test our own ranking against what was known at the time.

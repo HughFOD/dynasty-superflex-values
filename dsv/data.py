@@ -62,18 +62,23 @@ def fetch_mfl_adp(years=range(2020, 2026), top: int = 90) -> pd.DataFrame:
     return d
 
 
-def stats() -> pd.DataFrame:
-    """One row per player-season (regular season), QB/RB/WR/TE, with the raw counting stats."""
+def stats(extra: bool = False) -> pd.DataFrame:
+    """One row per player-season (regular season), QB/RB/WR/TE, with the raw counting stats. extra: also how much each player
+    was used and how efficient he was (epa, points added to his team's expected score), for dsv/forecast.py."""
     keep = ["player_id", "player_display_name", "position", "season", "games", "passing_yards",
             "passing_tds", "passing_interceptions", "passing_2pt_conversions", "rushing_yards", "rushing_tds",
             "rushing_2pt_conversions", "receptions", "receiving_yards", "receiving_tds",
             "receiving_2pt_conversions", "sack_fumbles_lost", "rushing_fumbles_lost", "receiving_fumbles_lost"]
+    if extra:
+        keep += ["targets", "carries", "attempts", "target_share", "passing_epa", "rushing_epa", "receiving_epa"]
     frames = []
     for y in range(settings.FIRST_SEASON, LAST_STATS + 1):
         s = pd.read_csv(RAW / f"stats_player_reg_{y}.csv", low_memory=False)
         s = s[s["position"].isin(POS) & s["player_id"].notna()]
         frames.append(s[keep])
     s = pd.concat(frames, ignore_index=True).fillna(0)
+    if extra:
+        s["epa"] = s.pop("passing_epa") + s.pop("rushing_epa") + s.pop("receiving_epa")
     return s.rename(columns={"player_display_name": "name"})
 
 

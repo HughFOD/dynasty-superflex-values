@@ -127,8 +127,8 @@ async function lgList(userId,late,stay){
   list.sort((a,b)=>score(a)-score(b));
   lgSay(''); const box=$('lg-pick'); box.innerHTML='<p class="which">Which league?</p>'; $(stay?'lg-swap':'lg-form').after(box); if(stay) $('lg-swap').appendChild(box); box.hidden=false;
   if(ranked.length){ const n=document.createElement('p'), red=ranked.some(l=>kind(l)==='Redraft'), dyn=ranked.some(l=>kind(l)!=='Redraft'); n.className='note';
-    n.textContent=[`${ranked.length>1?'Your strongest team comes first. ':''}The place is where your team stands in that league.`,
-      dyn?`${red?'Dynasty and keeper leagues go':'It goes'} by what each team's players and picks are worth.`:'',
+    n.textContent=[`The place is where your team stands in that league${ranked.length>1?', best first':''}.`,
+      dyn?`${red?'Dynasty and keeper leagues go':'It goes'} by what each team's players and picks are worth, which counts the years ahead and not just this season.`:'',
       red?`${dyn?'Redraft leagues go':'It goes'} by the points a game each team's best lineup has scored this season, without kickers, defenses or anyone on injured reserve.`:''].filter(Boolean).join(' ');
     box.appendChild(n); }
   $('lg-live').textContent='Which league?';

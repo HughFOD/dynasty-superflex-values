@@ -25,6 +25,8 @@ The page opens with a trade calculator. Put players and rookie picks on each sid
 
 **Your own league:** type a Sleeper username or league ID and the calculator lists each team's players and picks (players only for a redraft league). The visitor's browser reads it straight from Sleeper's public API ([`dsv/myleague.py`](dsv/myleague.py)); nothing is stored except the league's ID, on that device.
 
+**Ranking your leagues:** a username with more than one league gets a list with the league where their team places best first. Dynasty and keeper leagues go by the value of each team's players and picks. Redraft leagues go by the points a game each team's best lineup has scored this season, because next year doesn't count there. In four real redraft leagues on 31 December 2026 that order agreed with the points teams had actually scored better than dynasty prices did (rank correlation 0.76 on average, against 0.59). That's a small check, and both sides use the same season. Kickers, defenses and players on injured reserve are left out, and one-quarterback dynasty leagues are marked as a rough place.
+
 **Disagreements:** the page lists 16 players it ranks very differently from KeepTradeCut, by place because the two price scales differ, cited from a 30 November 2026 copy. KeepTradeCut forbids scraping and reusing its full list, so only those are stored. Separately, on 25 December 2026 the 29 biggest differences from FantasyPros were written to `output/calls.json`, which isn't edited, and each new FantasyPros list counts how many have moved toward this page or away from it.
 
 A trade is saved in the page link, with players by Sleeper ID. The code is in [`dsv/trade.py`](dsv/trade.py) and [`dsv/prices.py`](dsv/prices.py).

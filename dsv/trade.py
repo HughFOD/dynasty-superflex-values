@@ -212,8 +212,12 @@ const PRICES = __PRICES__, OLD_IDS = __OLD_IDS__, YEARS = __YEARS__, POW = __POW
 let PLAYERS = [], ROOKIES = [];   // for the scoring on show. ROOKIES: what the 1st, 2nd, 3rd ... rookie of a draft costs
 // a player: [Sleeper ID, name, position, birth date, age if that's unknown, team, injury, in the review, [points a game without catches, catches a game, games]]
 function usePrices(ppr,tep){
-  const f=PRICES.formats[`ppr${ppr}-tep${tep}`]; ROOKIES=f.picks;
-  PLAYERS=PRICES.players.map((p,i)=>({id:'s'+p[0], name:p[1], pos:p[2], age:ageOf(p), team:p[5], hurt:HURT[p[6]]||'', rated:p[7],
+  ROOKIES=PRICES.formats[`ppr${ppr}-tep${tep}`].picks; PLAYERS=pricedPlayers(ppr,tep);
+}
+// gone: out for longer than a week, so not in this season's lineup
+function pricedPlayers(ppr,tep){
+  const f=PRICES.formats[`ppr${ppr}-tep${tep}`];
+  return PRICES.players.map((p,i)=>({id:'s'+p[0], name:p[1], pos:p[2], age:ageOf(p), team:p[5], hurt:HURT[p[6]]||'', gone:['IR','PUP','DNR','Sus'].includes(p[6]), rated:p[7],
     ppg:p[8][0]+p[8][1]*(+ppr+(p[2]==='TE'?+tep:0)), games:p[8][2], v:f.o[i]}));
 }
 // "Out this week" is only true for about a week after the teams and injuries were checked
@@ -249,17 +253,21 @@ function speak(who){
 }
 const ROUND_NAME = ['1st','2nd','3rd','4th'];
 function pickAssets(){
-  const out=[], pts=k=>ROOKIES[k]**2, cut=[0,1,2,3].map(j=>Math.round(teams*j/3));    // points go up with the square of the price
+  const out=[], pts=k=>ROOKIES[k]**2;    // points go up with the square of the price
   for(let r=1;r<=4;r++) for(let s=1;s<=teams;s++){
     const lab=r+'.'+String(s).padStart(2,'0'), k=(r-1)*teams+s-1;
     out.push({id:'p'+YEARS[0]+'-'+lab, kind:'pick', name:YEARS[0]+' '+lab, meta:'Round '+r, pos:null, v:ROOKIES[k], round:r, year:YEARS[0],
       more:k?`${Math.round(100*pts(k)/pts(0))}% of the points of a 1.01`:''});
   }
+  return [...out,...futurePicks(ROOKIES,teams)];
+}
+function futurePicks(rookies,size){
+  const out=[], pts=k=>rookies[k]**2, cut=[0,1,2,3].map(j=>Math.round(size*j/3));
   // an early, mid or late pick is the average of its third of the round, in points. Next year's picks are listed by slot,
   // so its early, mid and late ones only show up in a loaded league
   YEARS.forEach((yr,i)=>{
     for(let r=1;r<=4;r++) ['early','mid','late'].forEach((nm,j)=>{
-      let sum=0; for(let s=cut[j];s<cut[j+1];s++) sum+=pts((r-1)*teams+s);
+      let sum=0; for(let s=cut[j];s<cut[j+1];s++) sum+=pts((r-1)*size+s);
       const v=Math.round(Math.sqrt(sum/(cut[j+1]-cut[j])*LATER**i));
       out.push({id:'f'+yr+'-'+r+nm[0], kind:'pick', hide:!i, name:`${yr} ${nm} ${ROUND_NAME[r-1]}`, meta:'Round '+r, more:'Slot not known yet', pos:null, v, round:r, year:yr}); });
   });

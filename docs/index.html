@@ -251,7 +251,7 @@ table.tried th{padding-bottom:4px}table.tried td{border-top:0;padding-top:0}
 .mine .row button{background:var(--ink);color:var(--page);border-radius:14px;min-height:48px}
 .mine .note{margin:0}#lg-say{margin:12px 0 0;font-weight:600}
 #lg-pick{display:grid;gap:8px;margin:14px 0 0}#lg-pick p{margin:0;font-weight:700}#lg-pick button{border-radius:14px;min-height:52px;text-align:left}#lg-pick button{padding:9px 18px;line-height:1.35;overflow-wrap:anywhere}#lg-pick small{display:block;font-weight:400;font-size:.94rem;color:var(--muted)}
-#lg-pick p.note{font-weight:400;margin:-4px 0 4px;text-align:left}#lg-pick p.which{text-align:left}#lg-pick button{display:flex;align-items:center;justify-content:space-between;gap:14px}#lg-pick button>span{min-width:0}
+#lg-pick p.note{font-weight:400;margin:-4px 0 4px;text-align:left}#lg-pick button~p.note{margin:4px 0 0}#lg-pick p.which{text-align:left}#lg-pick button{display:flex;align-items:center;justify-content:space-between;gap:14px}#lg-pick button>span{min-width:0}
 #lg-pick .rk{flex:none;text-align:right;font-size:1.35rem;font-weight:800;letter-spacing:-.02em;line-height:1.1}#lg-pick .rk small{font-size:.86rem;letter-spacing:0}
 #lg-on{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:var(--soft);border-radius:16px;padding:8px 8px 8px 18px}
 #lg-on p{margin:0;line-height:1.35;overflow-wrap:anywhere}#lg-on span{color:var(--muted);font-size:.94rem;display:block}#lg-on button{background:none;font-size:.92rem;flex:none;padding:0 12px;text-decoration:underline;text-underline-offset:4px}
@@ -427,7 +427,7 @@ autocomplete="off" spellcheck="false" placeholder="Player or pick" aria-label="T
 <div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
 <div class="more" id="lg-more" hidden><details id="lg-table"><summary>How the teams in your league compare</summary><div>
 <p id="lg-tip"></p>
-<p class="note"><span id="lg-totnote"></span> The rest are places in your league, 1st being the best. Tap a team to trade with them.
+<p class="note"><span id="lg-totnote"></span> The rest are places in your league by price, 1st being the best. Tap a team to trade with them.
 <span id="lg-pknote">Next year's picks are guessed as early, mid or late from this season's record.</span></p>
 <div class="scroll"><table class="grid4"><thead><tr><th>Team</th><th>Total</th><th>QB</th><th>RB</th><th>WR</th><th>TE</th><th>Picks</th></tr></thead><tbody></tbody></table></div>
 </div></details></div>
@@ -1328,11 +1328,8 @@ async function lgList(userId,late,stay){
   const score=l=>{ const p=at.get(l); return p.place?(p.place-.5)/p.n:rank(l)>=10?3:2; }, ranked=list.filter(l=>at.get(l).place);
   list.sort((a,b)=>score(a)-score(b));
   lgSay(''); const box=$('lg-pick'); box.innerHTML='<p class="which">Which league?</p>'; $(stay?'lg-swap':'lg-form').after(box); if(stay) $('lg-swap').appendChild(box); box.hidden=false;
-  if(ranked.length){ const n=document.createElement('p'), red=ranked.some(l=>kind(l)==='Redraft'), dyn=ranked.some(l=>kind(l)!=='Redraft'); n.className='note';
-    n.textContent=[`The place is where your team stands in that league${ranked.length>1?', best first':''}.`,
-      dyn?`${red?'Dynasty and keeper leagues go':'It goes'} by what each team's players and picks are worth, which counts the years ahead and not just this season.`:'',
-      red?`${dyn?'Redraft leagues go':'It goes'} by the points a game each team's best lineup has scored this season, without kickers, defenses or anyone on injured reserve.`:''].filter(Boolean).join(' ');
-    box.appendChild(n); }
+  const note=t=>{ const n=document.createElement('p'); n.className='note'; n.textContent=t; box.appendChild(n); };
+  if(ranked.length) note(`The place is where your team stands in that league${ranked.length>1?', best first':''}.`);
   $('lg-live').textContent='Which league?';
   for(const l of list){ const b=document.createElement('button'), t=document.createElement('span'), s=document.createElement('small'), p=at.get(l); b.type='button'; t.textContent=l.name;
     s.textContent=[kind(l),`${l.total_rosters} teams`,stateText(lgState(l,now)),p.no].filter(Boolean).join(' \u00b7 '); t.appendChild(s); b.appendChild(t);
@@ -1341,6 +1338,9 @@ async function lgList(userId,late,stay){
       if(why){ const w=document.createElement('small'); w.textContent=why; t.appendChild(w); }
       const k=document.createElement('span'), of=document.createElement('small'); k.className='rk'; k.textContent=ord(p.place)+' '; of.textContent=`of ${p.n}`; k.appendChild(of); b.appendChild(k); }
     b.addEventListener('click',()=>{ const n=++lgAsk; lgSay('Loading\u2026'); lgLoad(l.league_id,userId,()=>n!==lgAsk).catch(()=>{ if(n===lgAsk) lgFail(); }); }); box.appendChild(b); }
+  const red=ranked.some(l=>kind(l)==='Redraft'), dyn=ranked.some(l=>kind(l)!=='Redraft');
+  if(ranked.length) note([dyn?`${red?'Dynasty and keeper places go':'Places go'} by what each team's players and picks are worth, which counts the years ahead and not just this season.`:'',
+    red?`${dyn?'Redraft places go':'Places go'} by the points a game each team's best lineup has scored this season, without kickers, defenses or anyone on injured reserve.`:''].filter(Boolean).join(' '));
   box.querySelector('button').focus();
 }
 let lgAsk=0;

@@ -2,13 +2,19 @@
 
 Every player has two prices for each scoring format, on the same scale:
 
-* ours: the AI review's order (data/review/<date>.csv). Between reviews a player's price moves by the same percentage as
-  the experts have moved him since, so news still gets in. If the experts move toward our price, ours waits for them.
+* ours: the AI review's order (data/review/2026-12-23.csv), as it stood on 25 December (2026-12-25_order.csv). From there a
+  player's price moves by the same percentage as the experts have moved him since, so news still gets in. If the experts move toward our price, ours waits for them.
 * experts: FantasyPros's superflex ranking, collected by DynastyProcess every Friday, adjusted for 6-point passing TDs
   and the tight end premium.
 
-Both orders use the same ladder of prices: the value KeepTradeCut's superflex list had at each place on 30 November
-2026. So the two prices only differ when the two lists disagree about a player's place.
+* picks: our own, from what the rookies taken at each pick went on to score (dsv/picks.py `ahead`), on the same scale.
+  Until 26 December 2026 they went by where FantasyPros ranked them.
+
+Both orders use the same ladder of prices, built from what players at each place have gone on to score (dsv/scale.py).
+So the two prices only differ when the two lists disagree about a player's place.
+
+Until 26 December 2026 the ladder was the value KeepTradeCut's superflex list had at each place. `old_ladder()` keeps it
+for two jobs only: reading prices saved before the change, and judging output/calls.json on the scale it was written in.
 
 `setup()` needs the full stats and is run by run.py. It writes output/price_inputs.json. `refresh()` only needs small
 free downloads, so it can run every day (refresh.py). It writes output/prices.json.
@@ -22,10 +28,12 @@ import numpy as np
 import pandas as pd
 
 import settings
-from . import data, formats, league
+from . import data, formats, league, scale
 
 REVIEW = data.ROOT / "data" / "review" / "2026-12-23.csv"
 REVIEW_EXPERTS = data.ROOT / "data" / "review" / "2026-12-23_experts.csv"   # the expert list in force that day
+ORDER = data.ROOT / "data" / "review" / "2026-12-25_order.csv"      # our order when the price scale became our own
+ORDER_EXPERTS = data.ROOT / "data" / "review" / "2026-12-25_experts.csv"   # and the expert list that day (Drew Allar from the list before: see believable)
 BY_HAND = data.ROOT / "data" / "review" / "set_by_hand.csv"   # players without a team, placed one by one
 INPUTS = data.ROOT / "output" / "price_inputs.json"
 PRICES = data.ROOT / "output" / "prices.json"
@@ -70,16 +78,16 @@ def setup():
     regular = last[last["games"] >= 8].groupby("position")
     average = (regular["receptions"].sum() / regular["games"].sum()).round(3).to_dict()
 
-    n = str(settings.DEFAULT_TEAMS)
-    base = json.loads((data.ROOT / "output" / "page_data.json").read_text())["teams"][n]["value"]
     fm = {}
     for f in FORMATS:
-        key, new = settings.format_key(*f), base
+        key, file = settings.format_key(*f), "summary.json"
         market = {"free": dict.fromkeys(POS, 0.0), "share": dict.fromkeys(POS, 1.0)}
         if f != settings.DEFAULT_FORMAT:
-            new = json.loads((data.ROOT / "output" / "formats" / f"{key}.json").read_text())["page"]["teams"][n]["value"]
+            file = f"formats/{key}.json"
             market = formats.position_change(*formats.both(recent, f))
-        fm[key] = {"market": market, "picks": formats.pick_ratio(base, new)}
+        j = json.loads((data.ROOT / "output" / file).read_text())
+        j = j.get("summary", j)
+        fm[key] = {"market": market, "rookies": j["rookie_points"], "first": j["first_pick_points"]}
     INPUTS.write_text(json.dumps({"ratio": ratio, "overall": overall.round(2).tolist(), "average": average, "formats": fm,
                                   "catches": dict(zip(who, per_game.round(2).tolist()))}))
 
@@ -87,6 +95,11 @@ def setup():
 # ---- the daily part ----
 def ladder() -> np.ndarray:
     """The price at each place on the list, highest first."""
+    return scale.rungs()[:len(old_ladder())]
+
+
+def old_ladder() -> np.ndarray:
+    """The ladder used until 26 December 2026. Not used for any price on the page."""
     with REVIEW.open() as f:
         v = np.sort([float(r["value"]) for r in csv.DictReader(f)])[::-1]
     return v[v > 0]
@@ -97,6 +110,15 @@ def price_at(place, rungs: np.ndarray) -> np.ndarray:
     place, n = np.asarray(place, float), len(rungs)
     drop = np.log(rungs[-21] / rungs[-1]) / 20
     return np.where(place <= n, np.interp(place, np.arange(1, n + 1), rungs), rungs[-1] * np.exp(-drop * np.maximum(place - n, 0)))
+
+
+def rescale(old: np.ndarray) -> np.ndarray:
+    """Prices saved on the old ladder, as the same places cost on today's."""
+    old, was = np.asarray(old, float), old_ladder()
+    n = len(was)
+    drop = np.log(was[-21] / was[-1]) / 20
+    place = np.where(old >= was[-1], np.interp(-old, -was, np.arange(1, n + 1)), n + np.log(was[-1] / np.maximum(old, 1)) / drop)
+    return price_at(place, ladder())
 
 
 def experts(path) -> pd.DataFrame:
@@ -157,8 +179,7 @@ def pool(now: pd.DataFrame, then: pd.DataFrame, ids: dict, inp: dict, playing: s
     """Every priced player with his place on our list and the experts'. Players the review doesn't cover get the
     experts' place on both and don't move anyone else's price."""
     rungs = ladder()
-    o = pd.read_csv(REVIEW)
-    o = o[o["value"] > 0].reset_index(drop=True)
+    o = pd.read_csv(ORDER)
     o["k"] = o["name"].map(formats.norm).map(lambda n: formats.ALIAS.get(n, n))
     o = o.set_index("k")
     last = now["ecr_2qb"].max() + 50
@@ -166,7 +187,8 @@ def pool(now: pd.DataFrame, then: pd.DataFrame, ids: dict, inp: dict, playing: s
     e_then = o.index.to_series().map(then["ecr_2qb"]).fillna(last)
     places = lambda e: expert_places(e + np.arange(len(e)) * 1e-6, o["position"], inp, rungs)
     o["experts"], was = places(e_now), places(e_then)
-    o["ours"] = our_places(o["value"], pd.Series(price_at(was, rungs), index=o.index), steps(e_then, e_now, rungs))
+    review = pd.Series(price_at(o["place"], rungs), index=o.index)
+    o["ours"] = our_places(review, pd.Series(price_at(was, rungs), index=o.index), steps(e_then, e_now, rungs))
     o["rated"] = 1
 
     more = now[~now.index.isin(o.index) & (now["ecr_2qb"] <= EXTRA_TO)]
@@ -184,9 +206,9 @@ def pool(now: pd.DataFrame, then: pd.DataFrame, ids: dict, inp: dict, playing: s
 
 def set_by_hand(sleeper: dict) -> dict:
     """{Sleeper ID: price} for the players in set_by_hand.csv. The AI review never looked at them, only at where
-    FantasyPros had them. Nobody else's price moves. It stops applying once a player has a team."""
+    FantasyPros had them. The price is set directly, so a new price scale doesn't change it. Nobody else's price moves. It stops applying once a player has a team."""
     with BY_HAND.open() as f:
-        return {r["sleeper_id"]: float(price_at(float(r["place"]), ladder())) for r in csv.DictReader(f)
+        return {r["sleeper_id"]: float(r["price"]) for r in csv.DictReader(f)
                 if not sleeper.get(r["sleeper_id"], {}).get("team")}
 
 
@@ -204,31 +226,19 @@ def in_format(place: np.ndarray, rated: np.ndarray, per_game: np.ndarray, positi
     return price_at(spot, rungs), mine
 
 
-def picks_default(path, ranks: np.ndarray) -> dict:
-    """{year: {round: [early, mid, late]}} from the experts' rank for each pick, on the same ladder."""
-    d = pd.read_csv(path).set_index("player")["ecr_2qb"]
-    rungs, known = ladder(), np.sort(ranks)
-    n = len(known)
-    at = lambda e: float(np.interp(e, known, np.arange(1, n + 1), right=n + (e - known[-1]) * n / known[-1]))
-    price = lambda name: float(price_at(at(d[name]), rungs))
-    r = ["1st", "2nd", "3rd", "4th"]
-    y0, y1, y2 = map(str, settings.PICK_YEARS)
-    first = {str(i + 1): [price(f"{y0} {t} {r[i]}") for t in ("Early", "Mid", "Late")] for i in range(4)}
-    second = {k: [x * price(f"{y1} {r[int(k) - 1]}") / v[1] for x in v] for k, v in first.items()}
-    # the experts don't rank picks three years out: one more year costs what the last one did
-    step = price(f"{y1} 1st") / price(f"{y0} Mid 1st")
-    third = {k: [x * step for x in v] for k, v in second.items()}
-    return {y: {k: [round(x) for x in v] for k, v in t.items()} for y, t in ((y0, first), (y1, second), (y2, third))}
-
-
-def picks_in(fmt: tuple, base: dict, mine, inp: dict) -> dict:
-    if mine is None:
-        return base
-    rungs, ratio = ladder(), inp["formats"][settings.format_key(*fmt)]["picks"]
-    n = np.arange(1, len(rungs) + 1)
-    return {y: {r: [round(float(np.interp(formats.expected(np.interp(v, rungs[::-1], n[::-1])) * ratio[r][j], mine[::-1],
-                                         rungs[:len(mine)][::-1]))) for j, v in enumerate(t)] for r, t in rounds.items()}
-            for y, rounds in base.items()}
+def pick_prices(fmt: tuple, mine, inp: dict) -> list:
+    """What the 1st, 2nd, 3rd ... rookie of the next draft costs: the points he's expected to bring, on the scale the
+    players are priced on. A rookie costs the same in any league size, like a player. In other scoring he moves with what
+    that scoring does to rookies taken there, against the players around him."""
+    f = inp["formats"]
+    base = np.array(f[settings.format_key(*settings.DEFAULT_FORMAT)]["rookies"])
+    v = scale.TOP * np.sqrt(base / scale.points()[0])
+    if mine is not None:
+        rungs = ladder()
+        place = np.interp(-v, -rungs, np.arange(1, len(rungs) + 1))
+        change = np.array(f[settings.format_key(*fmt)]["rookies"]) / base
+        v = np.interp(formats.expected(place) * change, mine[::-1], rungs[:len(mine)][::-1])
+    return [round(float(x)) for x in np.minimum.accumulate(v)]
 
 
 def this_season(ids: dict) -> dict:
@@ -247,7 +257,6 @@ def download():
     """Today's small files. Raises if one is missing, so a bad day keeps yesterday's prices."""
     get = lambda url, name: data._get(url, FRESH / name, refresh=True)
     get(f"{data.DP}/values-players.csv", "experts.csv")
-    get(f"{data.DP}/values-picks.csv", "picks.csv")
     get(f"{data.DP}/db_playerids.csv", "ids.csv")
     get(f"{data.NFLVERSE}/stats_player/stats_player_reg_{SEASON}.csv", "season.csv")
     req = urllib.request.Request(SLEEPER, headers={"User-Agent": "dynasty-superflex-values"})
@@ -260,7 +269,7 @@ def refresh(today: str = None) -> dict:
     when the experts have published a new list."""
     today = today or dt.datetime.now(dt.timezone.utc).date().isoformat()
     inp = json.loads(INPUTS.read_text())
-    now, then = experts(FRESH / "experts.csv"), experts(REVIEW_EXPERTS)
+    now, then = experts(FRESH / "experts.csv"), experts(ORDER_EXPERTS)
     if len(now) < 350:
         raise ValueError(f"only {len(now)} players in the expert list")
     listed = str(now["scrape_date"].max())
@@ -288,7 +297,6 @@ def refresh(today: str = None) -> dict:
         rows.append([r.id, r.name, r.position, born or None, round(float(r.age), 1) if pd.notna(r.age) else None,
                      s.get("team") or "", s.get("injury_status") or "", int(r.rated), season.get(k, [0, 0, 0])])
 
-    base_picks = picks_default(FRESH / "picks.csv", now["ecr_2qb"].reindex(p.index[p["rated"] == 1]).dropna().to_numpy())
     rated, pos = (p["rated"] == 1).to_numpy(), p["position"].tolist()
     v = {}
     for f in FORMATS:
@@ -298,14 +306,14 @@ def refresh(today: str = None) -> dict:
             o[at] *= x / float(price_at(p["ours"].iloc[at], ladder()))
         e, _ = in_format(p["experts"].to_numpy(float), rated, per_game, pos, f, inp)
         v[settings.format_key(*f)] = {"o": [round(x) for x in o], "e": [round(x) for x in e],
-                                      "picks": picks_in(f, base_picks, mine, inp)}
-    out = {"checked": today, "listed": listed, "review": REVIEW.stem, "by_hand": list(by_hand), "players": rows, "formats": v}
+                                      "picks": pick_prices(f, mine, inp)}
+    out = {"scale": "own", "checked": today, "listed": listed, "review": REVIEW.stem, "by_hand": list(by_hand), "players": rows, "formats": v}
     main = v[settings.format_key(*settings.DEFAULT_FORMAT)]
     if PRICES.exists():
         check(out, json.loads(PRICES.read_text()), now, then)
     keep_history(listed, rows, main)
     out["before"] = week_before(listed)
-    out["calls"] = score_calls(listed, rows, main)
+    out["calls"] = score_calls(listed, rows, [round(x) for x in price_at(p["experts"].to_numpy(float), old_ladder())])
     PRICES.write_text(json.dumps(out, separators=(",", ":"), allow_nan=False))
     return out
 
@@ -319,7 +327,8 @@ def check(new: dict, old: dict, now: pd.DataFrame, then: pd.DataFrame):
         raise ValueError(f"{len(gone)} of the top 50 players are missing from the expert list")
     key = settings.format_key(*settings.DEFAULT_FORMAT)
     for k, who in (("o", "this page's"), ("e", "the experts'")):
-        was = {r[0]: x for r, x in zip(old["players"], old["formats"][key][k])}
+        before = old["formats"][key][k] if "scale" in old else rescale(old["formats"][key][k])
+        was = {r[0]: x for r, x in zip(old["players"], before)}
         pairs = [(x, was[r[0]]) for r, x in zip(new["players"], new["formats"][key][k]) if was.get(r[0], 0) >= CALL_MIN]
         far = sum(abs(x / y - 1) > 0.25 for x, y in pairs)
         if far > 0.1 * len(pairs):
@@ -331,11 +340,12 @@ def check(new: dict, old: dict, now: pd.DataFrame, then: pd.DataFrame):
 
 # ---- the record ----
 def keep_history(listed: str, rows: list, v: dict):
-    """One line per player for each expert list: date, Sleeper ID, our price, the experts' price."""
+    """One line per player for each expert list: date, Sleeper ID, our price, the experts' price, and which price scale
+    they're on (empty = the old one, see old_ladder)."""
     old = pd.read_csv(HISTORY, dtype={"id": str}) if HISTORY.exists() else pd.DataFrame(columns=["date", "id", "ours", "experts"])
     if listed in set(old["date"]):
         return
-    new = pd.DataFrame({"date": listed, "id": [r[0] for r in rows], "ours": v["o"], "experts": v["e"]})
+    new = pd.DataFrame({"date": listed, "id": [r[0] for r in rows], "ours": v["o"], "experts": v["e"], "scale": "own"})
     (pd.concat([old, new], ignore_index=True) if len(old) else new).to_csv(HISTORY, index=False)
 
 
@@ -346,19 +356,17 @@ def week_before(listed: str) -> dict:
     if not dates:
         return {}
     h = h[h["date"] == dates[-1]]
+    if "scale" not in h or h["scale"].isna().all():
+        h = h.assign(ours=rescale(h["ours"]).round(), experts=rescale(h["experts"]).round())
     return {"date": dates[-1], "prices": {a: [int(b), int(c)] for a, b, c in zip(h["id"], h["ours"], h["experts"])}}
 
 
-def score_calls(listed: str, rows: list, v: dict) -> dict:
-    """Every big disagreement, written down on the first day and never changed. Counted as the experts moving toward
-    us, away from us, or not much either way since then."""
-    if not CALLS.exists():
-        c = {r[0]: [a, b] for r, a, b in zip(rows, v["o"], v["e"])
-             if r[7] and max(a, b) >= CALL_MIN and abs(a - b) / max(a, b) >= CALL_GAP}
-        CALLS.write_text(json.dumps({"date": listed, "check": CHECK_ON, "players": c}, indent=0))
+def score_calls(listed: str, rows: list, experts_then_scale: list) -> dict:
+    """Every big disagreement, written down on 25 December 2026 and never changed. Counted as the experts moving toward
+    us, away from us, or not much either way since then, on the price scale the list was written in."""
     calls = json.loads(CALLS.read_text())
-    now = {r[0]: e for r, e in zip(rows, v["e"])}
-    return {"date": calls["date"], "check": calls["check"], "n": len(calls["players"]), **verdicts(calls["players"], now)}
+    now = {r[0]: e for r, e in zip(rows, experts_then_scale) if r[0] in calls["players"]}
+    return {"date": calls["date"], "check": calls["check"], "n": len(calls["players"]), "now": now, **verdicts(calls["players"], now)}
 
 
 def verdicts(calls: dict, now: dict) -> dict:

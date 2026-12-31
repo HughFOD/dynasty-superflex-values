@@ -58,7 +58,7 @@ SEASONS_TESTED = 3     # seasons 1-3: what the honest test checks
 SEASONS_VALUED = 5     # seasons 1-5 for the pick values themselves (observed for the older classes)
 LONG_RUN_TO = 10       # seasons 6-10 projected from the age curves
 RECENCY = 1.0          # 1.0 = every draft class counts the same. Below 1, older classes count less (tried: backtest/ found it didn't help)
-DISCOUNT = 0.85        # a season n years out counts 0.85^n as much (later seasons are less certain)
+DISCOUNT = 0.85        # a season n years out counts 0.85^n as much (later seasons are less certain). Next year's picks cost that much less too
 
 # Honest test: everything is chosen on the older classes; the newer ones are only used to check.
 TRAIN_CLASSES = list(range(2010, 2020))   # 2010-2019

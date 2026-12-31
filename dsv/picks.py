@@ -66,6 +66,28 @@ def add_values(c: pd.DataFrame, curves: dict, repl_avg: dict) -> pd.DataFrame:
     return c
 
 
+def on_17_games(sv: pd.DataFrame) -> pd.DataFrame:
+    """Seasons scaled to 17 games, as the players behind the price scale are (dsv/players.py)."""
+    full = sv.groupby("season")["games"].transform("max").clip(lower=16, upper=17)
+    return sv.assign(**{k: sv[k] * 17 / full for k in ("pts", "par", "repl")})
+
+
+def ahead(c: pd.DataFrame, curves: dict, repl_avg: dict, seasons: int = settings.PLAYER_HORIZON) -> pd.Series:
+    """Points above a free player over each rookie's first `seasons` seasons, each one counting 85% of the one before: the
+    same measure as the price scale, so a pick and a player can share it. Seasons still to come are projected from his last
+    two and the age curves. Empty if his first three aren't in."""
+    def one(r):
+        k = sum(not np.isnan(r[f"pts_{t}"]) for t in range(1, seasons + 1))
+        if k < min(settings.SEASONS_TESTED, seasons) or np.isnan(r["rookie_age"]):
+            return np.nan
+        got = sum(r[f"par_{t}"] * settings.DISCOUNT ** (t - 1) for t in range(1, k + 1))
+        if k == seasons:
+            return got
+        proj = ages.project((r[f"pts_{k - 1}"] + r[f"pts_{k}"]) / 2, r["rookie_age"] + k - 1, r["position"], seasons - k, curves)
+        return got + sum(max(0.0, p - repl_avg[r["position"]]) * settings.DISCOUNT ** (k + i) for i, p in enumerate(proj))
+    return c.apply(one, axis=1)
+
+
 def class_weights(years, recency: float = 1.0) -> np.ndarray:
     """Recent draft classes count more: each year back from the newest class multiplies a player's
     weight by `recency` (1.0 = every class counts the same). Rookies score sooner than they did ten
@@ -144,21 +166,43 @@ def leave_class_out(c: pd.DataFrame, years, **kw) -> np.ndarray:
     return out
 
 
-def curve_fit(raw: np.ndarray) -> np.ndarray:
-    """Fits value = a * exp(-b * (pick - 1)) + c to the per-pick averages: a smooth line that always
+def falling_fits(raws: np.ndarray, to: int = None) -> np.ndarray:
+    """a * exp(-((place - 1) / s) ** k) through each row of averages: always falls, and reaches nothing in the end. Least
+    squares, s and k on a grid. Used for value: picks here, and the price scale (dsv/scale.py)."""
+    raws = np.nan_to_num(np.atleast_2d(np.asarray(raws, float)))
+    s, k = (g.ravel() for g in np.meshgrid(np.geomspace(8, 150, 60), np.linspace(0.4, 1.3, 19)))
+    shape = lambda n: np.exp(-(np.arange(n)[None, :] / s[:, None]) ** k[:, None])
+    F = shape(raws.shape[1])
+    size = (F ** 2).sum(axis=1)
+    a = np.maximum(raws @ F.T / size, 0)
+    best = (a ** 2 * size - 2 * a * (raws @ F.T)).argmin(axis=1)      # least squares, leaving out what's the same for all
+    return a[np.arange(len(raws)), best][:, None] * shape(to or raws.shape[1])[best]
+
+
+def falling_fit(raw: np.ndarray, to: int = None) -> np.ndarray:
+    return falling_fits(raw, to)[0]
+
+
+def curve_fits(raws: np.ndarray) -> np.ndarray:
+    """Fits value = a * exp(-b * (pick - 1)) + c to each row of per-pick averages: a smooth line that always
     falls, quickly at the top of the draft and slowly later, with a floor. b is searched on a grid,
-    a and c by least squares; a and c are kept at or above zero."""
-    k = np.arange(len(raw), dtype=float)
-    ok = ~np.isnan(raw)
-    best = None
+    a and c by least squares; a and c are kept at or above zero. Picks nobody has are skipped (the same ones in every row).
+    Used for points a season and hit rates, which don't fall to nothing. Value does (backtest/final_check.py)."""
+    raws = np.atleast_2d(raws)
+    k = np.arange(raws.shape[1], dtype=float)
+    ok = ~np.isnan(raws[0])
+    err, out = np.full(len(raws), np.inf), np.empty_like(raws)
     for b in np.linspace(0.005, 0.5, 200):
         X = np.c_[np.exp(-b * k), np.ones_like(k)]
-        coef, *_ = np.linalg.lstsq(X[ok], raw[ok], rcond=None)
-        coef = np.maximum(coef, 0)
-        err = float(((X[ok] @ coef - raw[ok]) ** 2).sum())
-        if best is None or err < best[0]:
-            best = (err, X @ coef)
-    return best[1]
+        fit = np.maximum(raws[:, ok] @ np.linalg.pinv(X[ok]).T, 0) @ X.T
+        e = ((fit[:, ok] - raws[:, ok]) ** 2).sum(axis=1)
+        better = e < err
+        err[better], out[better] = e[better], fit[better]
+    return out
+
+
+def curve_fit(raw: np.ndarray) -> np.ndarray:
+    return curve_fits(raw)[0]
 
 
 def chart(ordered: pd.DataFrame, teams: int, col: str = "value", recency: float = 1.0) -> pd.DataFrame:
@@ -169,7 +213,22 @@ def chart(ordered: pd.DataFrame, teams: int, col: str = "value", recency: float 
     o = ordered[ordered["slot"] <= n]
     o = o[o[col].notna()].assign(_w=class_weights(o.loc[o[col].notna(), "draft_year"], recency))
     raw = ((o[col] * o["_w"]).groupby(o["slot"]).sum() / o.groupby("slot")["_w"].sum()).reindex(range(1, n + 1)).to_numpy()
-    return pd.DataFrame({"slot": range(1, n + 1), "raw": raw, "smooth": curve_fit(raw)})
+    return pd.DataFrame({"slot": range(1, n + 1), "raw": raw, "smooth": (falling_fit if col.startswith(("value", "par")) else curve_fit)(raw)})
+
+
+def redraw(ordered: pd.DataFrame, teams: int, col: str, draws: int = 200) -> np.ndarray:
+    """The whole curve refitted on draft classes drawn again at random, one row per draw. It shows the luck in which
+    classes we happen to have, not a change in the game."""
+    n = teams * settings.ROOKIE_ROUNDS
+    m = ordered[ordered["slot"] <= n].pivot_table(index="draft_year", columns="slot", values=col).reindex(columns=range(1, n + 1)).to_numpy()
+    rng = np.random.default_rng(0)
+    return falling_fits(np.array([np.nanmean(m[rng.integers(0, len(m), len(m))], axis=0) for _ in range(draws)]))
+
+
+def likely(ordered: pd.DataFrame, teams: int, col: str) -> list:
+    """How sure each pick's share of a 1.01 is: [low, high], the middle 80% of the redrawn curves."""
+    v = redraw(ordered, teams, col)
+    return np.percentile(100 * v / v[:, :1], [10, 90], axis=0).round(1).tolist()
 
 
 def label(slot: int, teams: int) -> str:

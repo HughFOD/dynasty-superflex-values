@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 import settings
-from dsv import ages, data, evaluate, formats, league, picks, players, prices, qb
+from dsv import ages, data, evaluate, formats, league, picks, players, prices, qb, scale
 
 GRID = [{"bw_pick": p, "bw_age": a} for p in (0.25, 0.35, 0.5, 0.7) for a in (0.75, 1.5, 99.0)]
 SCORE_TO = settings.LAST_FULL_SEASON
@@ -104,7 +104,14 @@ def analyse(fmt: tuple, board: dict = None) -> dict:
         bw = {**bw, "recency": settings.RECENCY}     # board settings chosen as before; then newer classes count more
         summary["tuning"][teams] = {"chosen": bw, "grid": [{"score": round(a, 1), **b} for a, b in scores]}
 
+        if teams == settings.DEFAULT_TEAMS:          # what the calculator prices picks by, in every league size
+            sv17 = picks.on_17_games(sv)
+            repl17 = sv17[sv17["season"] <= max(settings.TRAIN_CLASSES)].groupby("position")["repl"].mean().to_dict()
+            c["value_ahead"] = picks.ahead(picks.career(dr, sv17), curves_train, repl17)
         o = picks.chart_order(c, adp, settings.CHART_CLASSES, **bw)
+        if teams == settings.DEFAULT_TEAMS:
+            summary["rookie_points"] = picks.chart(o, max(settings.TEAM_SIZES), "value_ahead")["smooth"].round(2).tolist()
+            summary["first_pick_points"] = np.percentile(picks.redraw(o, max(settings.TEAM_SIZES), "value_ahead")[:, 0], [10, 90]).round(2).tolist()
         o["round"] = (o["slot"] - 1) // teams + 1
         o["value_now"] = o["par_1"] + settings.DISCOUNT * o["par_2"]       # contender: the next two seasons
         o["value_later"] = o["value"] - o["value_now"]                       # rebuilder: year 3 on
@@ -126,13 +133,13 @@ def analyse(fmt: tuple, board: dict = None) -> dict:
             pd.DataFrame(test["test_rows"]).to_csv(out / f"test_players_{teams}.csv", index=False)
             o.to_csv(out / f"train_board_{teams}.csv", index=False)
 
-        std1 = evaluate.dp_shape(dp, n, "value_1qb")
-        std2 = evaluate.dp_shape(dp, n, "value_2qb")
         v = val["smooth"].to_numpy()
         page["teams"][teams] = {
             "labels": [picks.label(k, teams) for k in range(1, n + 1)],
             "value": v.round(1).tolist(),
             "index": (100 * v / v[0]).round(1).tolist(),
+            "range": {k: picks.likely(o, teams, col) for k, col in
+                      (("index", "value"), ("index_now", "value_now"), ("index_later", "value_later"))},
             "index_now": (100 * now / now[0]).round(1).tolist(),
             "index_later": (100 * later / later[0]).round(1).tolist(),
             "now_share": (now / np.maximum(v, 1e-9)).round(3).tolist(),
@@ -141,9 +148,6 @@ def analyse(fmt: tuple, board: dict = None) -> dict:
             "par3": par3["smooth"].round(1).tolist(),
             "hit": hit_roll.round(3).tolist(),
             "share": rolling_share(o, n),
-            "std_1qb": (100 * std1 / std1[0]).round(1).tolist(),
-            "std_sf": (100 * std2 / std2[0]).round(1).tolist(),
-            "ktc": (100 * (kv := evaluate.ktc_shape(ktc, n, teams)) / kv[0]).round(1).tolist(),
             "hits_pos": hits_pos.round(3).to_dict("records"),
             "finishes": fin,
             "examples": examples(o, n),
@@ -168,6 +172,17 @@ def analyse(fmt: tuple, board: dict = None) -> dict:
     return {t: v["chosen"] for t, v in summary["tuning"].items()}
 
 
+def scale_setup():
+    """The calculator's price scale and its test, against the scale it replaced (as the calculator used it, and plain) and
+    DynastyProcess's values."""
+    settings.use_format(*settings.DEFAULT_FORMAT)
+    s = data.stats()
+    s["age"] = data.age_on(s["player_id"].map(data.players().set_index("gsis_id")["birth_date"]), s["season"])
+    old = prices.old_ladder()
+    dp = np.sort(pd.read_csv(prices.REVIEW_EXPERTS)["value_2qb"].dropna().to_numpy(float))[::-1]
+    scale.setup(s[s["season"] <= SCORE_TO], data.draft(), {"ktc_as_used": old ** 2, "ktc_plain": old, "dynastyprocess": dp})
+
+
 def main():
     t0 = time.time()
     (data.ROOT / "output" / "formats").mkdir(parents=True, exist_ok=True)
@@ -179,6 +194,7 @@ def main():
         print("The other scoring formats ...")
         list(pool.map(analyse, others, [board] * len(others)))
     formats.add_tests()
+    scale_setup()
     prices.setup()
     prices.download()
     prices.refresh()

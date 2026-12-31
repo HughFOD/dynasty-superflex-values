@@ -2,7 +2,7 @@
 public API for the league, and only remembers which league it was on that device."""
 
 HTML = """<div class="mine" id="mine">
-<button type="button" class="open" id="lg-open" aria-expanded="false" aria-controls="lg-form">Use my Sleeper league</button>
+<button type="button" class="open" id="lg-open" aria-expanded="false" aria-controls="lg-form">Use my league from the Sleeper app</button>
 <form id="lg-form" hidden><label for="lg-name">Your Sleeper username, or a league ID</label>
 <div class="row"><input id="lg-name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit">Find</button></div>
 <p class="note">Your league comes straight from Sleeper. Only this device remembers which one, and it loads again on your next visit.</p></form>
@@ -104,7 +104,7 @@ async function lgPlace(l,userId){
   const ts=lgTeams(l,rosters||[],[],moved), me=ts.find(t=>t.own.includes(userId));
   if(!me) return {no:"not ranked, you don't have a team in it"};
   if(!me.have.some(h=>h.id[0]==='s')) return {no:'not ranked, your team has no players yet'};
-  const f=lgScoring(l), get=Object.fromEntries([...pricedPlayers(f.ppr,f.tep),...futurePicks(f.ppr,f.tep)].map(a=>[a.id,a]));
+  const f=lgScoring(l), get=Object.fromEntries([...pricedPlayers(f.ppr,f.tep),...futurePicks(PRICES.formats[`ppr${f.ppr}-tep${f.tep}`].picks,near(ts.length,[10,12,14]))].map(a=>[a.id,a]));
   const w=t=>worth(t.have,get,redraft?l.roster_positions||[]:null), mine=w(me); if(!mine) return {no:'not ranked'};
   return {place:1+ts.filter(t=>w(t)>mine).length, n:ts.length};
 }
@@ -176,6 +176,7 @@ async function lgLoad(id,userId,late,keep){
   if(!l||!rosters||!rosters.length){ lgSay("Sleeper doesn't have a league with that ID."); return; }
   const teams_=lgTeams(l,rosters,users,moved), picks=kind(l)!=='Redraft', had=LG;
   const mine=userId?teams_.findIndex(t=>t.own.includes(userId)):-1;
+  dropExample();
   // loaded by ID, nobody is "you" until you say so
   LG={id, name:l.name||'Your league', teams:teams_, picks, slots:picks?null:l.roster_positions||[], me:mine, them:mine===0?1:0};
   let seat=null; try{ seat=JSON.parse(localStorage.getItem('league')||'null'); }catch(e){}

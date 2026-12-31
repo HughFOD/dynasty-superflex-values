@@ -186,10 +186,22 @@ def test_every_format_prices_every_player_and_pick(fmt):
     for v in (f["o"], f["e"]):
         assert len(v) == len(P["players"]) and min(v) > 0
         assert sorted(x for x, ok in zip(v, rated) if ok)[-50:] == sorted(round(x) for x in prices.ladder())[-50:]   # same prices, new order
-    assert set(f["picks"]) == {str(y) for y in settings.PICK_YEARS}
-    for rounds in f["picks"].values():
-        flat = [v for r in rounds.values() for v in r]
-        assert flat == sorted(flat, reverse=True)                            # an earlier pick is never worth less
+    assert len(f["picks"]) == max(settings.TEAM_SIZES) * settings.ROOKIE_ROUNDS
+    assert f["picks"] == sorted(f["picks"], reverse=True) and 0 < f["picks"][-1] < f["picks"][0] < scale.TOP
+
+
+def test_a_pick_is_priced_by_the_points_its_rookies_bring():
+    inp = json.loads(prices.INPUTS.read_text())
+    points = np.array(inp["formats"][settings.format_key(*settings.DEFAULT_FORMAT)]["rookies"])
+    price = np.array(prices.pick_prices(settings.DEFAULT_FORMAT, None, inp))
+    assert np.allclose((price / scale.TOP) ** 2 * scale.points()[0], points, rtol=0.005)       # the same points as a player at that price
+
+
+def test_points_ahead_counts_later_seasons_less_and_projects_only_what_is_missing():
+    c = pd.DataFrame({"position": "WR", "rookie_age": 22.0, **{f"par_{t}": [100.0] for t in range(1, 7)}, **{f"pts_{t}": [250.0] for t in range(1, 7)}})
+    assert picks.ahead(c, None, None).iloc[0] == pytest.approx(sum(100 * settings.DISCOUNT ** t for t in range(6)))
+    c[["pts_3", "par_3", "pts_4", "par_4", "pts_5", "par_5", "pts_6", "par_6"]] = np.nan
+    assert np.isnan(picks.ahead(c, None, None).iloc[0])                      # two seasons aren't enough
 
 
 # ---- the daily refresh ----
@@ -215,7 +227,7 @@ def test_a_tiny_change_in_average_rank_is_a_tiny_move():
 
 def test_a_day_with_bad_data_is_refused():
     old = json.loads(prices.PRICES.read_text())
-    then = prices.experts(prices.REVIEW_EXPERTS)
+    then = prices.experts(prices.ORDER_EXPERTS)
     prices.check(old, old, then, then)
     late, bare, mixed = (json.loads(json.dumps(old)) for _ in range(3))
     late["listed"] = "2026-11-01"
@@ -246,3 +258,69 @@ def test_player_ids_are_unique_and_old_links_still_work():
     old = json.loads((prices.REVIEW.parent / "old_link_ids.json").read_text())
     name = {r[0]: r[1] for r in P["players"]}
     assert name[old[6]] == "Bijan Robinson"                                  # x6 in links made before 26 December 2026
+
+
+# ---- our own price scale ----
+from dsv import scale  # noqa: E402
+
+
+def test_scale_always_falls_from_10000():
+    v = scale.rungs()
+    assert v[0] == 10000 and (np.diff(v) < 0).all() and v[-1] > 0
+
+
+def test_curve_finds_the_shape_behind_noisy_results():
+    true = 400 * np.exp(-(np.arange(scale.PLACES) / 40) ** 0.8)
+    got = scale.curve(true + np.random.default_rng(0).normal(0, 20, scale.PLACES))
+    assert np.abs(got - true).max() < 25
+
+
+def test_adding_prices_up_is_adding_points_up():
+    j = json.loads(scale.SCALE.read_text())
+    p, v = np.array(j["points"]), np.array(j["price"])
+    assert (v[10] ** 2 + v[30] ** 2) / v[5] ** 2 == pytest.approx((p[10] + p[30]) / p[5], rel=0.01)
+
+
+def test_new_scale_kept_the_order_and_the_prices_set_by_hand():
+    """Changing the scale on 26 December 2026 changed prices, not places."""
+    o = pd.read_csv(prices.ORDER)
+    then = prices.experts(prices.ORDER_EXPERTS)
+    e = o["name"].map(formats.norm).map(lambda n: formats.ALIAS.get(n, n)).map(then["ecr_2qb"]).fillna(600)
+    review = pd.Series(prices.price_at(o["place"], prices.ladder()))
+    assert prices.our_places(review, review * 0.8, prices.steps(e, e, prices.ladder())).tolist() == o["place"].tolist()
+    assert prices.set_by_hand({}) == {"3321": 893, "6768": 1128, "7049": 1321}
+
+
+def test_old_prices_convert_to_the_same_place():
+    at = [1, 30, 150, 272]
+    assert np.allclose(prices.rescale(prices.old_ladder()[[i - 1 for i in at]]), prices.price_at(at, prices.ladder()), rtol=0.02)
+
+
+def test_disagreements_are_judged_on_the_scale_they_were_written_in():
+    P = json.loads(prices.PRICES.read_text())
+    calls = json.loads(prices.CALLS.read_text())["players"]
+    if P["listed"] == P["calls"]["date"]:
+        assert all(P["calls"]["now"][i] == was for i, (_, was) in calls.items())
+
+
+def test_likely_range_holds_the_pick_values():
+    t = json.loads((prices.data.ROOT / "output" / "page_data.json").read_text())["teams"]["10"]
+    low, high = np.array(t["range"]["index"])
+    v = np.array(t["index"])
+    assert ((low <= v + 1) & (v <= high + 1)).all()
+
+
+def test_value_curve_falls_and_finds_the_shape():
+    true = 200 * np.exp(-(np.arange(40) / 12) ** 0.9)
+    got = picks.falling_fit(true + np.random.default_rng(1).normal(0, 5, 40))
+    assert np.all(np.diff(got) < 0) and np.abs(got - true).max() < 10
+
+
+def test_example_trade_is_priced_in_every_format():
+    from dsv import trade
+    P = trade.prices()
+    ids = {f"s{p[0]}": i for i, p in enumerate(P["players"])}
+    for f in P["formats"].values():
+        for a in trade.EXAMPLE["a"] + trade.EXAMPLE["b"]:
+            assert a[0] == "f" or f["o"][ids[a]] > 0
+    assert trade.EXAMPLE["a"] and trade.EXAMPLE["b"]

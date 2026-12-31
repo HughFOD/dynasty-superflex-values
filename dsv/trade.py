@@ -18,6 +18,8 @@ from .prices import INPUTS
 PRICES_JSON = ROOT / "output" / "prices.json"
 OLD_LINKS = ROOT / "data" / "review" / "old_link_ids.json"
 PACKAGE_POWER = 2.0
+# the trade a first-time visitor sees, by Sleeper ID: Justin Jefferson for Nico Collins and next-but-one year's 1st
+EXAMPLE = {"a": ["s6794"], "b": ["s7569", f"f{settings.PICK_YEARS[1]}-1m"]}
 
 
 def prices() -> dict:
@@ -37,7 +39,9 @@ def day(iso: str) -> str:
 
 CSS = myleague.CSS + r"""
 /* the beam: every piece is a ball on a seesaw that pivots on a football */
-.how{color:var(--muted);text-align:center;font-size:1rem;line-height:1.4;margin:0 auto;max-width:60ch;text-wrap:balance}
+.how{color:var(--muted);text-align:center;font-size:1rem;line-height:1.4;margin:22px auto 0;max-width:72ch;text-wrap:balance}
+.eg{text-align:center;max-width:62ch;margin:0 auto}.eg p{margin:0;line-height:1.45;text-wrap:balance}
+.eg button{font:600 .95rem var(--font);color:var(--ink);background:none;border:0;padding:0 4px;min-height:44px;cursor:pointer;text-decoration:underline;text-decoration-color:var(--pale);text-underline-offset:5px}.eg button:hover{text-decoration-color:var(--ink);text-decoration-thickness:2px}
 .whose{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:14px 0 0}.whose span{margin-right:6px;font-weight:600}@media (max-width:480px){.whose span{flex:0 0 100%;margin:0;text-align:center}}
 .whose button{min-height:44px;padding:0 18px;border:0;border-radius:22px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--edge);color:var(--ink);font-weight:700;font-size:.95rem;cursor:pointer}.whose button:hover{background:var(--hover)}
 .beam{margin:16px 0 0}
@@ -111,7 +115,7 @@ text-decoration:underline;text-decoration-color:var(--pale);text-decoration-thic
 .trade-notes details{margin-top:16px}
 @media (max-width:640px){
 #trade .sides{gap:0 16px;margin-top:16px}
-.how{font-size:.94rem}.beam{margin-top:10px}.verdict-box{padding-top:8px}
+.how{font-size:.94rem;margin-top:16px}.beam{margin-top:10px}.verdict-box{padding-top:8px}
 .side h3{font-size:1rem;margin-bottom:8px}.side h3 .tot{font-size:1.35rem}
 .find{position:static}.opts{top:auto;margin-top:6px;max-height:196px}.side .adj{font-size:.86rem}
 .find input{font-size:1rem;padding:10px 6px 10px 36px;min-height:50px;background-position:12px center;background-size:15px}
@@ -163,13 +167,14 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 <section id="trade">
 <h2 class="sr">Who wins the trade?</h2>
 {myleague.HTML}
-<p class="how">Type a name, a pick like 1.04, or a future pick like 2028 1st. A 1st with no slot counts as a mid 1st.</p>
+<div class="eg" id="eg" hidden><p><b>Example trade.</b> <span id="eg-say"></span></p><button type="button" id="eg-clear">Clear it and check your own</button></div>
 <p class="whose" id="whose" hidden><span>Someone shared this trade.</span> <button type="button" data-mine="a">I'm Side A</button><button type="button" data-mine="b">I'm Side B</button></p>
 <div class="beam" aria-hidden="true"><svg id="tbeam"></svg></div>
 <div class="verdict-box" aria-live="polite">
 <p class="say" id="tsay">Add a trade.</p>
 <p class="sub" id="tsub"></p>
 </div>
+<p class="how">Type a player's name, or a pick in the draft of new NFL players (rookies) that dynasty leagues hold each year. 1.04 means round 1, pick 4. For a later year, type something like 2028 1st, which counts as a middle first-round pick. Prices run from 0 to 10,000.</p>
 <div class="sides">{side("a", "You get")}{side("b", "They get")}</div>
 <p class="twhy" id="twhy" hidden>Several average players don't add up to a star, so each extra piece counts for less than its full price. Two players worth 5,000 each count as about {two:,}, not 10,000. That's because prices are the square root of points: a player at 5,000 is expected to bring a quarter of the points of one at 10,000, not half. One-for-one trades aren't affected.</p>
 <div class="evens" id="tevens" hidden><p class="lab" id="tevens-lab"></p><p class="note" id="tevens-note"></p><div class="chips" id="tevens-list"></div></div>
@@ -227,6 +232,16 @@ const MINE = {a:{end:'You', gets:'You get', wins:'You win', ahead:"You're ahead"
 const SHARED = {a:{end:'A', gets:'Side A gets', wins:'Side A wins', ahead:'Side A is ahead', to:'what Side A gets'},
                 b:{end:'B', gets:'Side B gets', wins:'Side B wins', ahead:'Side B is ahead', to:'what Side B gets'}};
 let WHO = MINE;
+// a first-time visitor sees a finished trade. EG is true until they change it, clear it or load a league, and it never goes in the link
+const EXAMPLE = __EXAMPLE__;
+let EG = false;
+function dropExample(){ if(!EG) return; EG=false; TRADE.a=[]; TRADE.b=[]; }
+function drawExample(){
+  document.getElementById('eg').hidden=!EG; if(!EG) return;
+  const say=id=>{ const a=ASSETS[id]; return a.kind==='pick'?`a ${a.year} ${['first','second','third','fourth'][a.round-1]}-round draft pick`:a.name; };
+  const list=k=>TRADE[k].map(say).join(' and ');
+  document.getElementById('eg-say').textContent=`You get ${list('a')}. They get ${list('b')}.`;
+}
 function speak(who){
   WHO=who; ARM=null; document.getElementById('whose').hidden=who===MINE;
   document.querySelectorAll('#trade .side').forEach(sd=>{ const w=who[sd.dataset.side];
@@ -263,7 +278,7 @@ const taken=id=>id[0]!=='f'&&(TRADE.a.includes(id)||TRADE.b.includes(id));
 function search(q){
   q=norm(q); q=SAME[q]||q; if(!q) return [];
   const terms=q.replace(/\bfirst\b/g,'1st').replace(/\bsecond\b/g,'2nd').replace(/\bthird\b/g,'3rd').replace(/\bfourth\b/g,'4th').replace(/\bpicks\b/g,'pick').split(' ');
-  const hits=Object.values(ASSETS).filter(a=>!a.hide && !taken(a.id) && !(a.kind==='pick'&&noPicks()) && terms.every(t=>hay(a).includes(t)));
+  const hits=Object.values(ASSETS).filter(a=>!a.hide && (EG||!taken(a.id)) && !(a.kind==='pick'&&noPicks()) && terms.every(t=>hay(a).includes(t)));
   hits.sort((x,y)=>(norm(x.name).startsWith(q)?0:1)-(norm(y.name).startsWith(q)?0:1) || y.v-x.v);
   // "2028 1st" doesn't say which 1st, so offer the middle one first, not the dearest
   const h=hits[0];
@@ -283,7 +298,7 @@ function apart(a,b){
 function nearly(q){
   q=norm(q); if(q.length<4||/\d/.test(q)) return [];
   const most=q.length<6?1:q.length<12?2:3;
-  return Object.values(ASSETS).filter(a=>a.pos&&!taken(a.id)).map(a=>{ const n=norm(a.name), w=n.split(' ');
+  return Object.values(ASSETS).filter(a=>a.pos&&(EG||!taken(a.id))).map(a=>{ const n=norm(a.name), w=n.split(' ');
     return {a, d:Math.min(apart(q,n), ...(q.includes(' ')?[]:w.filter(x=>x.length>3).map(x=>apart(q,x))))}; })
     .filter(x=>x.d<=most).sort((x,y)=>x.d-y.d||y.a.v-x.a.v).slice(0,5).map(x=>x.a);
 }
@@ -304,7 +319,7 @@ function owned(s){
   TRADE[s].forEach((id,i)=>{ got[i]=got[i]||take(h=>h.id===id); });
   return {got, free};
 }
-function put(s,a){ TRADE[s].push(a.id); if(a.from){ FROM[s]=FROM[s]||{}; (FROM[s][a.id]=FROM[s][a.id]||[]).push(a.from); } }
+function put(s,a){ EG=false; TRADE[s].push(a.id); if(a.from){ FROM[s]=FROM[s]||{}; (FROM[s][a.id]=FROM[s][a.id]||[]).push(a.from); } }
 function evenUps(short, target){
   // players and picks that make it a fair trade when added to the short side (counted as a package, like the totals).
   // With a league loaded, only what that team has. Otherwise mostly players and a couple of picks.
@@ -396,7 +411,7 @@ function drawTrade(){
       li.querySelector('b').textContent=a.name; li.querySelector('small').textContent=a.meta; li.querySelector('.ex').textContent=own&&own.got[at]&&own.got[at].from?own.got[at].from[0].toUpperCase()+own.got[at].from.slice(1):a.more;
       if(own&&!own.got[at]) li.querySelector('.off').textContent='Not on this team';
       li.querySelector('button').addEventListener('click',()=>{
-        TRADE[k].splice(at,1); const f=FROM[k]&&FROM[k][a.id]; if(f&&own&&own.got[at]&&f.includes(own.got[at].from)) f.splice(f.indexOf(own.got[at].from),1);
+        EG=false; TRADE[k].splice(at,1); const f=FROM[k]&&FROM[k][a.id]; if(f&&own&&own.got[at]&&f.includes(own.got[at].from)) f.splice(f.indexOf(own.got[at].from),1);
         drawTrade(); (sd.querySelectorAll('.assets button')[Math.min(at,items.length-2)]||sd.querySelector('input')).focus({preventScroll:true}); });
       ul.appendChild(li);
     });
@@ -437,13 +452,14 @@ function drawTrade(){
       }
     }
   }
-  drawLeague();
+  drawLeague(); drawExample();
   document.getElementById('mini').textContent=TRADE.a.length&&TRADE.b.length?say.textContent:'';
   saveTrade();
 }
 // pick ids contain a dot ("p2027-1.04"), so it's swapped for "_" in the link
 const enc=id=>id.replace('.','_'), dec=id=>id.replace('_','.');
 function saveTrade(){
+  if(EG){ const u=new URL(location.href); saveLeague(u); history.replaceState(null,'',u); return; }
   const s=['a','b'].map(k=>TRADE[k].map(enc).join('.')).join('~'), u=new URL(location.href);
   if(TRADE.a.length||TRADE.b.length) u.searchParams.set('trade',s); else u.searchParams.delete('trade');
   try{ if(WHO===MINE) sessionStorage.setItem('mytrade',s); else sessionStorage.removeItem('mytrade'); }catch(e){}   // so a reload still says You
@@ -451,7 +467,12 @@ function saveTrade(){
   history.replaceState(null,'',u);
 }
 function loadTrade(){
-  const s=new URLSearchParams(location.search).get('trade'); if(!s) return;
+  const s=new URLSearchParams(location.search).get('trade');
+  if(!s){
+    let seat=null; try{ seat=localStorage.getItem('league'); }catch(e){}
+    if(!seat){ TRADE.a=[...EXAMPLE.a]; TRADE.b=[...EXAMPLE.b]; EG=true; }
+    return;
+  }
   // links made before 26 December 2026 have a player's place on the list at the time (x6) instead of his ID
   const ids=t=>(t||'').split('.').filter(Boolean).map(dec).map(id=>id[0]==='x'?'s'+OLD_IDS[+id.slice(1)]:id);
   const [a,b]=s.split('~'); TRADE.a=ids(a); TRADE.b=ids(b);
@@ -462,7 +483,7 @@ document.querySelectorAll('#trade .side').forEach(sd=>{
   const k=sd.dataset.side, inp=sd.querySelector('input'), ul=sd.querySelector('.opts');
   let res=[], sel=-1, hd='';
   const close=()=>{ ul.classList.remove('open'); inp.setAttribute('aria-expanded','false'); sel=-1; };
-  const add=a=>{ put(k,a); inp.value=''; res=[]; close(); drawTrade(); inp.focus({preventScroll:true}); };
+  const add=a=>{ dropExample(); put(k,a); inp.value=''; res=[]; close(); drawTrade(); inp.focus({preventScroll:true}); };
   const paint=()=>{
     document.getElementById('lg-live').textContent=hd;
     ul.innerHTML='';
@@ -507,7 +528,8 @@ document.querySelectorAll('#trade .side').forEach(sd=>{
 });
 document.querySelector('#trade .sides').addEventListener('click',e=>{ if(e.target.closest('.why')){ const w=document.getElementById('twhy'); w.hidden=!w.hidden; } });
 document.getElementById('tswap').addEventListener('click',()=>{ [TRADE.a,TRADE.b]=[TRADE.b,TRADE.a]; drawTrade(); });
-document.getElementById('tclear').addEventListener('click',()=>{ TRADE.a=[]; TRADE.b=[]; speak(MINE); drawTrade(); });
+document.getElementById('tclear').addEventListener('click',()=>{ EG=false; TRADE.a=[]; TRADE.b=[]; speak(MINE); drawTrade(); });
+document.getElementById('eg-clear').addEventListener('click',()=>{ dropExample(); drawTrade(); document.querySelector('.side input').focus(); });
 document.getElementById('whose').addEventListener('click',e=>{
   const s=e.target.dataset.mine; if(!s) return;
   if(s==='b') [TRADE.a,TRADE.b]=[TRADE.b,TRADE.a];
@@ -531,4 +553,5 @@ def js() -> str:
               .replace("__PRICES__", embed(on_page()))
               .replace("__OLD_IDS__", json.dumps(json.loads(OLD_LINKS.read_text()), separators=(",", ":")))
               .replace("__LATER__", str(settings.DISCOUNT)).replace("__YEARS__", json.dumps(list(settings.PICK_YEARS)))
+              .replace("__EXAMPLE__", json.dumps(EXAMPLE))
               .replace("__POW__", str(PACKAGE_POWER)))

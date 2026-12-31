@@ -2,7 +2,7 @@
 public API for the league, and only remembers which league it was on that device."""
 
 HTML = """<div class="mine" id="mine">
-<button type="button" class="open" id="lg-open" aria-expanded="false" aria-controls="lg-form">Use my Sleeper league</button>
+<button type="button" class="open" id="lg-open" aria-expanded="false" aria-controls="lg-form">Use my league from the Sleeper app</button>
 <form id="lg-form" hidden><label for="lg-name">Your Sleeper username, or a league ID</label>
 <div class="row"><input id="lg-name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit">Find</button></div>
 <p class="note">Your league comes straight from Sleeper. Only this device remembers which one, and it loads again on your next visit.</p></form>
@@ -125,6 +125,7 @@ async function lgLoad(id,userId,late,keep){
     }); });
   teams_.sort((a,b)=>a.name.localeCompare(b.name));
   const mine=userId?teams_.findIndex(t=>t.own.includes(userId)):-1;
+  dropExample();
   // loaded by ID, nobody is "you" until you say so
   LG={id, name:l.name||'Your league', teams:teams_, picks, me:mine, them:mine===0?1:0};
   let seat=null; try{ seat=JSON.parse(localStorage.getItem('league')||'null'); }catch(e){}

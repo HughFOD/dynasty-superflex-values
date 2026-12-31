@@ -185,6 +185,7 @@ h1{font-size:clamp(1.3rem,2.4vw,1.75rem);line-height:1.1;letter-spacing:-.03em;m
 h2{font-size:clamp(1.75rem,4vw,2.6rem);margin:0 0 16px}
 h3{font-size:1.25rem;letter-spacing:-.015em;margin:0 0 8px}
 .lede{font-size:1.06rem;line-height:1.5;color:var(--muted);margin:0 0 14px;max-width:46em}
+.intro{max-width:50em;margin:6px 0 14px}.intro p{font-size:1.15rem;line-height:1.5;margin:0 0 6px}.intro .muted{font-size:1rem}
 .why{font-size:1.2rem;line-height:1.5;margin:0 0 18px}
 header.top{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:.88rem;padding:10px 0 2px}
 header.top a{display:inline-flex;align-items:center;white-space:pre;min-height:44px;color:var(--muted);text-decoration:none}
@@ -199,13 +200,14 @@ background:var(--soft);border:0;border-radius:22px;cursor:pointer;white-space:no
 #theme svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* league settings stay in reach all the way down; the section links share its line on wide screens */
-.bar{position:sticky;top:0;z-index:15;background:var(--page);display:flex;align-items:center;justify-content:space-between;gap:24px;
+.bar{position:sticky;top:0;z-index:15;background:var(--page);display:flex;align-items:center;justify-content:space-between;gap:12px;
 border-bottom:1px solid var(--line);margin:0 -24px;padding:6px 24px}
 .jump{display:flex;gap:4px}
-.jump a{display:flex;align-items:center;min-height:44px;padding:0 10px;font-size:.92rem;font-weight:500;color:var(--muted);text-decoration:none}
+.jump a{display:flex;align-items:center;min-height:44px;padding:0 8px;white-space:nowrap;font-size:.92rem;font-weight:500;color:var(--muted);text-decoration:none}
 .jump a:hover{color:var(--ink)}
-.league{display:flex;gap:22px}
-.league label{position:relative;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.92rem;white-space:nowrap}
+.league{display:flex;gap:14px}
+.league label{position:relative;display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.86rem;line-height:1.2}
+.league label span{max-width:8.5em}.league label .two{max-width:none;white-space:nowrap}
 .league select{appearance:none;-webkit-appearance:none;font:800 1rem var(--font);color:var(--ink);background:var(--soft);border:0;border-radius:12px;
 min-height:44px;padding:0 32px 0 14px;margin:0;cursor:pointer}
 .league select:hover{background:var(--hover)}
@@ -319,17 +321,17 @@ footer{margin:0 0 56px;padding:28px 0 0;border-top:2px solid var(--ink);color:va
 #menu nav{position:absolute;right:0;top:calc(100% + 8px);width:210px;padding:8px;border-radius:16px;background:var(--raised);box-shadow:0 0 0 1px var(--raised-line),0 18px 44px rgba(0,0,0,.3)}
 #menu nav a{display:flex;align-items:center;min-height:46px;padding:0 14px;border-radius:10px;text-decoration:none;font-weight:700}#menu nav a:hover{background:var(--hover)}
 #mini{display:none;position:absolute;left:0;right:0;top:100%;min-height:44px;padding:0 16px;border:0;border-bottom:1px solid var(--line);background:var(--page);color:var(--ink);font:800 1.05rem var(--font);text-align:center;cursor:pointer}
-@media (max-width:1060px){.jump{display:none}#menu{display:block}}
+@media (max-width:1060px){.jump{display:none}#menu{display:block}}@media (max-width:760px){#menu .wide{display:none}#menu summary svg{display:block}}
 @media (max-width:900px){.eq{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){
 .wrap{padding:0 16px}.bar{margin:0 -16px;padding:4px 16px}
 #trade{padding-top:16px}#picks{padding:64px 0 44px}.sec>summary{padding:22px 0}
 header.top{padding:8px 0 0;align-items:flex-start}header.top span.right{gap:10px}#theme{padding:0 14px}header.top .code,#theme .wide{display:none}
-.lede{font-size:1rem;margin-bottom:8px}.why{font-size:1.1rem}
+.lede{font-size:1rem;margin-bottom:8px}.intro{margin:2px 0 8px}.intro p{font-size:1rem;line-height:1.45}.intro .muted{font-size:.94rem}.why{font-size:1.1rem}
 #mini:not([hidden]):not(:empty){display:block}
 .bar{gap:8px;align-items:flex-end}#menu summary{padding:0 13px}#menu summary svg{display:block}#menu .wide{display:none}
 .league{flex:1;min-width:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.league label{flex-direction:column;align-items:stretch;gap:2px;font-size:.78rem;line-height:1.3}
+.league label{flex-direction:column;align-items:stretch;justify-content:flex-end;gap:2px;font-size:.78rem;line-height:1.3}
 .league select{width:100%;padding:0 20px 0 10px}.league label::after{right:10px}
 .bar .fail{left:16px;right:16px}.switch button{padding:0 10px}
 .switch.inline{flex-wrap:wrap;margin-left:-10px}.switch.inline span{flex:0 0 100%;margin:0 0 -4px 10px}
@@ -819,8 +821,8 @@ The numbers are the average miss in points above a free player, so lower is bett
 """
     bar = f"""<div class="bar"><div class="league" role="group" aria-label="Your league">
 <label><span>League size</span><select id="set-teams">{options([(t, t) for t in settings.TEAM_SIZES], settings.DEFAULT_TEAMS)}</select></label>
-<label><span>PPR</span><select id="set-ppr">{options([(f"{x:g}", PPR_NAME[x]) for x in settings.PPR_OPTIONS], f"{ppr0:g}")}</select></label>
-<label><span>TE premium</span><select id="set-tep">{options([(f"{x:g}", f"+{x:g}" if x else "None") for x in settings.TE_BONUS_OPTIONS], f"{tep0:g}")}</select></label>
+<label><span>Points per catch (PPR)</span><select id="set-ppr">{options([(f"{x:g}", PPR_NAME[x]) for x in settings.PPR_OPTIONS], f"{ppr0:g}")}</select></label>
+<label><span class="two">Tight end bonus<br>(TE premium)</span><select id="set-tep">{options([(f"{x:g}", f"+{x:g}" if x else "None") for x in settings.TE_BONUS_OPTIONS], f"{tep0:g}")}</select></label>
 </div><p class="fail" role="alert" hidden>That scoring didn't load. Check your connection and try again.</p>
 """
     footer = f"""<footer><p>Stats, draft picks and birthdates come from <a href="https://github.com/nflverse/nflverse-data">nflverse</a>
@@ -831,7 +833,8 @@ are only shown for comparison. They were copied by hand from <a href="https://ke
 <p>The code, the data and the full write-up are <a href="{REPO}">on GitHub</a>. More of my projects are at <a href="https://hughod.com/">hughod.com</a>.</p></footer>
 """
 
-    main = f"""{header}<p class="lede">Check a trade, then see what each rookie pick has actually been worth. For leagues that can start two quarterbacks.</p>
+    main = f"""{header}<div class="intro"><p>This is about dynasty fantasy football, where you keep your players for years and can trade future draft picks as well as players. This page checks if a trade is fair. <a href="https://hughod.com/notes/dynasty.html">What is this?</a></p>
+<p class="muted">Superflex means you can start two quarterbacks, so they're worth more here.</p></div>
 {bar}<nav class="jump" aria-label="Sections">{link(main_nav)}</nav>
 {menu([("#trade", "Trade")] + main_nav)}
 <button type="button" id="mini" hidden></button></div>

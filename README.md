@@ -18,7 +18,7 @@ The project answers three questions for one league format:
 
 The page opens with a trade calculator. Put players and rookie picks on each side and it shows which side gets more, on a 0-10,000 scale. When a trade is uneven it lists players and picks that would even it.
 
-- **Players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Between reviews each player's price moves by about the same percentage as FantasyPros's superflex ranks (collected by DynastyProcess every Friday) have moved him. If FantasyPros comes toward this page's price, it waits until they meet. The order has moved this way since 25 December 2026 ([`2026-12-25_order.csv`](data/review/2026-12-25_order.csv)). Each place on the list has a price from the price scale below. Players without a team that the review never looked at one by one are priced by hand, with the reasons, in [`data/review/set_by_hand.csv`](data/review/set_by_hand.csv).
+- **Players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Between reviews each player's price moves by about the same percentage as FantasyPros's superflex ranks (collected by DynastyProcess every Friday) have moved him. If FantasyPros comes toward this page's price, it waits until they meet. Each place on the list has a price from the price scale below. Players without a team that the review never looked at one by one are priced by hand, with the reasons, in [`data/review/set_by_hand.csv`](data/review/set_by_hand.csv).
 - **Picks** have our own prices since 26 December 2026: what the rookies taken at each pick in the 2010-2023 drafts brought over their first six seasons, on the same scale as the players ([`dsv/picks.py`](dsv/picks.py), `ahead`). Seasons not played yet are projected. The 15th rookie costs the same in any league size, like a player. A pick a year later is worth 85% of the points, the same rate as for players' later seasons, so about 8% less in price. They assume a normal class. The pick values below come from the same drafts but count a whole career, so they differ a little. [How they tested](#pick-prices-against-players).
 - **Packages:** a side counts as the square root of the sum of squared values, so several average players don't add up to a star. A price is the square root of the points it stands for, so this is the same as adding up points.
 - **Price scale** ([`dsv/scale.py`](dsv/scale.py)): our own since 26 December 2026. After each season from 2011 to 2019, every player is ranked by what similar players had gone on to score, never using that season itself. What the player at each place really scored over his next six seasons is averaged, a smooth curve goes through it, and the first place is set to 10,000. Before that date the scale was the price KeepTradeCut's list had at each place. It's kept only to read old saved prices and to judge `output/calls.json` on the scale it was written in.
@@ -135,7 +135,7 @@ At 12 and 14 teams: 18.7 against 41.8, and 19.2 against 50.3. The real results a
 
 ### Current players
 
-Fitted on seasons up to 2015 and checked on 2016-2019 against the next six seasons: rank agreement 0.66 against 0.56 for current scoring alone (0.58 against 0.45 among weekly starters). Misses: the top three at each position did 18% better than expected and fringe players 26% worse; players 24 and under beat it by 42%, players 29 and over fell 25% short. QBs 33 and over came in at 100% of expected (26 seasons), so there's no extra cut for old QBs.
+Fitted on seasons up to 2015 and checked on 2016-2019 against the next six seasons: rank agreement 0.64 against 0.56 for current scoring alone (0.57 against 0.45 among weekly starters). Misses: the top three at each position did 25% better than expected and fringe players 27% worse; players 29 and over fell 21% short. QBs 33 and over came in at 106% of expected (26 seasons), so there's no extra cut for old QBs.
 
 ### The price scale
 
@@ -143,13 +143,15 @@ The final check ([`backtest/final_check.py`](backtest/final_check.py)) was writt
 
 | Scale | Top 24 players | Top 150 |
 |---|---|---|
-| **This project** | 42 | 30 |
-| KeepTradeCut, squared (how the calculator used it before) | 56 | 32 |
-| DynastyProcess | 51 | 33 |
+| **This project** | 38 | 27 |
+| KeepTradeCut, squared (how the calculator used it before) | 51 | 29 |
+| DynastyProcess | 55 | 32 |
 
 It won in each of the three. Those are few, though, and the other two are today's prices.
 
-Earlier checks were mixed. Checked on 2019-2022 only, DynastyProcess did as well or a little better (36 to 37 and 17 to 20). Leaving each of the 12 seasons from 2011 to 2022 out in turn, this scale beat it for the top 24 (45 to 51) and tied KeepTradeCut's (46). A simpler curve and an average of the two curves were no better.
+**A mistake, fixed on 31 December 2026.** The first version left out only the season being ranked, not the same player's other seasons, whose futures overlap with it. So the ranking knew part of the answer, and the first few places came out too far ahead: the 24th place cost 6,915 instead of 7,894. Two of ten AI reviewers found it independently. Now a player is never compared with himself (`predict` in `dsv/players.py`). The check above was run again after the fix, so it's no longer a one-time look at untouched seasons.
+
+Earlier checks were mixed. Checked on 2019-2022 only, DynastyProcess did as well or better (33 to 33 and 17 to 21). Leaving each of the 12 seasons from 2011 to 2022 out in turn, this scale beat it for the top 24 (47 to 57), and KeepTradeCut's was about as close (49). A simpler curve and an average of the two curves were no better.
 
 ### The pick curve
 
@@ -161,14 +163,14 @@ The old curve had a minimum that kept late picks too high. The new one falls all
 
 | | This project | FantasyPros | KeepTradeCut | What really happened |
 |---|---|---|---|---|
-| Picks next to each other: average miss, 14 drafts | 23.9 | 26.6 | 23.9 | |
-| Picks next to players: average miss, 12 drafts | 26.1 | 25.9 | 26.5 | |
-| Round 1, points per pick | 105 | 103 | 127 | 106 |
-| Round 2 | 45 | 25 | 44 | 52 |
+| Picks next to each other: average miss, 14 drafts | 23.9 | 27.9 | 23.9 | |
+| Picks next to players: average miss, 12 drafts | 26.1 | 25.9 | 26.7 | |
+| Round 1, points per pick | 105 | 105 | 128 | 106 |
+| Round 2 | 45 | 26 | 45 | 52 |
 | Round 3 | 25 | 10 | 15 | 24 |
-| Round 4 | 15 | 7 | 8 | 12 |
+| Round 4 | 15 | 6 | 7 | 12 |
 
-By round, the FantasyPros prices undersold round 2 by 27 points a pick (give or take 7) and round 3 by 14 (give or take 5). Ours are within the luck in every round. But pick by pick the three miss by about the same, and next to each other we only tie KeepTradeCut. These drafts also helped choose the curve, and the 2024 and 2025 drafts were already used for the check above, so there's no untouched draft left to test on. The next one is 2027.
+By round, the FantasyPros prices undersold round 2 by 26 points a pick (give or take 7) and round 3 by 14 (give or take 5). Ours come out close in every round, but that's partly built in, because they're the average of the other drafts. Pick by pick the three miss by about the same, and next to each other we only tie KeepTradeCut. These drafts also helped choose the curve, and the 2024 and 2025 drafts were already used for the check above, so there's no untouched draft left to test on. The next one is 2027.
 
 ### Against the market
 

@@ -70,24 +70,28 @@ def predict(train: pd.DataFrame, query: pd.DataFrame, bw: dict = None, ridge: fl
     Similar = close in age, level and log draft pick, same position. Within those, a straight-line fit on
     level corrects the pull toward the middle at the edges (the very best players would otherwise be
     compared mostly with players a bit worse than them). Each season back in time counts `recency` times as
-    much as the one after it, because the game has been getting younger. Where history is thin (fewer than about 40
+    much as the one after it, because the game has been getting younger. A player is never compared with his own other
+    seasons: their futures overlap with his, so they'd give away part of the answer. Where history is thin (fewer than about 40
     comparable player-seasons, e.g. a 40-year-old QB) the net is widened step by step."""
     bw = bw or BW
     H = settings.PLAYER_HORIZON
     cols = ["fut"] + [f"f{k}" for k in range(1, H + 1)]
     out = np.full((len(query), H + 1), np.nan)
     q = query.reset_index(drop=True)
+    who = q["player_id"].tolist() if "player_id" in q else [None] * len(q)
     for pos in q["position"].unique():
         T = train[train["position"] == pos]
+        ids = T["player_id"].to_numpy() if "player_id" in T else np.full(len(T), "")
         A = T[["age", "level", "logpick"]].to_numpy(float)
         Y = T[cols].to_numpy(float)
         tw = recency ** (T["t"].max() - T["t"].to_numpy(float))   # recent seasons count more
         for i in q.index[q["position"] == pos]:
             age, lvl, lp = q.at[i, "age"], q.at[i, "level"], q.at[i, "logpick"]
+            others = ids != who[i]
             for sc in (1, 1.4, 2, 3, 4.5):
                 bl = bw["level"] * (1 + 0.1 * abs(lvl)) * sc
                 w = np.exp(-0.5 * (((A[:, 0] - age) / (bw["age"] * sc)) ** 2 + ((A[:, 1] - lvl) / bl) ** 2
-                                   + ((A[:, 2] - lp) / bw["pick"]) ** 2)) * tw
+                                   + ((A[:, 2] - lp) / bw["pick"]) ** 2)) * tw * others
                 if w.sum() ** 2 / max((w ** 2).sum(), 1e-12) >= 40:
                     break
             Z = np.column_stack([np.ones(len(A)), A[:, 1] - lvl])

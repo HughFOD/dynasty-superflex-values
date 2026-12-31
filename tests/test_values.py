@@ -227,7 +227,7 @@ def test_a_tiny_change_in_average_rank_is_a_tiny_move():
 
 def test_a_day_with_bad_data_is_refused():
     old = json.loads(prices.PRICES.read_text())
-    then = prices.experts(prices.ORDER_EXPERTS)
+    then = prices.experts(prices.REVIEW_EXPERTS)
     prices.check(old, old, then, then)
     late, bare, mixed = (json.loads(json.dumps(old)) for _ in range(3))
     late["listed"] = "2026-11-01"
@@ -281,10 +281,17 @@ def test_adding_prices_up_is_adding_points_up():
     assert (v[10] ** 2 + v[30] ** 2) / v[5] ** 2 == pytest.approx((p[10] + p[30]) / p[5], rel=0.01)
 
 
-def test_new_scale_kept_the_order_and_the_prices_set_by_hand():
-    """Changing the scale on 26 December 2026 changed prices, not places."""
-    o = pd.read_csv(prices.ORDER)
-    then = prices.experts(prices.ORDER_EXPERTS)
+def test_a_player_is_never_compared_with_his_own_other_seasons():
+    d = pd.DataFrame({"player_id": ["a"] * 30 + ["b"] * 60, "position": "WR", "age": 25.0, "level": 5.0, "logpick": 1.0, "t": 2015,
+                      **{c: [900.0] * 30 + [100.0] * 60 for c in ["fut"] + [f"f{k}" for k in range(1, settings.PLAYER_HORIZON + 1)]}})
+    guess = players.predict(d, d.iloc[[0, 89]])[:, 0]
+    assert guess[0] == pytest.approx(100, rel=0.02) and guess[1] == pytest.approx(900, rel=0.02)
+
+
+def test_our_order_starts_from_the_review_and_waits_for_news():
+    o = pd.read_csv(prices.REVIEW).query("value > 0").reset_index(drop=True)
+    o["place"] = o["value"].rank(ascending=False, method="first")
+    then = prices.experts(prices.REVIEW_EXPERTS)
     e = o["name"].map(formats.norm).map(lambda n: formats.ALIAS.get(n, n)).map(then["ecr_2qb"]).fillna(600)
     review = pd.Series(prices.price_at(o["place"], prices.ladder()))
     assert prices.our_places(review, review * 0.8, prices.steps(e, e, prices.ladder())).tolist() == o["place"].tolist()

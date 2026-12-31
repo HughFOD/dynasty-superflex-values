@@ -2,7 +2,7 @@
 
 Every player has two prices for each scoring format, on the same scale:
 
-* ours: the AI review's order (data/review/2026-12-23.csv), as it stood on 25 December (2026-12-25_order.csv). From there a
+* ours: the AI review's order (data/review/2026-12-23.csv), on 23 December. From there a
   player's price moves by the same percentage as the experts have moved him since, so news still gets in. If the experts move toward our price, ours waits for them.
 * experts: FantasyPros's superflex ranking, collected by DynastyProcess every Friday, adjusted for 6-point passing TDs
   and the tight end premium.
@@ -32,8 +32,6 @@ from . import data, formats, league, scale
 
 REVIEW = data.ROOT / "data" / "review" / "2026-12-23.csv"
 REVIEW_EXPERTS = data.ROOT / "data" / "review" / "2026-12-23_experts.csv"   # the expert list in force that day
-ORDER = data.ROOT / "data" / "review" / "2026-12-25_order.csv"      # our order when the price scale became our own
-ORDER_EXPERTS = data.ROOT / "data" / "review" / "2026-12-25_experts.csv"   # and the expert list that day (Drew Allar from the list before: see believable)
 BY_HAND = data.ROOT / "data" / "review" / "set_by_hand.csv"   # players without a team, placed one by one
 INPUTS = data.ROOT / "output" / "price_inputs.json"
 PRICES = data.ROOT / "output" / "prices.json"
@@ -179,7 +177,8 @@ def pool(now: pd.DataFrame, then: pd.DataFrame, ids: dict, inp: dict, playing: s
     """Every priced player with his place on our list and the experts'. Players the review doesn't cover get the
     experts' place on both and don't move anyone else's price."""
     rungs = ladder()
-    o = pd.read_csv(ORDER)
+    o = pd.read_csv(REVIEW).query("value > 0").reset_index(drop=True)
+    o["place"] = o["value"].rank(ascending=False, method="first")
     o["k"] = o["name"].map(formats.norm).map(lambda n: formats.ALIAS.get(n, n))
     o = o.set_index("k")
     last = now["ecr_2qb"].max() + 50
@@ -269,7 +268,7 @@ def refresh(today: str = None) -> dict:
     when the experts have published a new list."""
     today = today or dt.datetime.now(dt.timezone.utc).date().isoformat()
     inp = json.loads(INPUTS.read_text())
-    now, then = experts(FRESH / "experts.csv"), experts(ORDER_EXPERTS)
+    now, then = experts(FRESH / "experts.csv"), experts(REVIEW_EXPERTS)
     if len(now) < 350:
         raise ValueError(f"only {len(now)} players in the expert list")
     listed = str(now["scrape_date"].max())

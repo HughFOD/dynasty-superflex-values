@@ -26,9 +26,9 @@ from dsv import ages, data, evaluate, league, picks, players, prices, scale  # n
 TEAMS, SEASONS = settings.DEFAULT_TEAMS, settings.SEASONS_TESTED
 N = TEAMS * settings.ROOKIE_ROUNDS
 OUT = data.ROOT / "backtest" / "pick_prices.json"
-# The calculator's prices for the 2027 picks until 26 December 2026: early, mid and late in each round, by FantasyPros's
-# ranks of 18 December on this page's own price scale.
-BEFORE = [[6767, 4752, 3883], [3074, 2576, 2200], [1891, 1691, 1532], [1481, 1407, 1375]]
+# Where FantasyPros's ranks of 18 December 2026 put the 2027 picks among the players (early, mid and late in each round). The
+# calculator priced picks at these places until our own prices.
+BEFORE = [[26.0, 63.7, 89.3], [122.0, 148.7, 173.9], [199.1, 218.4, 235.8], [241.9, 251.2, 255.4]]
 
 
 def by_slot(tiers) -> np.ndarray:
@@ -104,6 +104,6 @@ if __name__ == "__main__":
     s["age"] = data.age_on(s["player_id"].map(data.players().set_index("gsis_id")["birth_date"]), s["season"])
     s = s[s["season"] <= settings.LAST_FULL_SEASON]
     got = drafts(s, dr)
-    rivals = {"fantasypros": by_slot(BEFORE), "ktc": evaluate.ktc_shape(data.ktc_pick_values(), N, TEAMS)}
+    rivals = {"fantasypros": by_slot(prices.price_at(np.array(BEFORE), prices.ladder())), "ktc": evaluate.ktc_shape(data.ktc_pick_values(), N, TEAMS)}
     OUT.write_text(json.dumps({"shape": shape(got, rivals), "level": level(got, rivals, s, dr)}, indent=1))
     print(OUT.read_text())

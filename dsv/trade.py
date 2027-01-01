@@ -39,9 +39,8 @@ def day(iso: str) -> str:
 
 CSS = myleague.CSS + r"""
 /* the beam: every piece is a ball on a seesaw that pivots on a football */
-.how{color:var(--muted);text-align:center;font-size:1rem;line-height:1.4;margin:22px auto 0;max-width:72ch;text-wrap:balance}
+.how{margin:8px 0 0}
 .eg{text-align:center;max-width:62ch;margin:0 auto}.eg p{margin:0;line-height:1.45;text-wrap:balance}
-.eg button{font:600 .95rem var(--font);color:var(--ink);background:none;border:0;padding:0 4px;min-height:44px;cursor:pointer;text-decoration:underline;text-decoration-color:var(--pale);text-underline-offset:5px}.eg button:hover{text-decoration-color:var(--ink);text-decoration-thickness:2px}
 .whose{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:14px 0 0}.whose span{margin-right:6px;font-weight:600}@media (max-width:480px){.whose span{flex:0 0 100%;margin:0;text-align:center}}
 .whose button{min-height:44px;padding:0 18px;border:0;border-radius:22px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--edge);color:var(--ink);font-weight:700;font-size:.95rem;cursor:pointer}.whose button:hover{background:var(--hover)}
 .beam{margin:16px 0 0}
@@ -111,11 +110,11 @@ cursor:pointer;min-height:52px;text-align:left;line-height:1.2;min-width:0}
 .trade-tools button{font-weight:600;font-size:.95rem;color:var(--ink);background:none;border:0;padding:0 4px;cursor:pointer;min-height:44px;
 text-decoration:underline;text-decoration-color:var(--pale);text-decoration-thickness:1px;text-underline-offset:5px}
 .trade-tools button:hover{text-decoration-color:var(--ink);text-decoration-thickness:2px}
-.trade-notes{margin:26px 0 0}.trade-notes>p{max-width:68ch}
+.trade-notes{margin:14px 0 0}.trade-notes>p{max-width:68ch}
 .trade-notes details{margin-top:16px}
 @media (max-width:640px){
 #trade .sides{gap:0 16px;margin-top:16px}
-.how{font-size:.94rem;margin-top:16px}.beam{margin-top:10px}.verdict-box{padding-top:8px}
+.beam{margin-top:10px}.verdict-box{padding-top:8px}
 .side h3{font-size:1rem;margin-bottom:8px}.side h3 .tot{font-size:1.35rem}
 .find{position:static}.opts{top:auto;margin-top:6px;max-height:196px}.side .adj{font-size:.86rem}
 .find input{font-size:1rem;padding:10px 6px 10px 36px;min-height:50px;background-position:12px center;background-size:15px}
@@ -166,22 +165,22 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
     return f"""
 <section id="trade">
 <h2 class="sr">Who wins the trade?</h2>
+<div class="eg" id="eg" hidden><p><b>Example trade.</b> <span id="eg-say"></span></p></div>
 {myleague.HTML}
-<div class="eg" id="eg" hidden><p><b>Example trade.</b> <span id="eg-say"></span></p><button type="button" id="eg-clear">Clear it and check your own</button></div>
 <p class="whose" id="whose" hidden><span>Someone shared this trade.</span> <button type="button" data-mine="a">I'm Side A</button><button type="button" data-mine="b">I'm Side B</button></p>
 <div class="beam" aria-hidden="true"><svg id="tbeam"></svg></div>
 <div class="verdict-box" aria-live="polite">
 <p class="say" id="tsay">Add a trade.</p>
 <p class="sub" id="tsub"></p>
 </div>
-<p class="how">Type a player's name, or a pick in the draft of new NFL players (rookies) that dynasty leagues hold each year. 1.04 means round 1, pick 4. For a later year, type something like 2028 1st, which counts as a middle first-round pick. Prices run from 0 to 10,000.</p>
 <div class="sides">{side("a", "You get")}{side("b", "They get")}</div>
+<details class="tap how"><summary>Picks: 1.04 means round 1, pick 4</summary><div><p class="note">Picks are for the draft of new NFL players (rookies) that dynasty leagues hold each year. For a later year, type something like 2028 1st, which counts as a middle first-round pick. Prices run from 0 to 10,000.</p></div></details>
 <p class="twhy" id="twhy" hidden>Several average players don't add up to a star, so each extra piece counts for less than its full price. Two players worth 5,000 each count as about {two:,}, not 10,000. That's because prices are the square root of points: a player at 5,000 is expected to bring a quarter of the points of one at 10,000, not half. One-for-one trades aren't affected. The price doesn't include the roster spots that extra players take up, so if you'd have to drop someone good, count that yourself.</p>
 <div class="evens" id="tevens" hidden><p class="lab" id="tevens-lab"></p><p class="note" id="tevens-note"></p><div class="chips" id="tevens-list"></div></div>
 <div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
 {myleague.TABLE}
 <div class="trade-notes">
-<p>A gap under 5% is even. Prices for the top {forecast.TOP} players are mostly an opinion: an AI review from {day(P["review"])}, updated with FantasyPros's {day(P["listed"])} rankings. Below that they come from our own numbers. Teams and injuries were checked on {day(P["checked"])}.</p>
+<p>A gap under 5% is even. Player prices are an opinion, from an AI review and our own numbers.</p>
 <details><summary>How picks are priced</summary><div><p>Pick prices are this page's own. They come from what the rookies taken at each pick in the 14 drafts from 2010 to 2023 went on to score over their first six seasons, so they can be compared with players. Seasons the newer rookies haven't played yet are estimated, and so is the draft order before 2020.</p>
 <p>A 2028 pick is expected to bring 85% of the points of the same 2027 pick, and a 2029 pick 85% of that, because you wait longer. In price, that's about 8% less each year.</p>
 <p>They assume a normal class. They don't know if 2027 or 2028 looks strong or weak, so adjust if you have a view. And 14 drafts can't settle it: with this page's usual scoring, the 1.01 could fairly be anywhere from about {low} to {high}.</p></div></details>
@@ -190,6 +189,7 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 superflex league with full PPR, +0.5 for tight ends and 6-point passing TDs. It's an opinion, so it can't be tested on past seasons.</p>
 <p class="note">We also have our own numbers. They look at each player's age, position, draft pick, games, usage and efficiency over the last three seasons, and at what similar players since 2012 went on to score. Among the review's top {forecast.TOP} players they count for a quarter of the order.
 The other {sum(not p[7] for p in P["players"])} players are ordered by those numbers alone. On past seasons that did as well as FantasyPros's rankings there, not better. <a href="testing.html#tried">What we tested</a>.</p>
+<p class="note">The review is from {day(P["review"])}, and prices were last updated with FantasyPros's {day(P["listed"])} rankings. Teams and injuries were checked on {day(P["checked"])}.</p>
 <p class="note">The review isn't redone every week. When this page is updated in between, each top-{forecast.TOP} player's price moves by about the same percentage as FantasyPros's superflex rankings have moved him, so news about injuries and jobs gets in.
 If FantasyPros comes toward this page's price, it stays where it is until they meet. The FantasyPros list this starts from is five days older than the review, so some news may be counted twice.
 FantasyPros averages the rankings of many fantasy football writers, and DynastyProcess collects that average every Friday. Its list also decides which lesser-known players are included here.
@@ -243,7 +243,7 @@ const EXAMPLE = __EXAMPLE__;
 let EG = false;
 function dropExample(){ if(!EG) return; EG=false; TRADE.a=[]; TRADE.b=[]; }
 function drawExample(){
-  document.getElementById('eg').hidden=!EG; if(!EG) return;
+  document.getElementById('eg').hidden=document.getElementById('eg-clear').hidden=!EG; if(!EG) return;
   const say=id=>{ const a=ASSETS[id]; return a.kind==='pick'?`a ${a.year} ${['first','second','third','fourth'][a.round-1]}-round draft pick`:a.name; };
   const list=k=>TRADE[k].map(say).join(' and ');
   document.getElementById('eg-say').textContent=`You get ${list('a')}. They get ${list('b')}.`;

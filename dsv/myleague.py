@@ -2,7 +2,7 @@
 public API for the league, and only remembers which league it was on that device."""
 
 HTML = """<div class="mine" id="mine">
-<div class="start"><button type="button" class="open" id="eg-clear" hidden>Check your own</button><button type="button" class="open" id="lg-open" aria-expanded="false" aria-controls="lg-form">Use my Sleeper league</button></div>
+<div class="start"><button type="button" class="open" id="eg-clear" hidden>Check your own</button><button type="button" class="open" id="lg-open" aria-expanded="false" aria-controls="lg-form">Use my Sleeper app league</button></div>
 <form id="lg-form" hidden><label for="lg-name">Your Sleeper username, or a league ID</label>
 <div class="row"><input id="lg-name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"><button type="submit">Find</button></div>
 <p class="note">Your league comes straight from Sleeper. Only this device remembers which one, and it loads again on your next visit.</p></form>
@@ -44,7 +44,7 @@ CSS = r"""
 #lg-table td:first-child{white-space:normal;min-width:120px}#lg-table td button{font:700 1rem/1.3 var(--font);color:var(--ink);background:none;border:0;padding:8px 0;min-height:44px;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--pale);text-underline-offset:4px;overflow-wrap:anywhere}
 #lg-table td{vertical-align:middle;padding-top:4px;padding-bottom:4px;color:var(--ink)}#lg-table tr.me td{background:var(--soft)}#lg-table tr.me td:first-child{font-weight:700;padding-left:8px}
 #lg-table td.top{font-weight:800}#lg-table td.low{color:var(--muted)}
-@media (max-width:640px){.mine{margin:8px auto 6px}.mine .start button{font-size:.95rem;padding:0 15px}#lg-on .acts{flex-direction:column;align-items:flex-end}.from{font-size:.86rem;gap:6px}.from>span{display:none}.from select{font-size:1rem;padding:0 6px}#lg-table table{font-size:.9rem}#lg-table td,#lg-table th{padding-right:9px}#lg-table td:first-child{min-width:104px}}
+@media (max-width:640px){.mine{margin:8px auto 16px}.start{gap:6px}.mine .start button{font-size:.92rem;padding:0 11px}#lg-on .acts{flex-direction:column;align-items:flex-end}.from{font-size:.86rem;gap:6px}.from>span{display:none}.from select{font-size:1rem;padding:0 6px}#lg-table table{font-size:.9rem}#lg-table td,#lg-table th{padding-right:9px}#lg-table td:first-child{min-width:104px}}
 """
 
 JS = r"""

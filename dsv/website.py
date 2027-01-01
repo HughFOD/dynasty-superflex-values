@@ -330,7 +330,7 @@ footer{margin:0 0 56px;padding:28px 0 0;border-top:2px solid var(--ink);color:va
 @media (max-width:900px){.eq{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){
 .wrap{padding:0 16px}.bar{margin:0 -16px;padding:4px 16px}
-#trade{padding-top:16px}#picks{padding:64px 0 44px}.sec>summary{padding:22px 0}
+#trade{padding-top:10px}#picks{padding:64px 0 44px}.sec>summary{padding:22px 0}
 header.top{padding:8px 0 0;align-items:flex-start}header.top span.right{gap:10px}#theme{padding:0 14px}header.top .code,#theme .wide{display:none}
 .lede{font-size:1rem;margin-bottom:8px}.intro{margin:2px 0 8px}.intro p{font-size:1rem;line-height:1.45}.intro .muted{font-size:.94rem}.why{font-size:1.1rem}
 #mini:not([hidden]):not(:empty){display:block}
@@ -873,10 +873,10 @@ grown into their roles. Value falls off more gently, so a pile of second and thi
 <div class="eq" id="eq"></div>
 <details class="tap"><summary>Why the calculator can differ a little</summary><div><p class="note">Both use the same drafts, and both add up points. But the calculator counts a rookie's first six seasons and this counts whole careers, so it can land a pick or two away.</p></div></details>
 <h3 style="margin:44px 0 6px">Every pick</h3>
-<p class="note"><b>Points</b> are the average per season in years 1 to 3. <b>Starter season</b> is the chance of at least one season good enough to start in those years.</p>
+<p class="note"><b>Points</b> are the average per season in years 1 to 3. <b>Starter season</b> is the chance of at least one season good enough to start in those years. The bar shows which positions usually go at that pick.</p>
 <div class="picks"><table id="picktable"><thead><tr><th>Pick</th><th>% of a 1.01</th><th>Points a season</th><th>Starter season</th><th>Usually</th><th>Best and worst taken here</th></tr></thead><tbody></tbody></table></div>
 <button type="button" class="showall" id="showall" aria-controls="picktable" aria-expanded="false"></button>
-<details class="tap"><summary>More about this table</summary><div><p class="note">The averages include players who never made it. The bar shows which positions usually go at that pick. Best and worst are from the 2010-2023 drafts. The draft order before 2020 is rebuilt, because there are too few real rookie drafts from then. From 2020 it's real.</p></div></details>
+<details class="tap"><summary>More about this table</summary><div><p class="note">The averages include players who never made it. Best and worst are from the 2010-2023 drafts. The draft order before 2020 is rebuilt, because there are too few real rookie drafts from then. From 2020 it's real.</p></div></details>
 <div class="more">
 <details><summary>The first pick of each round, and how sure it is</summary><div>
 <div class="vs">

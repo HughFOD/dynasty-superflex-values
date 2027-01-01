@@ -174,7 +174,7 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 <p class="sub" id="tsub"></p>
 </div>
 <div class="sides">{side("a", "You get")}{side("b", "They get")}</div>
-<details class="tap how"><summary>Picks: 1.04 means round 1, pick 4</summary><div><p class="note">Picks are for the draft of new NFL players (rookies) that dynasty leagues hold each year. For a later year, type something like 2028 1st, which counts as a middle first-round pick. Prices run from 0 to 10,000.</p></div></details>
+<details class="tap how"><summary>How to type a pick, like 1.04 or 2028 1st</summary><div><p class="note">1.04 means round 1, pick 4. Picks are for the draft of new NFL players (rookies) that dynasty leagues hold each year. For a later year, type something like 2028 1st, which counts as a middle first-round pick. Prices run from 0 to 10,000.</p></div></details>
 <p class="twhy" id="twhy" hidden>Several average players don't add up to a star, so each extra piece counts for less than its full price. Two players worth 5,000 each count as about {two:,}, not 10,000. That's because prices are the square root of points: a player at 5,000 is expected to bring a quarter of the points of one at 10,000, not half. One-for-one trades aren't affected.</p>
 <div class="evens" id="tevens" hidden><p class="lab" id="tevens-lab"></p><p class="note" id="tevens-note"></p><div class="chips" id="tevens-list"></div></div>
 <div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>

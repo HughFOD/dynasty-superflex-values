@@ -143,7 +143,7 @@ def by_hand(P: dict) -> str:
         return ""
     who = [name[i] for i in P["by_hand"]]
     names = who[0] if len(who) == 1 else ", ".join(who[:-1]) + " and " + who[-1]
-    return f'''<p class="note">{names} {"was" if len(who) == 1 else "were"} priced one by one instead. They have no team, and neither our numbers nor FantasyPros's rankings account for that well.</p>'''
+    return f'''<p class="note">{names} {"was" if len(who) == 1 else "were"} priced one by one instead. They have no team, and our numbers don't know that.</p>'''
 
 
 def html() -> str:
@@ -174,13 +174,13 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 <p class="sub" id="tsub"></p>
 </div>
 <div class="sides">{side("a", "You get")}{side("b", "They get")}</div>
-<details class="tap how"><summary>Picks: 1.04 means round 1, pick 4</summary><div><p class="note">Picks are for the draft of new NFL players (rookies) that dynasty leagues hold each year. For a later year, type something like 2028 1st, which counts as a middle first-round pick. Prices run from 0 to 10,000.</p></div></details>
+<details class="tap how"><summary>How to type a pick, like 1.04 or 2028 1st</summary><div><p class="note">1.04 means round 1, pick 4. Picks are for the draft of new NFL players (rookies) that dynasty leagues hold each year. For a later year, type something like 2028 1st, which counts as a middle first-round pick. Prices run from 0 to 10,000.</p></div></details>
 <p class="twhy" id="twhy" hidden>Several average players don't add up to a star, so each extra piece counts for less than its full price. Two players worth 5,000 each count as about {two:,}, not 10,000. That's because prices are the square root of points: a player at 5,000 is expected to bring a quarter of the points of one at 10,000, not half. One-for-one trades aren't affected. The price doesn't include the roster spots that extra players take up, so if you'd have to drop someone good, count that yourself.</p>
 <div class="evens" id="tevens" hidden><p class="lab" id="tevens-lab"></p><p class="note" id="tevens-note"></p><div class="chips" id="tevens-list"></div></div>
 <div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
 {myleague.TABLE}
 <div class="trade-notes">
-<p>A gap under 5% is even. Player prices are an opinion, from an AI review and our own numbers.</p>
+<p>A gap under 5% is even. Player prices are an opinion, from an AI review, our own numbers and FantasyPros.</p>
 <details><summary>How picks are priced</summary><div><p>Pick prices are this page's own. They come from what the rookies taken at each pick in the 14 drafts from 2010 to 2023 went on to score over their first six seasons, so they can be compared with players. Seasons the newer rookies haven't played yet are estimated, and so is the draft order before 2020.</p>
 <p>A 2028 pick is expected to bring 85% of the points of the same 2027 pick, and a 2029 pick 85% of that, because you wait longer. In price, that's about 8% less each year.</p>
 <p>They assume a normal class. They don't know if 2027 or 2028 looks strong or weak, so adjust if you have a view. And 14 drafts can't settle it: with this page's usual scoring, the 1.01 could fairly be anywhere from about {low} to {high}.</p></div></details>
@@ -188,12 +188,11 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 <p class="note">Values run from 0 to about 10,000. An AI review ranked the players on role, efficiency, age, health, trade market and scoring, for a 10-team
 superflex league with full PPR, +0.5 for tight ends and 6-point passing TDs. It's an opinion, so it can't be tested on past seasons.</p>
 <p class="note">We also have our own numbers. They look at each player's age, position, draft pick, games, usage and efficiency over the last three seasons, and at what similar players since 2012 went on to score. Among the review's top {forecast.TOP} players they count for a quarter of the order.
-The other {sum(not p[7] for p in P["players"])} players are ordered by those numbers alone. On past seasons that did as well as FantasyPros's rankings there, not better. <a href="testing.html#tried">What we tested</a>.</p>
+For the other {sum(not p[7] for p in P["players"])} players, they count for half and FantasyPros's rankings for the other half. On past seasons that did about as well as FantasyPros alone. <a href="testing.html#tried">What we tested</a>.</p>
 <p class="note">The review is from {day(P["review"])}, and prices were last updated with FantasyPros's {day(P["listed"])} rankings. Teams and injuries were checked on {day(P["checked"])}.</p>
-<p class="note">The review isn't redone every week. When this page is updated in between, each top-{forecast.TOP} player's price moves by about the same percentage as FantasyPros's superflex rankings have moved him, so news about injuries and jobs gets in.
+<p class="note">The review isn't redone every week. When this page is updated in between, each top-{forecast.TOP} player's price moves by about the same percentage as FantasyPros's superflex rankings have moved him, so news about injuries and jobs gets in. Below that, half the order is always FantasyPros's latest.
 If FantasyPros comes toward this page's price, it stays where it is until they meet. The FantasyPros list this starts from is five days older than the review, so some news may be counted twice.
-FantasyPros averages the rankings of many fantasy football writers, and DynastyProcess collects that average every Friday. Its list also decides which lesser-known players are included here.
-Their prices follow what they do on the field, so news like a new starting job reaches them more slowly.</p>
+FantasyPros averages the rankings of many fantasy football writers, and DynastyProcess collects that average every Friday. Its list also decides which lesser-known players are included here.</p>
 {by_hand(P)}
 <p class="note">The price scale is this page's own. After each season from {sc["seasons"][0]} to {sc["seasons"][1]}, players were ranked by what similar players had gone on to score. Then we looked at what the player at each place did over his next six seasons.
 The first place is 10,000 and the rest follow a smooth curve through those results: the 24th is about {at(24)}, the 50th {at(50)} and the 100th {at(100)}. Until 26 December 2026 the scale came from KeepTradeCut. Picks sit on the same price scale, at the points their rookies are expected to bring.

@@ -330,7 +330,7 @@ footer{margin:0 0 56px;padding:28px 0 0;border-top:2px solid var(--ink);color:va
 @media (max-width:900px){.eq{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){
 .wrap{padding:0 16px}.bar{margin:0 -16px;padding:4px 16px}
-#trade{padding-top:16px}#picks{padding:64px 0 44px}.sec>summary{padding:22px 0}
+#trade{padding-top:10px}#picks{padding:64px 0 44px}.sec>summary{padding:22px 0}
 header.top{padding:8px 0 0;align-items:flex-start}header.top span.right{gap:10px}#theme{padding:0 14px}header.top .code,#theme .wide{display:none}
 .lede{font-size:1rem;margin-bottom:8px}.intro{margin:2px 0 8px}.intro p{font-size:1rem;line-height:1.45}.intro .muted{font-size:.94rem}.why{font-size:1.1rem}
 #mini:not([hidden]):not(:empty){display:block}
@@ -770,9 +770,10 @@ def build(theme: str = None) -> str:
          f"The calculator used to price picks by where FantasyPros ranks them. Over the 2012-2023 drafts that undersold second-rounders: they brought {rd('real')} points above a free player "
          f"over three seasons, and players at the same price brought {rd('fantasypros')}. Our own prices came to {rd('ours')}. Pick by pick, though, these two and KeepTradeCut all miss by about {pp["level"]["ours"]["miss"]:.0f} points, "
          "because a single pick is mostly luck. These drafts also helped build our prices, so it isn't a fresh test."),
-        ("Our own order for players", "Tied below 150th, worse at the top",
+        ("Our own order for players", "No clear gain below 150th, worse at the top",
          f"We ranked players by age, position, draft pick, usage and efficiency, and compared that with FantasyPros's list from each January from 2020 to 2026. "
-         f"Outside FantasyPros's first 150, our next 120 went on to bring {po['lower']['points']['ours']['all']:.1f} points each above a free player, and FantasyPros's brought {po['lower']['points']['fantasypros']['all']:.1f}. That's a tie, so we use our own there. "
+         f"Of the players FantasyPros had below 150th, its next 120 went on to bring {po['lower']['by_share']['0']['all']:.1f} points each above a free player. With our numbers as half of the order it was {po['lower']['by_share']['0.5']['all']:.1f}. "
+         "Most of that gain is from one year, 2021, and the last two years were level. "
          f"In the first 150 our numbers alone missed by {po['upper']['1']['miss']:.0f} points a player and FantasyPros by {po['upper']['0']['miss']:.0f}. Counting ours for a quarter brought it to {po['upper']['0.25']['miss']:.0f}, a small gain. "
          "These seasons also helped set the details, so it isn't a fresh test. On this page that quarter is mixed with the AI review, and that exact mix can't be tested."),
         ("Charging extra for a pile of players", "Not clear enough",
@@ -882,10 +883,10 @@ grown into their roles. Value falls off more gently, so a pile of second and thi
 <div class="eq" id="eq"></div>
 <details class="tap"><summary>Why the calculator can differ a little</summary><div><p class="note">Both use the same drafts, and both add up points. But the calculator counts a rookie's first six seasons and this counts whole careers, so it can land a pick or two away.</p></div></details>
 <h3 style="margin:44px 0 6px">Every pick</h3>
-<p class="note"><b>Points</b> are the average per season in years 1 to 3. <b>Starter season</b> is the chance of at least one season good enough to start in those years.</p>
+<p class="note"><b>Points</b> are the average per season in years 1 to 3. <b>Starter season</b> is the chance of at least one season good enough to start in those years. The bar shows which positions usually go at that pick.</p>
 <div class="picks"><table id="picktable"><thead><tr><th>Pick</th><th>% of a 1.01</th><th>Points a season</th><th>Starter season</th><th>Usually</th><th>Best and worst taken here</th></tr></thead><tbody></tbody></table></div>
 <button type="button" class="showall" id="showall" aria-controls="picktable" aria-expanded="false"></button>
-<details class="tap"><summary>More about this table</summary><div><p class="note">The averages include players who never made it. The bar shows which positions usually go at that pick. Best and worst are from the 2010-2023 drafts. The draft order before 2020 is rebuilt, because there are too few real rookie drafts from then. From 2020 it's real.</p></div></details>
+<details class="tap"><summary>More about this table</summary><div><p class="note">The averages include players who never made it. Best and worst are from the 2010-2023 drafts. The draft order before 2020 is rebuilt, because there are too few real rookie drafts from then. From 2020 it's real.</p></div></details>
 <div class="more">
 <details><summary>The first pick of each round, and how sure it is</summary><div>
 <div class="vs">

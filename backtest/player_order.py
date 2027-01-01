@@ -3,8 +3,9 @@ January from 2020 to 2026, on what players went on to do since (points above a f
 The forecast for a January only learns from seasons finished by then. The first five were used to make choices; the last
 two (after 2024 and 2025) were looked at once, afterwards, except that the CAME_TRUE shares use all seven.
 
-lower: the players FantasyPros didn't have in its first 150. Points per player for the first 50 and next 70 of them, in
-    FantasyPros's order and in ours. For ours, the CAME_TRUE shares are worked out without that January.
+lower: the players FantasyPros had below its first 150. Points per player for the first 50 and next 70 of them, when our
+    forecast counts for none (so FantasyPros's order), some or all of the order. The CAME_TRUE shares are worked out without
+    that January. rank_match: how well the whole order fits what happened (1 = perfectly, 0 = not at all).
 upper: the first 150. How far off prices are when our forecast counts for none, some or all of the order.
 piles: trades replayed on the same seasons: a star for 1 to 6 lesser players whose prices add up to the same. Points gained
     over three seasons by the side that gets the pile and by the side that gets the star. "best" sets every lineup knowing
@@ -26,7 +27,7 @@ from dsv import data, forecast, formats, league, prices, scale  # noqa: E402
 
 LISTS, OUT = data.ROOT / "data" / "past_lists", data.ROOT / "backtest" / "player_order.json"
 YEARS, LAST, D = range(2019, 2026), 2026, settings.DISCOUNT
-MIXES = (0, 0.15, 0.25, 0.35, 0.5, 1)
+MIXES = (0, 0.25, 0.35, 0.5, 0.75, 1)
 ROSTER, MOST = 28, {"QB": 5, "RB": 9, "WR": 11, "TE": 4}
 
 
@@ -49,19 +50,25 @@ def january(r: pd.DataFrame, t: int) -> pd.DataFrame:
 
 
 def lower(q: pd.DataFrame) -> dict:
-    q = q[~(q["place"] <= forecast.TOP)]
-    shares = lambda d: d["real"].groupby(d["stage"]).sum() / d["forecast"].groupby(d["stage"]).sum()
+    q = q[(q["place"] > forecast.TOP) & (q["place"] <= prices.EXTRA_TO + 30)]
+    shares = lambda d: (d["real"].groupby(d["stage"]).sum() / d["forecast"].groupby(d["stage"]).sum()).to_dict()
     rows = []
     for t, g in q.groupby("t"):
-        came = shares(q[(q["t"] != t) & (q["forecast"] > 8)])
-        for who, s in {"ours": g["forecast"] * g["stage"].map(came), "fantasypros": -g["place"].fillna(9999)}.items():
-            n = s.rank(ascending=False, method="first")
-            rows.append({"t": t, "who": who, "first_50": g["real"][n <= 50].mean(), "next_70": g["real"][(n > 50) & (n <= 120)].mean(),
-                         "all": g["real"][n <= 120].mean()})
+        low = g["forecast"] * forecast.came_true(g["position"], g["age"], shares(q[(q["t"] != t) & (q["forecast"] > 8)]))
+        for w in MIXES:
+            n = pd.Series(forecast.order(np.full(len(g), np.nan), g["forecast"], low, g["place"], scale.points()[forecast.TOP:], w), index=g.index)
+            rows.append({"january": t + 1, "ours": w, "first_50": g["real"][n <= 50].mean(), "next_70": g["real"][(n > 50) & (n <= 120)].mean(),
+                         "all": g["real"][n <= 120].mean(), "rank_match": -n.corr(g["real"], method="spearman")})
     d = pd.DataFrame(rows)
-    gap = d.pivot(index="t", columns="who", values="all").pipe(lambda x: x["ours"] - x["fantasypros"])
-    return {"points": d.drop(columns="t").groupby("who").mean().round(1).to_dict("index"), "ours_minus_fantasypros": round(gap.mean(), 1),
-            "give_or_take": round(gap.std(ddof=1) / len(gap) ** 0.5, 1), "came_true": shares(q[q["forecast"] > 8]).round(2).to_dict()}
+    out = {"players_a_year": round(len(q) / q["t"].nunique()), "came_true": {k: round(v, 2) for k, v in shares(q[q["forecast"] > 8]).items()}, "by_share": {}, "by_year": {}}
+    base = d[d["ours"] == 0].set_index("january")["all"]
+    for w, g in d.groupby("ours"):
+        gap = g.set_index("january")["all"] - base
+        out["by_share"][f"{w:g}"] = {**g[["first_50", "next_70", "all"]].mean().round(1).to_dict(), "rank_match": round(g["rank_match"].mean(), 2),
+                                   "against_none": round(gap.mean(), 1), "give_or_take": round(gap.std(ddof=1) / len(gap) ** 0.5, 1)}
+    for y, g in d.groupby("january"):
+        out["by_year"][str(y)] = {f"{w:g}": round(x, 1) for w, x in zip(g["ours"], g["all"])}
+    return out
 
 
 def upper(q: pd.DataFrame) -> dict:
@@ -73,7 +80,7 @@ def upper(q: pd.DataFrame) -> dict:
             p = at(pd.Series(-((1 - w) * np.log(market + 3) + w * np.log(ours + 3))).rank(method="first"))
             off.setdefault(w, []).append(np.sqrt(np.mean((p * g["real"].sum() / p.sum() - g["real"].to_numpy()) ** 2)))
     base = np.array(off[0])
-    return {str(w): {"miss": round(float(np.mean(v)), 1), "against_none": round(float(np.mean(v - base)), 1),
+    return {f"{w:g}": {"miss": round(float(np.mean(v)), 1), "against_none": round(float(np.mean(v - base)), 1),
                      "give_or_take": round(float(np.std(v - base, ddof=1) / len(v) ** 0.5), 1)} for w, v in off.items()}
 
 

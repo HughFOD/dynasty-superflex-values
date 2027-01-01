@@ -36,6 +36,7 @@ BY_HAND = data.ROOT / "data" / "review" / "set_by_hand.csv"   # players without 
 INPUTS = data.ROOT / "output" / "price_inputs.json"
 PRICES = data.ROOT / "output" / "prices.json"
 HISTORY = data.ROOT / "output" / "price_history.csv"
+METHOD = "own2"     # goes with each saved price. Change it when the way prices are made changes
 CALLS = data.ROOT / "output" / "calls.json"
 FRESH = data.RAW / "fresh"
 SLEEPER = "https://api.sleeper.app/v1/players/nfl"
@@ -91,10 +92,12 @@ def setup():
 
 
 def own_numbers() -> dict:
-    """{name|position: expected points} from our own forecast, as of the season in progress."""
+    """{name|position: [expected points, the same for a player the market has passed over]} from our own forecast, as of the
+    season in progress. Ages are those on 1 September, so a birthday never moves a price."""
     q = forecast.forecast(forecast.features(), SEASON).sort_values("forecast", ascending=False)
     q["k"] = q["name"].map(key_name) + "|" + q["position"]
-    return q.drop_duplicates("k").set_index("k")["forecast"].round(2).to_dict()
+    q["low"] = q["forecast"] * forecast.came_true(q["position"], q["age"])
+    return {k: [round(a, 2), round(b, 2)] for k, a, b in q.drop_duplicates("k")[["k", "forecast", "low"]].itertuples(index=False)}
 
 
 def key_name(name: str) -> str:
@@ -211,10 +214,10 @@ def pool(now: pd.DataFrame, then: pd.DataFrame, ids: dict, inp: dict, playing: s
     p["team"] = p.index.to_series().map(now["team"])
     p["age"] = p.index.to_series().map(now["age"]).fillna(pd.Series(o["age"]).reindex(p.index))
 
-    points = np.array([inp["forecast"].get(f"{k}|{pos}", np.nan) for k, pos in zip(p.index, p["position"])])
-    mine = forecast.order(p["place"].where(p["place"] <= forecast.TOP), points, p["experts"], p["position"], p["age"], scale.points())
+    points, low = np.array([inp["forecast"].get(f"{k}|{pos}", [np.nan] * 2) for k, pos in zip(p.index, p["position"])]).T
+    mine = forecast.order(p["place"].where(p["place"] <= forecast.TOP), points, low, p["experts"], scale.points())
     p["looked_at"] = (p["place"] <= forecast.TOP).astype(int)
-    # news still comes from the experts for the players the review looked at. The others only move with our own numbers
+    # the experts' moves since the review. For the other players, today's list is already in `mine`
     price = pd.Series(price_at(mine, rungs), index=p.index)
     looked = p["looked_at"] == 1
     p["ours"] = our_places(price, was.reindex(p.index).where(looked, price), step.reindex(p.index).where(looked, 0.0))
@@ -299,35 +302,43 @@ def refresh(today: str = None) -> dict:
             by_name.setdefault(formats.norm(x["full_name"]) + "|" + x["position"], []).append((not x.get("active"), sid))
 
     playing = {k for k, found in by_name.items() if any(not off and sleeper[sid].get("team") for off, sid in found)}
-    p = pool(now, then, ids, inp, playing)
-    keys = [f"{k}|{pos}" for k, pos in zip(p.index, p["position"])]
-    p["id"] = [a if isinstance(a, str) else (min(by_name[k])[1] if k in by_name else None) for a, k in zip(p["id"], keys)]
-    p, keys = p[p["id"].notna().to_numpy()], [k for k, ok in zip(keys, p["id"].notna()) if ok]
-    if p["id"].duplicated().any():
-        raise ValueError(f"two players share an ID: {p[p['id'].duplicated(keep=False)]['name'].tolist()}")
-    by_hand = {i: x for i, x in set_by_hand(sleeper).items() if i in set(p["id"])}
-    season, per_game = this_season(ids), np.array([inp["catches"].get(k, inp["average"][k.split('|')[1]]) for k in keys])
-    rows = []
-    for k, r in zip(keys, p.itertuples()):
-        s = sleeper.get(r.id, {})
-        born = s.get("birth_date")
-        rows.append([r.id, r.name, r.position, born or None, round(float(r.age), 1) if pd.notna(r.age) else None,
-                     s.get("team") or "", s.get("injury_status") or "", int(r.looked_at), season.get(k, [0, 0, 0])])
+    def priced(experts_now):
+        p = pool(experts_now, then, ids, inp, playing)
+        keys = [f"{k}|{pos}" for k, pos in zip(p.index, p["position"])]
+        p["id"] = [a if isinstance(a, str) else (min(by_name[k])[1] if k in by_name else None) for a, k in zip(p["id"], keys)]
+        p, keys = p[p["id"].notna().to_numpy()], [k for k, ok in zip(keys, p["id"].notna()) if ok]
+        if p["id"].duplicated().any():
+            raise ValueError(f"two players share an ID: {p[p['id'].duplicated(keep=False)]['name'].tolist()}")
+        by_hand = {i: x for i, x in set_by_hand(sleeper).items() if i in set(p["id"])}
+        season, per_game = this_season(ids), np.array([inp["catches"].get(k, inp["average"][k.split('|')[1]]) for k in keys])
+        rows = []
+        for k, r in zip(keys, p.itertuples()):
+            s = sleeper.get(r.id, {})
+            born = s.get("birth_date")
+            rows.append([r.id, r.name, r.position, born or None, round(float(r.age), 1) if pd.notna(r.age) else None,
+                         s.get("team") or "", s.get("injury_status") or "", int(r.looked_at), season.get(k, [0, 0, 0])])
 
-    rated, pos = (p["rated"] == 1).to_numpy(), p["position"].tolist()
-    v = {}
-    for f in FORMATS:
-        o, mine = in_format(p["ours"].to_numpy(float), np.ones(len(p), bool), per_game, pos, f, inp)
-        for i, x in by_hand.items():       # other scoring changes a price by the same share it would have
-            at = p["id"].tolist().index(i)
-            o[at] *= x / float(price_at(p["ours"].iloc[at], ladder()))
-        e, _ = in_format(p["experts"].to_numpy(float), rated, per_game, pos, f, inp)
-        v[settings.format_key(*f)] = {"o": [round(x) for x in o], "e": [round(x) for x in e],
-                                      "picks": pick_prices(f, mine, inp)}
+        rated, pos = (p["rated"] == 1).to_numpy(), p["position"].tolist()
+        v = {}
+        for f in FORMATS:
+            o, mine = in_format(p["ours"].to_numpy(float), np.ones(len(p), bool), per_game, pos, f, inp)
+            for i, x in by_hand.items():       # other scoring changes a price by the same share it would have
+                at = p["id"].tolist().index(i)
+                o[at] *= x / float(price_at(p["ours"].iloc[at], ladder()))
+            e, _ = in_format(p["experts"].to_numpy(float), rated, per_game, pos, f, inp)
+            v[settings.format_key(*f)] = {"o": [round(x) for x in o], "e": [round(x) for x in e],
+                                          "picks": pick_prices(f, mine, inp)}
+        return p, rows, v, by_hand
+
+    p, rows, v, by_hand = priced(now)
     out = {"scale": "own", "checked": today, "listed": listed, "review": REVIEW.stem, "by_hand": list(by_hand), "players": rows, "formats": v}
     main = v[settings.format_key(*settings.DEFAULT_FORMAT)]
     if PRICES.exists():
         check(out, json.loads(PRICES.read_text()), now, then)
+    first = str(then["scrape_date"].max())
+    if first < listed:       # the same prices on the review's own list, so there's always a list to compare with
+        _, r, x, _ = priced(then)
+        keep_history(first, r, x[settings.format_key(*settings.DEFAULT_FORMAT)])
     keep_history(listed, rows, main)
     out["before"] = week_before(listed)
     out["calls"] = score_calls(listed, rows, [round(x) for x in price_at(p["experts"].to_numpy(float), old_ladder())])
@@ -357,24 +368,22 @@ def check(new: dict, old: dict, now: pd.DataFrame, then: pd.DataFrame):
 
 # ---- the record ----
 def keep_history(listed: str, rows: list, v: dict):
-    """One line per player for each expert list: date, Sleeper ID, our price, the experts' price, and which price scale
-    they're on (empty = the old one, see old_ladder)."""
+    """One line per player for each expert list and METHOD: date, Sleeper ID, our price, the experts' price, and the method
+    (empty = the scale before ours, see old_ladder)."""
     old = pd.read_csv(HISTORY, dtype={"id": str}) if HISTORY.exists() else pd.DataFrame(columns=["date", "id", "ours", "experts"])
-    if listed in set(old["date"]):
+    if "scale" in old and ((old["date"] == listed) & (old["scale"] == METHOD)).any():
         return
-    new = pd.DataFrame({"date": listed, "id": [r[0] for r in rows], "ours": v["o"], "experts": v["e"], "scale": "own"})
+    new = pd.DataFrame({"date": listed, "id": [r[0] for r in rows], "ours": v["o"], "experts": v["e"], "scale": METHOD})
     (pd.concat([old, new], ignore_index=True) if len(old) else new).to_csv(HISTORY, index=False)
 
 
 def week_before(listed: str) -> dict:
     """Our prices and the experts' on the list before this one, for "biggest moves"."""
-    h = pd.read_csv(HISTORY, dtype={"id": str})
+    h = pd.read_csv(HISTORY, dtype={"id": str}).query("scale == @METHOD")      # only prices made the same way compare
     dates = sorted(d for d in h["date"].unique() if d < listed)
     if not dates:
         return {}
     h = h[h["date"] == dates[-1]]
-    if "scale" not in h or h["scale"].isna().all():
-        h = h.assign(ours=rescale(h["ours"]).round(), experts=rescale(h["experts"]).round())
     return {"date": dates[-1], "prices": {a: [int(b), int(c)] for a, b, c in zip(h["id"], h["ours"], h["experts"])}}
 
 

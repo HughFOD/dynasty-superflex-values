@@ -19,7 +19,7 @@ The project answers three questions for one league format:
 The page opens with a trade calculator. Put players and rookie picks on each side and it shows which side gets more, on a 0-10,000 scale. When a trade is uneven it lists players and picks that would even it.
 
 - **The first 150 players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Our own forecast ([`dsv/forecast.py`](dsv/forecast.py)) counts for a quarter of their order. Between reviews each player's price moves by about the same percentage as FantasyPros's superflex ranks (collected by DynastyProcess every Friday) have moved him. If FantasyPros comes toward this page's price, it waits until they meet. Each place on the list has a price from the price scale below.
-- **Everyone below that** is ordered by our own forecast alone, made when `run.py` runs: age, position, draft pick, and the last three seasons' games, usage and efficiency, compared with what similar players since 2012 went on to score. FantasyPros's list still decides who is included, and gives the place of the few players the forecast can't match. News such as a new starting job only reaches these players through their stats. Players without a team are priced by hand, with the reasons, in [`data/review/set_by_hand.csv`](data/review/set_by_hand.csv).
+- **Everyone below that** is ordered half by our own forecast and half by FantasyPros's latest list, so news reaches them at each refresh. The forecast is made when `run.py` runs: age on 1 September, position, draft pick, and the last three seasons' games, usage and efficiency, compared with what similar players since 2012 went on to score. FantasyPros's list also decides who is included. Players without a team are priced by hand, with the reasons, in [`data/review/set_by_hand.csv`](data/review/set_by_hand.csv).
 - **Picks** have our own prices since 26 December 2026: what the rookies taken at each pick in the 2010-2023 drafts brought over their first six seasons, on the same scale as the players ([`dsv/picks.py`](dsv/picks.py), `ahead`). Seasons not played yet are projected. The 15th rookie costs the same in any league size, like a player. A pick a year later is worth 85% of the points, the same rate as for players' later seasons, so about 8% less in price. They assume a normal class. The pick values below come from the same drafts but count a whole career, so they differ a little. [How they tested](#pick-prices-against-players).
 - **Packages:** a side counts as the square root of the sum of squared values, so several average players don't add up to a star. A price is the square root of the points it stands for, so this is the same as adding up points.
 - **Price scale** ([`dsv/scale.py`](dsv/scale.py)): our own since 26 December 2026. After each season from 2011 to 2019, every player is ranked by what similar players had gone on to score, never using that season itself. What the player at each place really scored over his next six seasons is averaged, a smooth curve goes through it, and the first place is set to 10,000. Before that date the scale was the price KeepTradeCut's list had at each place. It's kept only to read old saved prices and to judge `output/calls.json` on the scale it was written in.
@@ -185,15 +185,32 @@ Counting recent drafts more was tried too (`RECENCY` in `settings.py`). It made 
 
 [`backtest/player_order.py`](backtest/player_order.py) compares our forecast with FantasyPros's superflex list from each January from 2020 to 2026, on what players have done since. Points are above a free player. The forecast only learns from seasons finished by each date.
 
-| | Ours | FantasyPros |
-|---|---:|---:|
-| Outside FantasyPros's first 150: points per player, first 50 | 12.2 | 12.7 |
-| Next 70 | 5.4 | 5.1 |
-| All 120 | 8.3 | 8.2 |
+The 210 players a year that FantasyPros had below 150th, in points per player:
 
-That's a tie (the difference is 0.0, give or take 0.7), so our own order costs nothing there. In the first 150 our forecast alone is worse: prices miss by 117 points a player, against 110 for FantasyPros's order. Counting ours for a quarter gives 109, an improvement of 0.9, give or take 0.4. The page mixes that quarter with the AI review, which can't be tested on past seasons.
+| | FantasyPros | Half and half (used) | Ours alone |
+|---|---:|---:|---:|
+| First 50 | 12.9 | 14.1 | 13.2 |
+| Next 70 | 5.1 | 5.5 | 6.1 |
+| All 120 | 8.4 | 9.1 | 9.0 |
+| Fit of the whole order (1 is perfect) | 0.26 | 0.3 | 0.3 |
 
-The first five Januaries were used to make choices and the last two were checked afterwards. The shares in `CAME_TRUE` use all seven, though each January is judged with shares worked out from the others.
+All 120, for each January:
+
+| January | FantasyPros | Half and half | Ours alone |
+|---|---:|---:|---:|
+| 2020 | 6.2 | 6.1 | 6.1 |
+| 2021 | 5.2 | 8.8 | 9.0 |
+| 2022 | 7.6 | 7.3 | 6.9 |
+| 2023 | 16.0 | 17.4 | 16.8 |
+| 2024 | 11.4 | 11.9 | 12.0 |
+| 2025 | 7.4 | 7.4 | 7.5 |
+| 2026 | 4.8 | 4.8 | 4.8 |
+
+Half and half is 0.7 better, give or take 0.5. That isn't a clear gain: most of it is 2021, and the last two years are level. The seasons overlap, so the real uncertainty is larger. In the first 150 our forecast alone is worse: prices miss by 118 points a player, against 112 for FantasyPros's order. Counting ours for a quarter gives 111, an improvement of 0.9, give or take 0.4. The page mixes that quarter with the AI review, which can't be tested on past seasons.
+
+All seven Januaries have helped make choices, so none is a fresh test. The half-and-half order was tried after five AI reviewers, on 1 January 2027, voted 3 to 2 against using our forecast alone below 150th. They also found that ages were taken on a different day than in the test, and that a birthday could cut a price by a quarter. Ages are now from 1 September and the effect of age is gradual.
+
+Known weak spots: a player who missed the season is treated much like one who played badly, and young tight ends are probably priced a little high.
 
 The same script replays trades of a star for one to six lesser players at the same total price. With lineups set by last season's points, the side that got four or more players did worse. With the best possible lineups it didn't. That's too unclear to add a charge for roster spots.
 

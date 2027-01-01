@@ -341,15 +341,35 @@ def test_example_trade_is_fair():
     assert a > b    # the pick makes up the rest
 
 
-def test_order_keeps_the_review_on_top_and_uses_our_numbers_below():
-    n = 200
+def test_order_keeps_the_review_on_top_and_mixes_below():
+    n, rungs = 200, np.linspace(300, 1, 200)
     place = np.r_[np.arange(1, 151), np.full(50, np.nan)]
     points = np.linspace(1, 60, n)          # our forecast likes the last ones best
-    points[-1] = np.nan                     # one player without a forecast
-    out = forecast.order(place, points, np.r_[place[:150], np.full(50, 151.0)], ["WR"] * n, np.full(n, 26.0), np.linspace(300, 1, n))
-    assert sorted(out) == list(range(1, n + 1))
-    assert out[:150].max() == 150
-    assert (np.diff(out[150:199]) < 0).all()
+    experts = np.arange(1, n + 1.0)
+    run = lambda e, share: forecast.order(place, points, points, e, rungs, share)
+    for share in (0, 0.5, 1):
+        out = run(experts, share)
+        assert sorted(out) == list(range(1, n + 1)) and out[:150].max() == 150
+    assert (np.diff(run(experts, 0)[150:]) > 0).all() and (np.diff(run(experts, 1)[150:]) < 0).all()
+    news = experts.copy()
+    news[170] = 120                         # FantasyPros moves someone up: so do we
+    assert run(news, 0.5)[170] < run(experts, 0.5)[170]
+
+
+def test_a_birthday_hardly_moves_a_price():
+    for pos in ("QB", "WR"):
+        ages = np.arange(21, 40, 0.1)
+        share = forecast.came_true([pos] * len(ages), ages)
+        assert (np.diff(share) <= 0).all() and np.abs(np.diff(share)).max() < 0.01
+
+
+def test_biggest_moves_compare_prices_made_the_same_way():
+    P, h = json.loads(prices.PRICES.read_text()), pd.read_csv(prices.HISTORY, dtype={"id": str})
+    h = h[h["scale"] == prices.METHOD]
+    for date, now in ((P["listed"], {p[0]: v for p, v in zip(P["players"], P["formats"]["ppr1-tep0.5"]["o"])}),
+                      (P["before"]["date"], {i: v[0] for i, v in P["before"]["prices"].items()})):
+        was = h[h["date"] == date].set_index("id")["ours"]
+        assert len(was) > 300 and all(abs(was[i] - v) <= 1 for i, v in now.items() if i in was)
 
 
 def test_forecast_only_learns_from_finished_seasons():

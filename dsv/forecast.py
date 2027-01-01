@@ -5,7 +5,7 @@ pick, and the last three seasons' scoring, games, targets, carries, passes and e
 a forest of decision trees learns what players like that went on to do, from seasons that had already been played. Later
 seasons count 85% of the one before, as in the price scale.
 
-How it's used (dsv/prices.py): on its own below TOP places, and for a quarter of the order above that. backtest/player_order.py
+How it's used (dsv/prices.py): for a quarter of the order of the first TOP players and half of it below them. backtest/player_order.py
 tests it against FantasyPros's lists of each January since 2020.
 """
 import numpy as np
@@ -20,14 +20,22 @@ RATES = ["targets", "carries", "attempts", "epa", "yards", "target_share"]
 USES = ["age", "exp", "logpick", "level", "level3", "best", "x0", "x1", "x2", "games0", "games1", "games2", *RATES]
 TOP = 150        # places on the list that belong to the AI review
 MIX = 0.25       # our numbers' share of the order there
-# Below TOP, how much of the forecast came true for players the market had passed over (backtest/player_order.py). Mostly it
-# says that an older player whom nobody rates has usually lost his job, which last season's stats don't show.
-CAME_TRUE = {"young": 0.49, "prime": 0.36, "old": 0.20}
+LOW_MIX = 0.5    # and below it. The rest is FantasyPros's order, which also brings in news
+# Below TOP, how much of the forecast came true for players the market had passed over, by age (backtest/player_order.py).
+# Mostly it says that an older player whom nobody rates has usually lost his job, which last season's stats don't show. The
+# share changes gradually between the ages, which are three years later for quarterbacks.
+CAME_TRUE = {"young": 0.58, "prime": 0.36, "old": 0.23}
+AT_AGE = {"young": 23, "prime": 26.5, "old": 30}
 
 
 def stage(position, age) -> np.ndarray:
     position, age = np.asarray(position), np.asarray(age, float)
     return np.where(age >= np.where(position == "QB", 31, 28), "old", np.where(age < 24.5, "young", "prime"))
+
+
+def came_true(position, age, shares: dict = CAME_TRUE) -> np.ndarray:
+    age = np.asarray(age, float) - np.where(np.asarray(position) == "QB", 3, 0)
+    return np.interp(age, list(AT_AGE.values()), [shares[k] for k in AT_AGE])
 
 
 def features(teams: int = settings.DEFAULT_TEAMS) -> pd.DataFrame:
@@ -37,7 +45,7 @@ def features(teams: int = settings.DEFAULT_TEAMS) -> pd.DataFrame:
     born = data.players().set_index("gsis_id")["birth_date"]
     s["age"] = data.age_on(s["player_id"].map(born), s["season"])
     s = league.add_value(s.drop_duplicates(["player_id", "season"]), teams)
-    full, g = s.groupby("season")["games"].transform("max").clip(lower=16, upper=17), s["games"].clip(lower=1)
+    full, g = s.groupby("season")["games"].transform("max").clip(upper=17), s["games"].clip(lower=1)
     s["par17"], s["x"] = s["par"] * 17 / full, s["pts"] / g - s["repl"] / full
     s["yards"] = s["receiving_yards"] + s["rushing_yards"]
     for c in ("targets", "carries", "attempts", "epa", "yards"):
@@ -88,23 +96,23 @@ def forecast(r: pd.DataFrame, t: int) -> pd.DataFrame:
     return q.assign(forecast=total)
 
 
-def order(place: np.ndarray, points: np.ndarray, fallback: np.ndarray, position, age, rungs_points: np.ndarray) -> np.ndarray:
+def order(place: np.ndarray, points: np.ndarray, low: np.ndarray, experts: np.ndarray, rungs_points: np.ndarray, share: float = LOW_MIX) -> np.ndarray:
     """Our order. place: where the AI review has each player (empty if it didn't look at him one by one). points: our
-    forecast (empty if we have none, and then the fallback place decides). Returns places 1..n.
+    forecast, and low: the same after CAME_TRUE (both empty if we have none). experts: FantasyPros's place. Returns places 1..n.
 
-    The review's players keep places 1 to TOP between them, by a mix of the review and our forecast. The rest follow, by our
-    forecast alone."""
-    place, points, fallback = (np.asarray(v, float) for v in (place, points, fallback))
-    n = np.arange(1, len(rungs_points) + 1)
-    worth = lambda p: np.interp(p, n, rungs_points)
-    ours = pd.Series(points).rank(ascending=False, method="first").to_numpy()
+    The review's players keep places 1 to TOP between them, by a mix of the review and our forecast. The rest follow, by a mix
+    of our forecast (share) and FantasyPros's order."""
+    place, points, low, experts = (np.asarray(v, float) for v in (place, points, low, experts))
     top = place <= TOP
-    log = lambda v: np.log(v + 3)
-    mixed = np.where(np.isnan(ours), log(worth(place)), (1 - MIX) * log(worth(place)) + MIX * log(worth(ours)))
     out = np.empty(len(place))
-    out[top] = pd.Series(-mixed[top]).rank(method="first")
-    low = points * pd.Series(stage(position, age)).map(CAME_TRUE).to_numpy()
-    rank = pd.Series(np.where(top, np.nan, -low)).rank(method="first").to_numpy() + top.sum()
-    rank = np.where(np.isnan(rank), fallback, rank)       # no numbers for him
-    out[~top] = pd.Series(rank[~top]).rank(method="first") + top.sum()
+    out[top] = mix(place[top], pd.Series(points).rank(ascending=False, method="first").to_numpy()[top], MIX, rungs_points)
+    rank = lambda v: pd.Series(v).rank(method="first").to_numpy() + top.sum()
+    out[~top] = mix(rank(experts[~top]), rank(-low[~top]), share, rungs_points) + top.sum()
     return out
+
+
+def mix(theirs: np.ndarray, ours: np.ndarray, share: float, rungs_points: np.ndarray) -> np.ndarray:
+    """One order from two, by the points at each place, on a log scale. Where we have no place for a player, theirs decides."""
+    log = lambda p: np.log(np.interp(p, np.arange(1, len(rungs_points) + 1), rungs_points) + 3)
+    both = np.where(np.isnan(ours), log(theirs), (1 - share) * log(theirs) + share * log(ours))
+    return pd.DataFrame({"s": -both, "t": theirs}).sort_values(["s", "t"]).assign(n=lambda d: np.arange(1, len(d) + 1))["n"].sort_index().to_numpy()

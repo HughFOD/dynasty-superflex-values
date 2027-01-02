@@ -243,7 +243,7 @@ def test_a_day_with_bad_data_is_refused():
 
 def test_a_price_set_by_hand_only_counts_while_the_player_has_no_team():
     got = prices.set_by_hand({"3321": {"team": None}, "6768": {"team": "KC"}, "7049": {"team": "KC"}})
-    assert list(got) == ["3321"] and round(got["3321"]) == 893
+    assert list(got) == ["3321"] and round(got["3321"]) == 614
 
 
 def test_calls_count_which_way_the_experts_moved():
@@ -295,7 +295,7 @@ def test_our_order_starts_from_the_review_and_waits_for_news():
     e = o["name"].map(formats.norm).map(lambda n: formats.ALIAS.get(n, n)).map(then["ecr_2qb"]).fillna(600)
     review = pd.Series(prices.price_at(o["place"], prices.ladder()))
     assert prices.our_places(review, review * 0.8, prices.steps(e, e, prices.ladder())).tolist() == o["place"].tolist()
-    assert prices.set_by_hand({}) == {"3321": 893, "6768": 1128, "7049": 1321}
+    assert prices.set_by_hand({}) == {"3321": 614, "6768": 618, "7049": 1109}
 
 
 def test_old_prices_convert_to_the_same_place():
@@ -354,6 +354,34 @@ def test_order_keeps_the_review_on_top_and_mixes_below():
     news = experts.copy()
     news[170] = 120                         # FantasyPros moves someone up: so do we
     assert run(news, 0.5)[170] < run(experts, 0.5)[170]
+
+
+def _pool_after(change):
+    then = prices.experts(prices.REVIEW_EXPERTS)
+    now = then.copy()
+    now = change(now)
+    run = lambda e: prices.pool(e, then, {}, json.loads(prices.INPUTS.read_text()), set())["ours"]
+    return run(then), run(now)
+
+
+def test_anyone_can_climb_when_the_experts_move_him_up():
+    def up(d):
+        d.loc[["mason taylor", "elic ayomanor", "dylan sampson"], "ecr_2qb"] = [30.0, 60.0, 31.0]
+        d.loc[["mason taylor", "elic ayomanor", "dylan sampson"], "ecr_pos"] = 3.0
+        return d
+    before, after = _pool_after(up)
+    for who, near in (("mason taylor", 30), ("elic ayomanor", 60), ("dylan sampson", 31)):
+        assert before[who] > 140 and after[who] < near * 1.6
+    others = before.index.difference(["mason taylor", "elic ayomanor", "dylan sampson"])
+    assert (after[others] - before[others]).between(-1, 4).mean() > 0.9         # nobody else jumps
+
+
+def test_a_new_player_starts_at_the_experts_price():
+    def rookie(d):
+        new = d.loc[["josh allen"]].rename(index={"josh allen": "new rookie"}).assign(player="New Rookie", pos="RB", ecr_2qb=8.2, fp_id=0)
+        return pd.concat([d, new])
+    _, after = _pool_after(rookie)
+    assert after["new rookie"] <= 14
 
 
 def test_a_birthday_hardly_moves_a_price():

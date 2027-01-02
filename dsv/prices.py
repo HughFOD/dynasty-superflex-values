@@ -189,39 +189,41 @@ def believable(o: pd.DataFrame, then: pd.DataFrame, now: pd.DataFrame, playing: 
 
 
 def pool(now: pd.DataFrame, then: pd.DataFrame, ids: dict, inp: dict, playing: set) -> pd.DataFrame:
-    """Every priced player with his place on our list and the experts'. Players the review doesn't cover get the
-    experts' place on both and don't move anyone else's price."""
+    """Every priced player with his place on our list and the experts'.
+
+    Our order is made once, from the review, our forecast and the experts' list of that time. Since then every player moves
+    with the experts (see our_places), so anyone can climb or fall past anyone. A player who joined their list later
+    starts at their price."""
     rungs = ladder()
     o = pd.read_csv(REVIEW).query("value > 0").reset_index(drop=True)
     o["place"] = o["value"].rank(ascending=False, method="first")
     o["k"] = o["name"].map(key_name)
     o = o.set_index("k")
-    last = now["ecr_2qb"].max() + 50
-    e_now = believable(o, then, now, playing)
-    e_then = o.index.to_series().map(then["ecr_2qb"]).fillna(last)
-    places = lambda e: expert_places(e + np.arange(len(e)) * 1e-6, o["position"], inp, rungs)
-    o["experts"], was = places(e_now), places(e_then)
-    o["rated"], step, was = 1, steps(e_then, e_now, rungs), pd.Series(price_at(was, rungs), index=o.index)
-
     more = now[~now.index.isin(o.index) & (now["ecr_2qb"] <= EXTRA_TO)]
-    known = np.sort(e_now[e_now < last].to_numpy())
-    place = np.interp(more["ecr_2qb"], known, np.arange(1, len(known) + 1), right=np.nan)
-    beyond = len(known) + (more["ecr_2qb"].to_numpy() - known[-1]) * len(known) / known[-1]
-    place = np.where(np.isnan(place), beyond, place) + 0.5
-    x = pd.DataFrame({"name": more["player"], "position": more["pos"], "place": np.nan, "experts": place, "rated": 0})
-    p = pd.concat([o[["name", "position", "place", "experts", "rated"]], x])
+    p = pd.concat([o[["name", "position", "place"]], pd.DataFrame({"name": more["player"], "position": more["pos"], "place": np.nan})])
+    joined = ~p.index.isin(o.index) & ~p.index.isin(then.index)
+
+    last = now["ecr_2qb"].max() + 50
+    e_now = believable(p, then, now, playing)
+    e_then = p.index.to_series().map(then["ecr_2qb"]).where(~joined, e_now).fillna(last)
+    places = lambda e: expert_places(e + np.arange(len(e)) * 1e-6, p["position"], inp, rungs)
+    p["experts"], was = places(e_now), places(e_then)
     p["id"] = [ids.get(int(now["fp_id"].get(k, 0))) if k in now.index else None for k in p.index]
     p["team"] = p.index.to_series().map(now["team"])
     p["age"] = p.index.to_series().map(now["age"]).fillna(pd.Series(o["age"]).reindex(p.index))
 
-    points, low = np.array([inp["forecast"].get(f"{k}|{pos}", [np.nan] * 2) for k, pos in zip(p.index, p["position"])]).T
-    mine = forecast.order(p["place"].where(p["place"] <= forecast.TOP), points, low, p["experts"], scale.points())
+    points, low = np.array([inp["forecast"].get(stats_key(k, pos), [np.nan] * 2) for k, pos in zip(p.index, p["position"])]).T
     p["looked_at"] = (p["place"] <= forecast.TOP).astype(int)
-    # the experts' moves since the review. For the other players, today's list is already in `mine`
-    price = pd.Series(price_at(mine, rungs), index=p.index)
-    looked = p["looked_at"] == 1
-    p["ours"] = our_places(price, was.reindex(p.index).where(looked, price), step.reindex(p.index).where(looked, 0.0))
+    mine = forecast.order(p["place"].where(p["looked_at"] == 1), points, low, was, scale.points())
+    was = pd.Series(price_at(was, rungs), index=p.index)
+    price = pd.Series(price_at(mine, rungs), index=p.index).where(~joined, was)
+    p["ours"] = our_places(price, was, steps(e_then, e_now, rungs).where(~joined, 0.0))
     return p
+
+
+def stats_key(k: str, position: str) -> str:
+    """How the stats spell a player whom the experts' list calls by another name."""
+    return f"{formats.STATS_NAMES.get(k, k)}|{position}"
 
 
 def set_by_hand(sleeper: dict) -> dict:
@@ -232,17 +234,15 @@ def set_by_hand(sleeper: dict) -> dict:
                 if not sleeper.get(r["sleeper_id"], {}).get("team")}
 
 
-def in_format(place: np.ndarray, rated: np.ndarray, per_game: np.ndarray, position: list, fmt: tuple, inp: dict) -> tuple:
+def in_format(place: np.ndarray, per_game: np.ndarray, position: list, fmt: tuple, inp: dict) -> tuple:
     """Prices for one list of places in one scoring format, and the expected points behind them (for the picks)."""
     rungs = ladder()
     if fmt == settings.DEFAULT_FORMAT:
         return price_at(place, rungs), None
     new = formats.moved(formats.expected(place), per_game, position, fmt, inp["formats"][settings.format_key(*fmt)]["market"])
-    mine = np.sort(new[rated])[::-1]
+    mine = np.sort(new)[::-1]
     spot = np.empty(len(new))
-    order = np.argsort(-new[rated], kind="stable")
-    spot[np.flatnonzero(rated)[order]] = np.arange(1, len(order) + 1)
-    spot[~rated] = np.interp(-new[~rated], -mine, np.arange(1, len(mine) + 1)) + np.maximum(place[~rated] - len(mine), 0)
+    spot[np.argsort(-new, kind="stable")] = np.arange(1, len(new) + 1)
     return price_at(spot, rungs), mine
 
 
@@ -316,16 +316,16 @@ def refresh(today: str = None) -> dict:
             s = sleeper.get(r.id, {})
             born = s.get("birth_date")
             rows.append([r.id, r.name, r.position, born or None, round(float(r.age), 1) if pd.notna(r.age) else None,
-                         s.get("team") or "", s.get("injury_status") or "", int(r.looked_at), season.get(k, [0, 0, 0])])
+                         s.get("team") or "", s.get("injury_status") or "", int(r.looked_at), season.get(stats_key(*k.split("|")), [0, 0, 0])])
 
-        rated, pos = (p["rated"] == 1).to_numpy(), p["position"].tolist()
+        pos = p["position"].tolist()
         v = {}
         for f in FORMATS:
-            o, mine = in_format(p["ours"].to_numpy(float), np.ones(len(p), bool), per_game, pos, f, inp)
+            o, mine = in_format(p["ours"].to_numpy(float), per_game, pos, f, inp)
             for i, x in by_hand.items():       # other scoring changes a price by the same share it would have
                 at = p["id"].tolist().index(i)
                 o[at] *= x / float(price_at(p["ours"].iloc[at], ladder()))
-            e, _ = in_format(p["experts"].to_numpy(float), rated, per_game, pos, f, inp)
+            e, _ = in_format(p["experts"].to_numpy(float), per_game, pos, f, inp)
             v[settings.format_key(*f)] = {"o": [round(x) for x in o], "e": [round(x) for x in e],
                                           "picks": pick_prices(f, mine, inp)}
         return p, rows, v, by_hand
@@ -333,6 +333,8 @@ def refresh(today: str = None) -> dict:
     p, rows, v, by_hand = priced(now)
     out = {"scale": "own", "checked": today, "listed": listed, "review": REVIEW.stem, "by_hand": list(by_hand), "players": rows, "formats": v}
     main = v[settings.format_key(*settings.DEFAULT_FORMAT)]
+    none = [n for k, n, pos in zip(p.index, p["name"], p["position"]) if stats_key(k, pos) not in inp["forecast"]]
+    print(f"Without our own forecast, so at the experts' place: {', '.join(none) or 'nobody'}")
     if PRICES.exists():
         check(out, json.loads(PRICES.read_text()), now, then)
     first = str(then["scrape_date"].max())

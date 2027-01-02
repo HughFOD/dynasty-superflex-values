@@ -47,6 +47,7 @@ def norm(name: str) -> str:
 
 
 ALIAS = {"chigoziem okonkwo": "chig okonkwo"}
+STATS_NAMES = {"hollywood brown": "marquise brown", "matt hibner": "matthew hibner"}      # FantasyPros's name: the stats' name
 
 
 def catches(s: pd.DataFrame, names: list, positions: list) -> np.ndarray:

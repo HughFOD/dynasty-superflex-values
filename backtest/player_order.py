@@ -7,6 +7,7 @@ lower: the players FantasyPros had below its first 150. Points per player for th
     forecast counts for none (so FantasyPros's order), some or all of the order. The CAME_TRUE shares are worked out without
     that January. rank_match: how well the whole order fits what happened (1 = perfectly, 0 = not at all).
 upper: the first 150. How far off prices are when our forecast counts for none, some or all of the order.
+groups: some of the players our forecast moved there, and what they went on to bring.
 piles: trades replayed on the same seasons: a star for 1 to 6 lesser players whose prices add up to the same. Points gained
     over three seasons by the side that gets the pile and by the side that gets the star. "best" sets every lineup knowing
     how the season went, "before" sets it on last season's points, so real managers are in between.
@@ -84,6 +85,21 @@ def upper(q: pd.DataFrame) -> dict:
                      "give_or_take": round(float(np.std(v - base, ddof=1) / len(v) ** 0.5), 1)} for w, v in off.items()}
 
 
+def groups(q: pd.DataFrame) -> dict:
+    """Players in the first 150 whom our quarter moved: the points FantasyPros's order implied, the mix implied, and they brought."""
+    points, parts = scale.points(), []
+    for t, g in q[q["place"] <= forecast.TOP].groupby("t"):
+        theirs = g["place"].rank(method="first").to_numpy()
+        mixed = forecast.mix(theirs, g["forecast"].rank(ascending=False, method="first").to_numpy(), forecast.MIX, points)
+        w = g["real"].sum() / points[:len(g)].sum()
+        parts.append(g.assign(fantasypros=points[theirs.astype(int) - 1] * w, mix=points[mixed - 1] * w))
+    d = pd.concat(parts)
+    older, up, down = d["age"] >= np.where(d["position"] == "QB", 33, 29), d["mix"] > d["fantasypros"], d["mix"] < d["fantasypros"]
+    which = {"played 8 games or fewer, lowered": (d["games0"] <= 8) & down, "29 or older (QB 33), raised": older & up,
+             "running back 28 or older, raised": (d["position"] == "RB") & (d["age"] >= 28) & up}
+    return {k: {"players": int(m.sum()), **d[m][["fantasypros", "mix", "real"]].mean().round(0).astype(int).to_dict()} for k, m in which.items()}
+
+
 def season_points(pos: np.ndarray, real: np.ndarray, chosen_by: np.ndarray) -> float:
     """What a roster's lineups score over the seasons (columns), when the players with the highest `chosen_by` start."""
     total = 0.0
@@ -146,5 +162,5 @@ if __name__ == "__main__":
     r = forecast.features()
     with ProcessPoolExecutor() as pool:
         q = pd.concat(pool.map(january, [r] * len(YEARS), YEARS), ignore_index=True)
-    OUT.write_text(json.dumps({"lower": lower(q), "upper": upper(q), "piles": piles(q)}, indent=1))
+    OUT.write_text(json.dumps({"lower": lower(q), "upper": upper(q), "groups": groups(q), "piles": piles(q)}, indent=1))
     print(OUT.read_text())

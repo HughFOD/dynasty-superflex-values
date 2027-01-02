@@ -147,6 +147,26 @@
    "give_or_take": 1.8
   }
  },
+ "groups": {
+  "played 8 games or fewer, lowered": {
+   "players": 81,
+   "fantasypros": 100,
+   "mix": 87,
+   "real": 76
+  },
+  "29 or older (QB 33), raised": {
+   "players": 77,
+   "fantasypros": 92,
+   "mix": 106,
+   "real": 117
+  },
+  "running back 28 or older, raised": {
+   "players": 12,
+   "fantasypros": 69,
+   "mix": 76,
+   "real": 124
+  }
+ },
  "piles": {
   "trades": 5239,
   "by_size": {

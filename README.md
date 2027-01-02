@@ -214,13 +214,20 @@ A second vote, on 2 January 2027, was 3 to 2 for publishing, one short of the fo
 
 | Group in FantasyPros's first 150 | Players | FantasyPros's order implied | This mix implied | They brought |
 |---|---:|---:|---:|---:|
-| Played 8 games or fewer, and we lowered them | 61 | 104 | 88 | 57 |
-| 29 or older (quarterbacks 33), and we raised them | 67 | 94 | 111 | 121 |
-| Running backs 28 or older, and we raised them | 10 | 68 | 76 | 138 |
+| Played 8 games or fewer, and we lowered them | 81 | 100 | 87 | 76 |
+| 29 or older (quarterbacks 33), and we raised them | 77 | 92 | 106 | 117 |
+| Running backs 28 or older, and we raised them | 12 | 69 | 76 | 124 |
 
-So lower prices after a missed season and higher ones for some older players both stay. Ten running backs are too few to settle it, and several are the same player in different years. Below 150th, giving our forecast a smaller share for running backs or tight ends made no clear difference, so the shares are the same for every position.
+So lower prices after a missed season and higher ones for some older players both stay. The running backs are too few to settle it, and several are the same player in different years. Below 150th, giving our forecast a smaller share for running backs or tight ends made no clear difference, so the shares are the same for every position.
 
 The lowest prices fell, because each of about 360 players now has his own place. Before, 86 of them were squeezed in between the others. The last place costs about 610, and it used to be about 1,130. Tyreek Hill, Tua Tagovailoa and Jauan Jennings, who are priced by hand, keep the places they had, so their prices fell too.
+
+A third vote, on 2 January 2027, was 5 to 0 for publishing. The reviewers asked for these to be known:
+
+- Most of the gain below 150th comes from one player, Jordan Love in 2021.
+- Backup tight ends such as Nate Boerkircher and Greg Dulcich are probably priced too high.
+- When many rookies join FantasyPros's list after the NFL draft, everyone below them slides, so the starting order should be redone then.
+- This version should be scored on 2027 as its first fresh test.
 
 The same script replays trades of a star for one to six lesser players at the same total price. With lineups set by last season's points, the side that got four or more players did worse. With the best possible lineups it didn't. That's too unclear to add a charge for roster spots.
 

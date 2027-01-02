@@ -1,0 +1,171 @@
+{
+ "agrees_with_fantasypros": {
+  "a month apart": 0.52,
+  "a week apart": 0.29,
+  "from January to the next season's first lists": 0.64
+ },
+ "rookies": {
+  "before week 1": {
+   "fantasypros": 87.1,
+   "ours": 78.0
+  },
+  "during the season": {
+   "fantasypros": 87.6,
+   "ours": 83.2
+  }
+ },
+ "all years": {
+  "from January to the next season's first lists": {
+   "none": {
+    "miss": 111.4,
+    "rank_match": 0.61
+   },
+   "fantasypros": {
+    "miss": 110.3,
+    "rank_match": 0.663
+   },
+   "news": {
+    "miss": 109.1,
+    "rank_match": 0.656
+   },
+   "news_minus_fantasypros": {
+    "miss": -1.2,
+    "give_or_take": 0.8,
+    "by_year": {
+     "2021": -4.3,
+     "2022": -2.1,
+     "2023": 0.0,
+     "2024": 1.7,
+     "2025": -1.4,
+     "2026": -1.0
+    }
+   }
+  },
+  "a week apart": {
+   "none": {
+    "miss": 99.4,
+    "rank_match": 0.611
+   },
+   "fantasypros": {
+    "miss": 99.4,
+    "rank_match": 0.614
+   },
+   "news": {
+    "miss": 99.0,
+    "rank_match": 0.62
+   },
+   "news_minus_fantasypros": {
+    "miss": -0.4,
+    "give_or_take": 0.1,
+    "by_year": {
+     "2021": -0.5,
+     "2022": -0.1,
+     "2023": -0.3,
+     "2024": -0.2,
+     "2025": -1.0,
+     "2026": -0.5
+    }
+   }
+  },
+  "a month apart": {
+   "none": {
+    "miss": 97.2,
+    "rank_match": 0.592
+   },
+   "fantasypros": {
+    "miss": 96.3,
+    "rank_match": 0.614
+   },
+   "news": {
+    "miss": 96.3,
+    "rank_match": 0.62
+   },
+   "news_minus_fantasypros": {
+    "miss": 0.0,
+    "give_or_take": 0.8,
+    "by_year": {
+     "2021": 4.0,
+     "2022": -0.5,
+     "2023": 0.1,
+     "2024": -1.0,
+     "2025": -1.8,
+     "2026": -0.6
+    }
+   }
+  }
+ },
+ "learned from earlier years only": {
+  "from January to the next season's first lists": {
+   "none": {
+    "miss": 94.9,
+    "rank_match": 0.592
+   },
+   "fantasypros": {
+    "miss": 94.5,
+    "rank_match": 0.652
+   },
+   "news": {
+    "miss": 94.3,
+    "rank_match": 0.646
+   },
+   "news_minus_fantasypros": {
+    "miss": -0.2,
+    "give_or_take": 0.7,
+    "by_year": {
+     "2023": 0.0,
+     "2024": 1.7,
+     "2025": -1.4,
+     "2026": -1.0
+    }
+   }
+  },
+  "a week apart": {
+   "none": {
+    "miss": 83.9,
+    "rank_match": 0.605
+   },
+   "fantasypros": {
+    "miss": 84.0,
+    "rank_match": 0.607
+   },
+   "news": {
+    "miss": 83.5,
+    "rank_match": 0.615
+   },
+   "news_minus_fantasypros": {
+    "miss": -0.5,
+    "give_or_take": 0.2,
+    "by_year": {
+     "2023": -0.3,
+     "2024": -0.2,
+     "2025": -1.0,
+     "2026": -0.5
+    }
+   }
+  },
+  "a month apart": {
+   "none": {
+    "miss": 81.6,
+    "rank_match": 0.584
+   },
+   "fantasypros": {
+    "miss": 81.3,
+    "rank_match": 0.605
+   },
+   "news": {
+    "miss": 80.4,
+    "rank_match": 0.614
+   },
+   "news_minus_fantasypros": {
+    "miss": -0.8,
+    "give_or_take": 0.4,
+    "by_year": {
+     "2023": 0.1,
+     "2024": -1.0,
+     "2025": -1.8,
+     "2026": -0.6
+    }
+   }
+  }
+ }
+}

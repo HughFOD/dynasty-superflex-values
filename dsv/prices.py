@@ -2,8 +2,9 @@
 
 Every player has two prices for each scoring format, on the same scale:
 
-* ours: the AI review's order (data/review/2026-12-23.csv), on 23 December. From there a
-  player's price moves by the same percentage as the experts have moved him since, so news still gets in. If the experts move toward our price, ours waits for them.
+* ours: an order from the AI review (data/review/2026-12-23.csv) and our own forecast (dsv/forecast.py), on 23 December. From
+  there a player's price moves with the news: his job, health, team and how he plays (dsv/news.py). Only the few players we
+  have no news data for move with the experts instead, and new players start at the experts' price.
 * experts: FantasyPros's superflex ranking, collected by DynastyProcess every Friday, adjusted for 6-point passing TDs
   and the tight end premium.
 
@@ -28,15 +29,17 @@ import numpy as np
 import pandas as pd
 
 import settings
-from . import data, forecast, formats, league, scale
+from . import data, forecast, formats, league, news, scale
 
 REVIEW = data.ROOT / "data" / "review" / "2026-12-23.csv"
 REVIEW_EXPERTS = data.ROOT / "data" / "review" / "2026-12-23_experts.csv"   # the expert list in force that day
+REVIEW_STATE = data.ROOT / "data" / "review" / "2026-12-23_state.csv.gz"      # what was known about each player that day (dsv/news.py)
 BY_HAND = data.ROOT / "data" / "review" / "set_by_hand.csv"   # players without a team, placed one by one
 INPUTS = data.ROOT / "output" / "price_inputs.json"
 PRICES = data.ROOT / "output" / "prices.json"
 HISTORY = data.ROOT / "output" / "price_history.csv"
-METHOD = "own2"     # goes with each saved price. Change it when the way prices are made changes
+ARTICLES = data.ROOT / "data" / "review" / "articles.csv"     # news that only articles have, with a link and an end date
+METHOD = "own3"     # goes with each saved price. Change it when the way prices are made changes
 CALLS = data.ROOT / "output" / "calls.json"
 FRESH = data.RAW / "fresh"
 SLEEPER = "https://api.sleeper.app/v1/players/nfl"
@@ -164,16 +167,25 @@ def steps(then: pd.Series, now: pd.Series, rungs: np.ndarray) -> pd.Series:
     return pd.Series(np.log(price(now)) - np.log(price(then)), index=then.index)
 
 
-def our_places(review: pd.Series, was: pd.Series, step: pd.Series) -> pd.Series:
-    """Our order today. `review` and `was` are our price and the experts' at the review, `step` how far they've moved.
+def follow(ours: np.ndarray, was: np.ndarray, step: np.ndarray) -> np.ndarray:
+    """Our log prices after the experts moved theirs (`was`) by `step`.
 
-    A player moves by the same percentage they moved him. The exception is when they come toward our price: ours stays
-    until they reach it and only moves by what they go past it, or we would run away from people who now agree."""
-    gap = np.log(review) - np.log(was)
+    A player moves as much as they moved him. The exception is when they come toward our price: ours stays until they
+    reach it and only moves by what they go past it, or we would run away from people who now agree."""
+    gap = ours - was
     toward = np.sign(gap) == np.sign(step)
-    move = np.where(toward, np.sign(step) * np.maximum(step.abs() - gap.abs(), 0), step)
-    return pd.DataFrame({"s": -(np.log(review) + move), "r": np.arange(len(review))}).sort_values(["s", "r"]).assign(
-        place=lambda d: np.arange(1, len(d) + 1))["place"].reindex(review.index)
+    return ours + np.where(toward, np.sign(step) * np.maximum(np.abs(step) - np.abs(gap), 0), step)
+
+
+def our_places(review: pd.Series, was: pd.Series, step: pd.Series) -> pd.Series:
+    """Our order if it follows the experts. `review` and `was` are our price and theirs at the review, `step` how far they've moved."""
+    return in_order(pd.Series(follow(np.log(review), np.log(was), step), index=review.index))
+
+
+def in_order(log_price: pd.Series) -> pd.Series:
+    """Places 1..n, highest price first. Ties keep the order they came in."""
+    n = np.argsort(-log_price.to_numpy(), kind="stable")
+    return pd.Series(np.argsort(n, kind="stable") + 1, index=log_price.index)
 
 
 def believable(o: pd.DataFrame, then: pd.DataFrame, now: pd.DataFrame, playing: set) -> pd.Series:
@@ -188,12 +200,13 @@ def believable(o: pd.DataFrame, then: pd.DataFrame, now: pd.DataFrame, playing: 
     return e.where(~(clash | lost), was).fillna(last)
 
 
-def pool(now: pd.DataFrame, then: pd.DataFrame, ids: dict, inp: dict, playing: set) -> pd.DataFrame:
+def pool(now: pd.DataFrame, then: pd.DataFrame, ids: dict, inp: dict, playing: set, states: tuple = None) -> pd.DataFrame:
     """Every priced player with his place on our list and the experts'.
 
     Our order is made once, from the review, our forecast and the experts' list of that time. Since then every player moves
-    with the experts (see our_places), so anyone can climb or fall past anyone. A player who joined their list later
-    starts at their price."""
+    with the news (states: what was known about everyone then and now, and {expert ID: stats ID}), so anyone can climb or
+    fall past anyone. Without states, or for a player who isn't in them, it follows the experts. A player who joined their
+    list later starts at their price."""
     rungs = ladder()
     o = pd.read_csv(REVIEW).query("value > 0").reset_index(drop=True)
     o["place"] = o["value"].rank(ascending=False, method="first")
@@ -215,9 +228,22 @@ def pool(now: pd.DataFrame, then: pd.DataFrame, ids: dict, inp: dict, playing: s
     points, low = np.array([inp["forecast"].get(stats_key(k, pos), [np.nan] * 2) for k, pos in zip(p.index, p["position"])]).T
     p["looked_at"] = (p["place"] <= forecast.TOP).astype(int)
     mine = forecast.order(p["place"].where(p["looked_at"] == 1), points, low, was, scale.points())
-    was = pd.Series(price_at(was, rungs), index=p.index)
-    price = pd.Series(price_at(mine, rungs), index=p.index).where(~joined, was)
-    p["ours"] = our_places(price, was, steps(e_then, e_now, rungs).where(~joined, 0.0))
+    points, log = scale.points(), lambda place: pd.Series(np.log(price_at(place, rungs)), index=p.index)
+    ours, theirs = log(mine), log(was)
+    move = pd.Series(follow(ours, theirs, steps(e_then, e_now, rungs)), index=p.index) - ours
+    p["news"] = np.nan
+    if states:
+        before, today, stats_id = states
+        by_name = before.assign(k=before["name"].map(formats.norm) + "|" + before["position"]).drop_duplicates("k").set_index("k")["id"]
+        who = pd.Series([stats_id.get(int(now["fp_id"].get(k, 0) if k in now.index else 0)) or by_name.get(stats_key(k, pos))
+                         for k, pos in zip(p.index, p["position"])], index=p.index)
+        place = pd.Series(was.to_numpy(), index=who.to_numpy())[lambda s: s.index.notna() & ~s.index.duplicated()]
+        # dsv/news.py works in points. A price is their square root, so it moves by about half as much
+        up = news.moves(before, today, place, points)
+        target = np.exp(news.log_points(mine, points) + who.map(up).to_numpy()) - 3
+        p["news"] = np.log(scale.TOP * np.sqrt(np.maximum(target, 1e-6) / points[0])) - ours
+        move = p["news"].fillna(move)
+    p["ours"] = in_order((ours + move).where(~joined, log(p["experts"])))
     return p
 
 
@@ -232,6 +258,13 @@ def set_by_hand(sleeper: dict) -> dict:
     with BY_HAND.open() as f:
         return {r["sleeper_id"]: float(r["price"]) for r in csv.DictReader(f)
                 if not sleeper.get(r["sleeper_id"], {}).get("team")}
+
+
+def from_articles(today: str) -> dict:
+    """{Sleeper ID: share his price changes by} for news the open data doesn't have, such as a player who may retire. Each line ends
+    on its `until` date, when someone should look again."""
+    with ARTICLES.open() as f:
+        return {r["sleeper_id"]: float(r["change"]) for r in csv.DictReader(f) if r["date"] <= today < r["until"]}
 
 
 def in_format(place: np.ndarray, per_game: np.ndarray, position: list, fmt: tuple, inp: dict) -> tuple:
@@ -274,11 +307,17 @@ def this_season(ids: dict) -> dict:
 
 
 def download():
-    """Today's small files. Raises if one is missing, so a bad day keeps yesterday's prices."""
+    """Today's files (about 150 MB, most of it depth charts, and 30 MB more the first time). Raises if one is missing, so a bad
+    day keeps yesterday's prices."""
     get = lambda url, name: data._get(url, FRESH / name, refresh=True)
     get(f"{data.DP}/values-players.csv", "experts.csv")
     get(f"{data.DP}/db_playerids.csv", "ids.csv")
     get(f"{data.NFLVERSE}/stats_player/stats_player_reg_{SEASON}.csv", "season.csv")
+    data.download()
+    (data.RAW / f"stats_player_reg_{SEASON}.csv").write_bytes((FRESH / "season.csv").read_bytes())
+    get(f"{data.NFLVERSE}/draft_picks/draft_picks.csv", "draft.csv")
+    (data.RAW / "draft_picks.csv").write_bytes((FRESH / "draft.csv").read_bytes())
+    news.download(FRESH, SEASON)
     req = urllib.request.Request(SLEEPER, headers={"User-Agent": "dynasty-superflex-values"})
     with urllib.request.urlopen(req, timeout=120) as r:      # Sleeper asks for at most one of these a day
         (FRESH / "sleeper.json").write_bytes(r.read())
@@ -286,14 +325,15 @@ def download():
 
 def refresh(today: str = None) -> dict:
     """Prices, teams and injuries from the files in data/raw/fresh/. Writes prices.json, and adds to the price history
-    when the experts have published a new list."""
+    once a week at most."""
     today = today or dt.datetime.now(dt.timezone.utc).date().isoformat()
     inp = json.loads(INPUTS.read_text())
     now, then = experts(FRESH / "experts.csv"), experts(REVIEW_EXPERTS)
     if len(now) < 350:
         raise ValueError(f"only {len(now)} players in the expert list")
     listed = str(now["scrape_date"].max())
-    i = pd.read_csv(FRESH / "ids.csv", low_memory=False).dropna(subset=["sleeper_id", "fantasypros_id"])
+    every = pd.read_csv(FRESH / "ids.csv", low_memory=False)
+    i = every.dropna(subset=["sleeper_id", "fantasypros_id"])
     ids = {int(a): str(int(b)) for a, b in zip(i["fantasypros_id"], i["sleeper_id"])}
     sleeper = json.loads((FRESH / "sleeper.json").read_text())
     by_name = {}
@@ -302,13 +342,19 @@ def refresh(today: str = None) -> dict:
             by_name.setdefault(formats.norm(x["full_name"]) + "|" + x["position"], []).append((not x.get("active"), sid))
 
     playing = {k for k, found in by_name.items() if any(not off and sleeper[sid].get("team") for off, sid in found)}
-    def priced(experts_now):
-        p = pool(experts_now, then, ids, inp, playing)
+    stats_id = every.dropna(subset=["fantasypros_id", "gsis_id"])
+    stats_id = {int(a): b for a, b in zip(stats_id["fantasypros_id"], stats_id["gsis_id"])}
+    states = (pd.read_csv(REVIEW_STATE), news.today_state(FRESH, today, sleeper, every), stats_id)
+
+    def priced(experts_now, states=None):
+        p = pool(experts_now, then, ids, inp, playing, states)
         keys = [f"{k}|{pos}" for k, pos in zip(p.index, p["position"])]
         p["id"] = [a if isinstance(a, str) else (min(by_name[k])[1] if k in by_name else None) for a, k in zip(p["id"], keys)]
         p, keys = p[p["id"].notna().to_numpy()], [k for k, ok in zip(keys, p["id"].notna()) if ok]
         if p["id"].duplicated().any():
             raise ValueError(f"two players share an ID: {p[p['id'].duplicated(keep=False)]['name'].tolist()}")
+        written = from_articles(today) if states else {}
+        p["ours"] = in_order(pd.Series(np.log(price_at(p["ours"], ladder())) + np.log1p(p["id"].map(written).fillna(0).to_numpy(float)), index=p.index))
         by_hand = {i: x for i, x in set_by_hand(sleeper).items() if i in set(p["id"])}
         season, per_game = this_season(ids), np.array([inp["catches"].get(k, inp["average"][k.split('|')[1]]) for k in keys])
         rows = []
@@ -330,19 +376,20 @@ def refresh(today: str = None) -> dict:
                                           "picks": pick_prices(f, mine, inp)}
         return p, rows, v, by_hand
 
-    p, rows, v, by_hand = priced(now)
-    out = {"scale": "own", "checked": today, "listed": listed, "review": REVIEW.stem, "by_hand": list(by_hand), "players": rows, "formats": v}
+    p, rows, v, by_hand = priced(now, states)
+    out = {"scale": "own", "checked": today, "listed": listed, "review": REVIEW.stem, "by_hand": list(by_hand),
+           "articles": [i for i in from_articles(today) if i in set(p["id"])], "players": rows, "formats": v}
     main = v[settings.format_key(*settings.DEFAULT_FORMAT)]
     none = [n for k, n, pos in zip(p.index, p["name"], p["position"]) if stats_key(k, pos) not in inp["forecast"]]
     print(f"Without our own forecast, so at the experts' place: {', '.join(none) or 'nobody'}")
     if PRICES.exists():
         check(out, json.loads(PRICES.read_text()), now, then)
-    first = str(then["scrape_date"].max())
-    if first < listed:       # the same prices on the review's own list, so there's always a list to compare with
-        _, r, x, _ = priced(then)
-        keep_history(first, r, x[settings.format_key(*settings.DEFAULT_FORMAT)])
-    keep_history(listed, rows, main)
-    out["before"] = week_before(listed)
+    unmoved = p["name"][p["news"].isna()].tolist()
+    print(f"Without news data, so moving with the experts: {', '.join(unmoved) or 'nobody'}")
+    _, r, x, _ = priced(then)        # the prices on the day of the review, so there's always something to compare with
+    keep_history(REVIEW.stem, r, x[settings.format_key(*settings.DEFAULT_FORMAT)])
+    keep_history(today, rows, main)
+    out["before"] = week_before(today)
     out["calls"] = score_calls(listed, rows, [round(x) for x in price_at(p["experts"].to_numpy(float), old_ladder())])
     PRICES.write_text(json.dumps(out, separators=(",", ":"), allow_nan=False))
     return out
@@ -369,20 +416,25 @@ def check(new: dict, old: dict, now: pd.DataFrame, then: pd.DataFrame):
 
 
 # ---- the record ----
-def keep_history(listed: str, rows: list, v: dict):
-    """One line per player for each expert list and METHOD: date, Sleeper ID, our price, the experts' price, and the method
+def keep_history(day: str, rows: list, v: dict):
+    """One line per player for each METHOD, once a week at most: date, Sleeper ID, our price, the experts' price, and the method
     (empty = the scale before ours, see old_ladder)."""
     old = pd.read_csv(HISTORY, dtype={"id": str}) if HISTORY.exists() else pd.DataFrame(columns=["date", "id", "ours", "experts"])
-    if "scale" in old and ((old["date"] == listed) & (old["scale"] == METHOD)).any():
+    same = old["date"][old["scale"] == METHOD] if "scale" in old else old["date"].head(0)
+    if (same > week_earlier(day)).any():
         return
-    new = pd.DataFrame({"date": listed, "id": [r[0] for r in rows], "ours": v["o"], "experts": v["e"], "scale": METHOD})
+    new = pd.DataFrame({"date": day, "id": [r[0] for r in rows], "ours": v["o"], "experts": v["e"], "scale": METHOD})
     (pd.concat([old, new], ignore_index=True) if len(old) else new).to_csv(HISTORY, index=False)
 
 
-def week_before(listed: str) -> dict:
-    """Our prices and the experts' on the list before this one, for "biggest moves"."""
+def week_earlier(day: str) -> str:
+    return (dt.date.fromisoformat(day) - dt.timedelta(6)).isoformat()
+
+
+def week_before(day: str) -> dict:
+    """Our prices and the experts' from about a week ago or longer, for "biggest moves"."""
     h = pd.read_csv(HISTORY, dtype={"id": str}).query("scale == @METHOD")      # only prices made the same way compare
-    dates = sorted(d for d in h["date"].unique() if d < listed)
+    dates = sorted(d for d in h["date"].unique() if d <= week_earlier(day))
     if not dates:
         return {}
     h = h[h["date"] == dates[-1]]

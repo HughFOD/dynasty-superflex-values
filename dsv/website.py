@@ -757,6 +757,9 @@ def build(theme: str = None) -> str:
     pp = json.loads((ROOT / "backtest" / "pick_prices.json").read_text())
     rd = lambda who: round(pp["level"]["rounds"][who][1])
     po = json.loads((ROOT / "backtest" / "player_order.json").read_text())
+    nw = json.loads((ROOT / "backtest" / "news.json").read_text())
+    nm = lambda span, way: f"{nw['all years'][span][way]['miss']:.0f}"
+    offseason = "from January to the next season's first lists"
     tried = [
         ("Pick values built from actual results", "Worked",
          f"Off by {F('mae_ours')} points above replacement (over three seasons) per pick, on average, against what the 2020-2023 picks returned, against "
@@ -776,6 +779,11 @@ def build(theme: str = None) -> str:
          "Most of that gain is from one year, 2021, and the last two years were level. "
          f"In the first 150 our numbers alone missed by {po['upper']['1']['miss']:.0f} points a player and FantasyPros by {po['upper']['0']['miss']:.0f}. Counting ours for a quarter brought it to {po['upper']['0.25']['miss']:.0f}, a small gain. "
          "These seasons also helped set the details, so it isn't a fresh test. On this page that quarter is mixed with the AI review, and that exact mix can't be tested."),
+        ("Moving prices with the news ourselves", "As good as FantasyPros, not better",
+         f"Prices used to move whenever FantasyPros's rankings did. Now we read jobs, injuries, playing time and points ourselves. On FantasyPros's lists since 2021 we moved prices both ways, then looked at what players went on to score. "
+         f"From one month to the next, both missed by {nm('a month apart', 'news')} points a player. From January to the next season's first lists ours missed by {nm(offseason, 'news')} and FantasyPros by {nm(offseason, 'fantasypros')}, which is too close to call. "
+         f"For rookies before their first game FantasyPros did better: its top 24 brought {nw['rookies']['before week 1']['fantasypros']:.0f} points each and ours {nw['rookies']['before week 1']['ours']:.0f}. So new players still start at its price. "
+         "We learned how much news matters from FantasyPros's old lists, so we may share its habits."),
         ("Charging extra for a pile of players", "Not clear enough",
          f"We replayed {po['piles']['trades']:,} made-up trades of a star for one to six lesser players at the same total price. When lineups went by last year's points, the side with four or more extra players did worse. "
          "When every lineup was the best possible, it didn't. Real managers are somewhere between, so the calculator adds no extra charge."),

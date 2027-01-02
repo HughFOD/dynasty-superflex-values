@@ -157,7 +157,7 @@ def test_player_rows_never_peek_past_last_season():
 # ---- other scoring formats ----
 import json  # noqa: E402
 
-from dsv import forecast, formats, prices  # noqa: E402
+from dsv import forecast, formats, news, prices  # noqa: E402
 
 ALL_FORMATS = [(p, b) for p in settings.PPR_OPTIONS for b in settings.TE_BONUS_OPTIONS]
 
@@ -394,7 +394,7 @@ def test_a_birthday_hardly_moves_a_price():
 def test_biggest_moves_compare_prices_made_the_same_way():
     P, h = json.loads(prices.PRICES.read_text()), pd.read_csv(prices.HISTORY, dtype={"id": str})
     h = h[h["scale"] == prices.METHOD]
-    for date, now in ((P["listed"], {p[0]: v for p, v in zip(P["players"], P["formats"]["ppr1-tep0.5"]["o"])}),
+    for date, now in ((P["checked"], {p[0]: v for p, v in zip(P["players"], P["formats"]["ppr1-tep0.5"]["o"])}),
                       (P["before"]["date"], {i: v[0] for i, v in P["before"]["prices"].items()})):
         was = h[h["date"] == date].set_index("id")["ours"]
         assert len(was) > 300 and all(abs(was[i] - v) <= 1 for i, v in now.items() if i in was)
@@ -410,3 +410,31 @@ def test_forecast_only_learns_from_finished_seasons():
     for k in range(1, 7):                   # whatever happens after 2018 can't matter
         later.loc[later["t"] + k > 2018, f"f{k}"] = 9999.0
     assert np.allclose(forecast.forecast(r, 2018)["forecast"], forecast.forecast(later, 2018)["forecast"])
+
+
+def test_news_moves_the_player_it_is_about():
+    then, inp = prices.experts(prices.REVIEW_EXPERTS), json.loads(prices.INPUTS.read_text())
+    before = pd.read_csv(prices.REVIEW_STATE)
+    today = before.copy()
+    today.loc[today["name"] == "Brock Bowers", ["team", "depth", "act", "res", "none"]] = [None, 5, 0, 0, 1]      # released
+    start = prices.pool(then, then, {}, inp, set())["ours"]
+    after = prices.pool(then, then, {}, inp, set(), (before, today, {}))["ours"]
+    assert after["brock bowers"] > start["brock bowers"] + 3
+    assert (after - start).drop("brock bowers").abs().median() <= 5            # everyone else stays about where they were
+
+
+def test_learning_sees_low_players_who_stayed_low():
+    both = [(w["place"], n["place"]) for w, n in news.pairs(pd.read_csv(news.LISTS), [2025], (4,))]
+    was, now = (pd.concat(x) for x in zip(*both))
+    low = was > 300
+    assert low.sum() > 300 and (now[low] > 260).mean() > 0.5
+
+
+def test_weeks_are_counted_across_the_offseason():
+    d = pd.DataFrame({"y": [2026, 2026, 2027], "w": [16, 18, 0], "left": [2, 0, 18]})
+    assert news.slot(d).tolist() == [40536, 40538, 40540]
+
+
+def test_article_news_ends_on_its_date():
+    assert prices.from_articles("2027-01-02") == {"11584": -0.2}
+    assert prices.from_articles("2027-03-15") == {} == prices.from_articles("2026-12-23")

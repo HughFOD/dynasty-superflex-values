@@ -146,6 +146,12 @@ def by_hand(P: dict) -> str:
     return f'''<p class="note">{names} {"was" if len(who) == 1 else "were"} priced one by one instead. They have no team, and our numbers don't know that.</p>'''
 
 
+def articles(P: dict) -> str:
+    name = {p[0]: p[1] for p in P["players"]}
+    who = " and ".join(name[i] for i in P["articles"])
+    return f"We lowered {who} by hand for that. " if who else ""
+
+
 def html() -> str:
     P = prices()
     ph = "Player or pick"
@@ -180,7 +186,7 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 <div class="trade-tools"><button type="button" id="tswap">Swap sides</button><button type="button" id="tclear">Clear</button><button type="button" id="tcopy">Copy link to this trade</button></div>
 {myleague.TABLE}
 <div class="trade-notes">
-<p>A gap under 5% is even. Player prices are an opinion, from an AI review, our own numbers and FantasyPros.</p>
+<p>A gap under 5% is even. Player prices are an opinion, from an AI review and our own numbers.</p>
 <details><summary>How picks are priced</summary><div><p>Pick prices are this page's own. They come from what the rookies taken at each pick in the 14 drafts from 2010 to 2023 went on to score over their first six seasons, so they can be compared with players. Seasons the newer rookies haven't played yet are estimated, and so is the draft order before 2020.</p>
 <p>A 2028 pick is expected to bring 85% of the points of the same 2027 pick, and a 2029 pick 85% of that, because you wait longer. In price, that's about 8% less each year.</p>
 <p>They assume a normal class. They don't know if 2027 or 2028 looks strong or weak, so adjust if you have a view. And 14 drafts can't settle it: with this page's usual scoring, the 1.01 could fairly be anywhere from about {low} to {high}.</p></div></details>
@@ -188,11 +194,9 @@ autocomplete="off" spellcheck="false" placeholder="{ph}" aria-label="{name}: add
 <p class="note">Values run from 0 to about 10,000. An AI review ranked the players on role, efficiency, age, health, trade market and scoring, for a 10-team
 superflex league with full PPR, +0.5 for tight ends and 6-point passing TDs. It's an opinion, so it can't be tested on past seasons.</p>
 <p class="note">We also have our own numbers. They look at each player's age, position, draft pick, games, usage and efficiency over the last three seasons, and at what similar players since 2012 went on to score. Among the review's top {forecast.TOP} players they count for a quarter of the order.
-For the other {sum(not p[7] for p in P["players"])} players, they count for half and FantasyPros's rankings for the other half. On past seasons that did about as well as FantasyPros alone. <a href="testing.html#tried">What we tested</a>.</p>
-<p class="note">The review is from {day(P["review"])}, and prices were last updated with FantasyPros's {day(P["listed"])} rankings. Teams and injuries were checked on {day(P["checked"])}.</p>
-<p class="note">The order isn't redone every week. When this page is updated in between, each player's price moves by about the same percentage as FantasyPros's superflex rankings have moved him, so news about injuries and jobs gets in. A backup who becomes a star can climb far up the list.
-If FantasyPros comes toward this page's price, it stays where it is until they meet. The FantasyPros list this starts from is five days older than the review, so some news may be counted twice.
-FantasyPros averages the rankings of many fantasy football writers, and DynastyProcess collects that average every Friday. Its list also decides which lesser-known players are included here.</p>
+For the other {sum(not p[7] for p in P["players"])} players, they count for half and FantasyPros's rankings at the time of the review for the other half. On past seasons that did about as well as FantasyPros alone. <a href="testing.html#tried">What we tested</a>.</p>
+<p class="note">The review is from {day(P["review"])}. Since then prices move with the news, last checked on {day(P["checked"])}: each player's place on his team's depth chart, injuries, playing time, points, trades, and who he competes with. How much a change like that is worth comes from how prices moved after similar changes since 2021. A backup who becomes a star can climb far up the list.</p>
+<p class="note">This news comes from open data, so it misses what's only in articles, like a player thinking about retiring, a suspension or a new coach. {articles(P)}Until this version, prices moved with FantasyPros's rankings. They now only decide which lesser-known players are listed, and where a new player such as a rookie starts.</p>
 <p class="note">Players who missed much of a season are often priced lower here than on FantasyPros. Since 2020 they've usually brought less than their rankings suggested. If you think someone will be fully healthy, adjust for it.</p>
 {by_hand(P)}
 <p class="note">The price scale is this page's own. After each season from {sc["seasons"][0]} to {sc["seasons"][1]}, players were ranked by what similar players had gone on to score. Then we looked at what the player at each place did over his next six seasons.

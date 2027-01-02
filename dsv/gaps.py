@@ -19,8 +19,8 @@ KTC = data.ROOT / "data" / f"ktc_differences_{KTC_DATE}.csv"
 def html() -> str:
     P = trade.prices()
     before = P["before"].get("date")
-    moves = f"""<details id="moves"><summary>Biggest moves since the list before</summary><div>
-<p class="note">How this page's prices changed when FantasyPros's rankings went from their {trade.day(before)} list to the {trade.day(P["listed"])} one.</p>
+    moves = f"""<details id="moves"><summary>Biggest moves since {trade.day(before)}</summary><div>
+<p class="note">How this page's prices changed from {trade.day(before)} to {trade.day(P["checked"])}, mostly because of jobs, injuries and how players did.</p>
 <div class="gaps"><div><h3>Up</h3><ul id="mv-up"></ul></div><div><h3>Down</h3><ul id="mv-down"></ul></div></div></div></details>""" if before else ""
     return f"""
 <section id="gaps">
@@ -66,7 +66,7 @@ CSS = r"""
 
 JS = r"""
 const KTC = __KTC__;   // places on KeepTradeCut's list, for the players on the board
-/* where the two price lists differ, and what moved between FantasyPros lists */
+/* where the two price lists differ, and what moved lately */
 function drawGaps(){
   const row=(ul,p,big,small)=>{ const li=document.createElement('li');
     li.innerHTML=`${tagHTML(p)}<span class="nm"><b></b><small></small></span><span class="px"><b class="num">${big}</b><small>${small}</small></span>`;

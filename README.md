@@ -18,8 +18,9 @@ The project answers three questions for one league format:
 
 The page opens with a trade calculator. Put players and rookie picks on each side and it shows which side gets more, on a 0-10,000 scale. When a trade is uneven it lists players and picks that would even it.
 
-- **The first 150 players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Our own forecast ([`dsv/forecast.py`](dsv/forecast.py)) counts for a quarter of their order. Between reviews each player's price moves by about the same percentage as FantasyPros's superflex ranks (collected by DynastyProcess every Friday) have moved him. If FantasyPros comes toward this page's price, it waits until they meet. Each place on the list has a price from the price scale below.
-- **Everyone below that** starts from an order that is half our own forecast and half FantasyPros's list from the time of the review. After that they move with FantasyPros like everyone else, and can climb as high as anyone. A player who joins FantasyPros's list later starts at its price. The forecast is made when `run.py` runs: age on 1 September, position, draft pick, and the last three seasons' games, usage and efficiency, compared with what similar players since 2012 went on to score. FantasyPros's list also decides who is included. Players without a team are priced by hand, with the reasons, in [`data/review/set_by_hand.csv`](data/review/set_by_hand.csv).
+- **The first 150 players** start from an AI review of role, efficiency, age, health, trade market and this scoring (23 December 2026, [`data/review/`](data/review)). It's a judgment, so it can't be tested on past seasons. Our own forecast ([`dsv/forecast.py`](dsv/forecast.py)) counts for a quarter of their order. Each place on the list has a price from the price scale below.
+- **Everyone below that** starts from an order that is half our own forecast and half FantasyPros's list from the time of the review. A player who joins FantasyPros's list later starts at its price. The forecast is made when `run.py` runs: age on 1 September, position, draft pick, and the last three seasons' games, usage and efficiency, compared with what similar players since 2012 went on to score. FantasyPros's list also decides who is included. Players without a team are priced by hand, with the reasons, in [`data/review/set_by_hand.csv`](data/review/set_by_hand.csv).
+- **News** moves everyone's price from there ([`dsv/news.py`](dsv/news.py)), and anyone can climb or fall past anyone. It compares what nflverse's open data said about a player on the day of the review with what it says today: depth chart, roster status, injury report, playing time, points, team and rivals for the job. How much a change is worth is learned from how FantasyPros's past lists moved after similar changes since 2021. Its current list isn't used, except for a player nflverse doesn't have. News that only articles have goes in [`data/review/articles.csv`](data/review/articles.csv) by hand, with a link and an end date. Until this version, prices moved with FantasyPros's. [How it tested](#moving-prices-with-the-news).
 - **Picks** have our own prices since 26 December 2026: what the rookies taken at each pick in the 2010-2023 drafts brought over their first six seasons, on the same scale as the players ([`dsv/picks.py`](dsv/picks.py), `ahead`). Seasons not played yet are projected. The 15th rookie costs the same in any league size, like a player. A pick a year later is worth 85% of the points, the same rate as for players' later seasons, so about 8% less in price. They assume a normal class. The pick values below come from the same drafts but count a whole career, so they differ a little. [How they tested](#pick-prices-against-players).
 - **Packages:** a side counts as the square root of the sum of squared values, so several average players don't add up to a star. A price is the square root of the points it stands for, so this is the same as adding up points.
 - **Price scale** ([`dsv/scale.py`](dsv/scale.py)): our own since 26 December 2026. After each season from 2011 to 2019, every player is ranked by what similar players had gone on to score, never using that season itself. What the player at each place really scored over his next six seasons is averaged, a smooth curve goes through it, and the first place is set to 10,000. Before that date the scale was the price KeepTradeCut's list had at each place. It's kept only to read old saved prices and to judge `output/calls.json` on the scale it was written in.
@@ -34,7 +35,7 @@ A trade is saved in the page link, with players by Sleeper ID. The code is in [`
 
 ## Daily refresh
 
-`python refresh.py` downloads today's FantasyPros ranks, NFL teams, injuries and points a game, and rebuilds the page in under a minute. It runs when started by hand, here or [on GitHub](.github/workflows/refresh.yml). Teams and injuries can change daily; the FantasyPros list changes on Fridays. If a download or a test fails, the last version stays up.
+`python refresh.py` downloads today's FantasyPros ranks, depth charts, rosters, NFL teams, injuries and points a game, and rebuilds the page in about a minute, after about 150 MB of downloads. It runs when started by hand, here or [on GitHub](.github/workflows/refresh.yml). Teams and injuries can change daily; the FantasyPros list changes on Fridays. If a download or a test fails, the last version stays up.
 
 ## Scoring switches
 
@@ -230,6 +231,34 @@ A third vote, on 2 January 2027, was 5 to 0 for publishing. The reviewers asked 
 - This version should be scored on 2027 as its first fresh test.
 
 The same script replays trades of a star for one to six lesser players at the same total price. With lineups set by last season's points, the side that got four or more players did worse. With the best possible lineups it didn't. That's too unclear to add a charge for roster spots.
+
+### Moving prices with the news
+
+[`backtest/news.py`](backtest/news.py) starts from FantasyPros's order on one list, with a quarter of ours, and moves it to a later list three ways. Then it checks what players went on to score. The numbers are how many points a player the prices of the first 150 missed by, so smaller is better.
+
+Since 2021:
+
+| Time between lists | No moves | FantasyPros's moves | Our moves | Ours minus FantasyPros's |
+|---|---:|---:|---:|---:|
+| One week | 99.4 | 99.4 | 99.0 | -0.4 ± 0.1 |
+| One month | 97.2 | 96.3 | 96.3 | +0.0 ± 0.8 |
+| January to the next season | 111.4 | 110.3 | 109.1 | -1.2 ± 0.8 |
+
+2023 to 2026, when ours learned only from earlier years:
+
+| Time between lists | No moves | FantasyPros's moves | Our moves | Ours minus FantasyPros's |
+|---|---:|---:|---:|---:|
+| One week | 83.9 | 84.0 | 83.5 | -0.5 ± 0.2 |
+| One month | 81.6 | 81.3 | 80.4 | -0.8 ± 0.4 |
+| January to the next season | 94.9 | 94.5 | 94.3 | -0.2 ± 0.7 |
+
+So ours are as good, not clearly better. All these years helped make choices, and they overlap, so the real uncertainty is larger than shown. What to know:
+
+- For rookies before week 1, FantasyPros's order is better: its first 24 brought 87.1 points each, ours 78.0. During the season it's 87.6 against 83.2. So new players still start at FantasyPros's price.
+- At first, low-priced players jumped far too much, because the learning only saw the ones who had climbed. It now sees everyone in the first 400.
+- It can't tell a real starter from one filling in for a hurt player. Telling it about the hurt teammate didn't help.
+- February to August can't be tested in between, because there are no old depth charts for those months.
+- The examples are FantasyPros's past moves, so it may share FantasyPros's habits.
 
 ## Run it yourself
 
